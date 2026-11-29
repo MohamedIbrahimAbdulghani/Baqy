@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/arabic_date_helper.dart';
@@ -16,7 +15,7 @@ class RestorePromptDialog {
   /// Buttons: "استرجاع" and "ابدأ من جديد"
   static Future<void> showNewPhonePrompt({
     required BuildContext context,
-    required WidgetRef ref,
+    dynamic ref,
     required String uid,
     required BackupMeta meta,
     required VoidCallback onRestoreConfirmed,
@@ -117,7 +116,7 @@ class RestorePromptDialog {
   /// Buttons: "ابدأ من جديد" and "رجوع"
   static Future<void> _showConfirmStartFresh({
     required BuildContext context,
-    required WidgetRef ref,
+    dynamic ref,
     required String uid,
     required BackupMeta meta,
     required VoidCallback onRestoreConfirmed,

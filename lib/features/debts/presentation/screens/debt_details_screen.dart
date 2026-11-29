@@ -7,6 +7,7 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/arabic_date_helper.dart';
 import '../../../../core/utils/number_formatter.dart';
 import '../../../../core/widgets/action_feedback_dialog.dart';
+import '../../../../core/widgets/smooth_confirm_dialog.dart';
 import '../../../../core/widgets/baqy_refresh.dart';
 import '../../../expenses/presentation/providers/expense_providers.dart';
 import '../../../shell/presentation/providers/tab_provider.dart';
@@ -57,56 +58,14 @@ class DebtDetailsScreen extends ConsumerWidget {
       confirmBtnText = 'حذف';
     }
 
-    final confirmed = await showDialog<bool>(
+    final confirmed = await SmoothConfirmDialog.show(
       context: context,
-      builder: (ctx) => Directionality(
-        textDirection: TextDirection.rtl,
-        child: AlertDialog(
-          backgroundColor: AppColors.card,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16.0),
-          ),
-          title: Text(
-            dialogTitle,
-            style: TextStyle(
-              fontFamily: AppTheme.fontFamily,
-              fontWeight: FontWeight.bold,
-              color: AppColors.text,
-            ),
-          ),
-          content: Text(
-            dialogBody,
-            style: TextStyle(
-              fontFamily: AppTheme.fontFamily,
-              color: AppColors.secondaryText,
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(ctx).pop(false),
-              child: Text(
-                'إلغاء',
-                style: TextStyle(
-                  fontFamily: AppTheme.fontFamily,
-                  fontWeight: FontWeight.bold,
-                  color: AppColors.secondaryText,
-                ),
-              ),
-            ),
-            TextButton(
-              onPressed: () => Navigator.of(ctx).pop(true),
-              child: Text(
-                confirmBtnText,
-                style: const TextStyle(
-                  fontFamily: AppTheme.fontFamily,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.redAccent,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
+      title: dialogTitle,
+      message: dialogBody,
+      confirmText: confirmBtnText,
+      cancelText: 'إلغاء',
+      isDestructive: true,
+      icon: Icons.delete_outline_rounded,
     );
 
     if (confirmed == true && context.mounted) {
@@ -397,71 +356,17 @@ class DebtDetailsScreen extends ConsumerWidget {
       return;
     }
 
-    final confirmed = await showDialog<bool>(
+    final confirmed = await SmoothConfirmDialog.show(
       context: context,
-      builder: (ctx) => Directionality(
-        textDirection: TextDirection.rtl,
-        child: AlertDialog(
-          backgroundColor: AppColors.card,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16.0),
-          ),
-          title: Text(
-            'هل تريد سداد المبلغ بالكامل؟',
-            style: TextStyle(
-              fontFamily: AppTheme.fontFamily,
-              fontWeight: FontWeight.bold,
-              fontSize: 18.0,
-              color: AppColors.text,
-            ),
-          ),
-          content: Text(
-            isOwe
-                ? 'سيتم سداد المبلغ المتبقي بالكامل ($remainingFormatted جنيه) وخصمه من ميزانية الشهر ونقل الدين إلى قائمة تم سدادها.'
-                : 'سيتم تسجيل استلام المبلغ المتبقي بالكامل ($remainingFormatted جنيه) وإضافته لميزانية الشهر ونقل الدين إلى قائمة تم سدادها.',
-            style: TextStyle(
-              fontFamily: AppTheme.fontFamily,
-              fontSize: 14.0,
-              color: AppColors.secondaryText,
-              height: 1.5,
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(ctx).pop(false),
-              child: Text(
-                'لا',
-                style: TextStyle(
-                  fontFamily: AppTheme.fontFamily,
-                  fontWeight: FontWeight.bold,
-                  fontSize: 15.0,
-                  color: AppColors.secondaryText,
-                ),
-              ),
-            ),
-            ElevatedButton(
-              onPressed: () => Navigator.of(ctx).pop(true),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF2E7D32),
-                foregroundColor: Colors.white,
-                elevation: 0,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10.0),
-                ),
-              ),
-              child: const Text(
-                'نعم',
-                style: TextStyle(
-                  fontFamily: AppTheme.fontFamily,
-                  fontWeight: FontWeight.bold,
-                  fontSize: 15.0,
-                  color: Colors.white,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
+      title: 'هل تريد سداد المبلغ بالكامل؟',
+      message: isOwe
+          ? 'سيتم سداد المبلغ المتبقي بالكامل ($remainingFormatted جنيه) وخصمه من ميزانية الشهر ونقل الدين إلى قائمة تم سدادها.'
+          : 'سيتم تسجيل استلام المبلغ المتبقي بالكامل ($remainingFormatted جنيه) وإضافته لميزانية الشهر ونقل الدين إلى قائمة تم سدادها.',
+      confirmText: 'نعم، سداد الآن',
+      cancelText: 'لا',
+      isDestructive: false,
+      icon: Icons.check_circle_outline_rounded,
+      iconColor: const Color(0xFF2E7D32),
     );
 
     if (confirmed == true && context.mounted) {
@@ -572,56 +477,14 @@ class DebtDetailsScreen extends ConsumerWidget {
     DebtItem debt,
     DebtPaymentItem payment,
   ) async {
-    final confirmed = await showDialog<bool>(
+    final confirmed = await SmoothConfirmDialog.show(
       context: context,
-      builder: (ctx) => Directionality(
-        textDirection: TextDirection.rtl,
-        child: AlertDialog(
-          backgroundColor: AppColors.card,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16.0),
-          ),
-          title: Text(
-            'حذف الدفعة؟',
-            style: TextStyle(
-              fontFamily: AppTheme.fontFamily,
-              fontWeight: FontWeight.bold,
-              color: AppColors.text,
-            ),
-          ),
-          content: Text(
-            'هتتحذف الدفعة ويتعدل المتبقي، وميزانية الشهر هترجع زي ما كانت.',
-            style: TextStyle(
-              fontFamily: AppTheme.fontFamily,
-              color: AppColors.secondaryText,
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(ctx).pop(false),
-              child: Text(
-                'إلغاء',
-                style: TextStyle(
-                  fontFamily: AppTheme.fontFamily,
-                  fontWeight: FontWeight.bold,
-                  color: AppColors.secondaryText,
-                ),
-              ),
-            ),
-            TextButton(
-              onPressed: () => Navigator.of(ctx).pop(true),
-              child: const Text(
-                'حذف',
-                style: TextStyle(
-                  fontFamily: AppTheme.fontFamily,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.redAccent,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
+      title: 'حذف الدفعة؟',
+      message: 'هتتحذف الدفعة ويتعدل المتبقي، وميزانية الشهر هترجع زي ما كانت.',
+      confirmText: 'حذف',
+      cancelText: 'إلغاء',
+      isDestructive: true,
+      icon: Icons.delete_outline_rounded,
     );
 
     if (confirmed == true && context.mounted) {

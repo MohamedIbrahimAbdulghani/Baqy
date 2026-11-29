@@ -64,6 +64,7 @@ class BackupSyncController with WidgetsBindingObserver {
   final void Function(DateTime? lastBackupTime)? onBackupSuccess;
   final void Function()? onSilentRestoreSuccess;
   final Future<ConflictResolution?> Function()? onConflictDetected;
+  final Future<bool?> Function(BackupMeta meta)? onPromptNewPhoneRestore;
 
   BackupSyncController({
     required this.repository,
@@ -74,6 +75,7 @@ class BackupSyncController with WidgetsBindingObserver {
     this.onBackupSuccess,
     this.onSilentRestoreSuccess,
     this.onConflictDetected,
+    this.onPromptNewPhoneRestore,
   }) {
     debugPrint('[BACKUP_SYNC] Initializing for uid: $uid');
     WidgetsBinding.instance.addObserver(this);
@@ -85,9 +87,27 @@ class BackupSyncController with WidgetsBindingObserver {
 
   Future<void> _init() async {
     await _initPreferences();
+    _performOneTimeMetaCleanup();
     _listenToDatabaseUpdates();
     _listenToRemoteUpdates();
     _startRemotePolling();
+  }
+
+  Future<void> _performOneTimeMetaCleanup() async {
+    if (uid == null) return;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final key = 'meta_cleaned_legacy_fields_$uid';
+      if (prefs.getBool(key) == true) return;
+
+      await repository.cleanupLegacyMeta(uid!).timeout(
+        const Duration(seconds: 8),
+        onTimeout: () {},
+      );
+      await prefs.setBool(key, true);
+    } catch (_) {
+      // Silent on failure
+    }
   }
 
   Future<void> _initPreferences() async {
@@ -224,6 +244,20 @@ class BackupSyncController with WidgetsBindingObserver {
         final startFresh = prefs.getBool('backup_start_fresh_$uid') ?? false;
         if (startFresh) {
           debugPrint('[BACKUP_SYNC] Local DB is empty and backup_start_fresh is set. Skipping restore.');
+          return;
+        }
+
+        // When local DB is completely empty and a cloud backup exists on first launch / new phone,
+        // show the "لقينا نسخة احتياطية" prompt dialog instead of silent background restore!
+        if (_lastContentHash == null && onPromptNewPhoneRestore != null) {
+          debugPrint('[BACKUP_SYNC] Prompting user for new phone backup restore...');
+          final shouldRestore = await onPromptNewPhoneRestore!(remoteMeta);
+          if (shouldRestore == true) {
+            await _performSilentRestore(remoteMeta);
+          } else if (shouldRestore == false) {
+            await prefs.setBool('backup_start_fresh_$uid', true);
+            debugPrint('[BACKUP_SYNC] User chose to start fresh. Skipping restore.');
+          }
           return;
         }
       }

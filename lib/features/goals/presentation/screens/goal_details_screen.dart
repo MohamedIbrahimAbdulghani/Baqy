@@ -9,6 +9,7 @@ import '../../../../core/theme/theme_provider.dart';
 import '../../../../core/utils/goal_icon_helper.dart';
 import '../../../../core/utils/number_formatter.dart';
 import '../../../../core/widgets/action_feedback_dialog.dart';
+import '../../../../core/widgets/smooth_confirm_dialog.dart';
 import '../../../../core/widgets/baqy_refresh.dart';
 import '../../../expenses/presentation/providers/expense_providers.dart';
 import '../../domain/models/goal_item.dart';
@@ -45,61 +46,14 @@ class _GoalDetailsScreenState extends ConsumerState<GoalDetailsScreen> {
         : 'هيتحذف الهدف وكل اللي حوّشته فيه هيرجع للباقي.';
     final String confirmBtnText = isAchieved ? 'حذف نهائياً' : 'حذف';
 
-    final confirmed = await showDialog<bool>(
+    final confirmed = await SmoothConfirmDialog.show(
       context: context,
-      builder: (ctx) => Directionality(
-        textDirection: TextDirection.rtl,
-        child: AlertDialog(
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16.0),
-          ),
-          backgroundColor: AppColors.card,
-          title: Text(
-            title,
-            style: const TextStyle(
-              fontFamily: AppTheme.fontFamily,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-          content: Text(
-            content,
-            style: const TextStyle(
-              fontFamily: AppTheme.fontFamily,
-              fontSize: 14.0,
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(ctx).pop(false),
-              child: Text(
-                'إلغاء',
-                style: TextStyle(
-                  fontFamily: AppTheme.fontFamily,
-                  color: AppColors.secondaryText,
-                ),
-              ),
-            ),
-            ElevatedButton(
-              onPressed: () => Navigator.of(ctx).pop(true),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.redAccent,
-                foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8.0),
-                ),
-                elevation: 0,
-              ),
-              child: Text(
-                confirmBtnText,
-                style: const TextStyle(
-                  fontFamily: AppTheme.fontFamily,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
+      title: title,
+      message: content,
+      confirmText: confirmBtnText,
+      cancelText: 'إلغاء',
+      isDestructive: true,
+      icon: Icons.delete_outline_rounded,
     );
 
     if (confirmed == true && mounted) {

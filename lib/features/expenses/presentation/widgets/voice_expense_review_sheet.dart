@@ -6,6 +6,7 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/category_icon_helper.dart';
 import '../../../../core/utils/category_matcher.dart';
 import '../../../../core/utils/number_formatter.dart';
+import '../../../../core/widgets/smooth_confirm_dialog.dart';
 import '../../domain/models/category_item.dart';
 import '../../domain/models/parsed_expense.dart';
 import '../providers/expense_providers.dart';
@@ -295,36 +296,15 @@ class _VoiceExpenseReviewSheetState
   }
 
   Future<bool> _onWillPop() async {
-    final shouldPop = await showDialog<bool>(
+    return await SmoothConfirmDialog.show(
       context: context,
-      builder: (ctx) => Directionality(
-        textDirection: TextDirection.rtl,
-        child: AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-          backgroundColor: AppColors.card,
-          title: const Text(
-            'إلغاء التغييرات؟',
-            style: TextStyle(fontWeight: FontWeight.bold),
-          ),
-          content: const Text('هل أنت متأكد من الخروج دون حفظ العمليات المستخرجة؟'),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(ctx).pop(false),
-              child: const Text('البقاء'),
-            ),
-            ElevatedButton(
-              onPressed: () => Navigator.of(ctx).pop(true),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.redAccent,
-                foregroundColor: Colors.white,
-              ),
-              child: const Text('خروج'),
-            ),
-          ],
-        ),
-      ),
+      title: 'إلغاء التغييرات؟',
+      message: 'هل أنت متأكد من الخروج دون حفظ العمليات المستخرجة؟',
+      confirmText: 'خروج',
+      cancelText: 'البقاء',
+      isDestructive: true,
+      icon: Icons.cancel_outlined,
     );
-    return shouldPop ?? false;
   }
 
   Future<void> _handleSave() async {

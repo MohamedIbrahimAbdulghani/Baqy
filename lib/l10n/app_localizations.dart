@@ -332,6 +332,30 @@ abstract class AppLocalizations {
   /// **'اللي على الموبايل ده هيتبدّل بآخر نسخة محفوظة على حسابك.'**
   String get backupManualRestoreBody;
 
+  /// No description provided for @dbKeyErrorDialogTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'مش قادرين نفتح بياناتك على الموبايل ده'**
+  String get dbKeyErrorDialogTitle;
+
+  /// No description provided for @dbKeyErrorDialogBody.
+  ///
+  /// In ar, this message translates to:
+  /// **'لو عندك نسخة احتياطية على حسابك تقدر تسترجعها. بياناتك القديمة على الموبايل مش هتتمسح.'**
+  String get dbKeyErrorDialogBody;
+
+  /// No description provided for @dbKeyErrorRestoreButton.
+  ///
+  /// In ar, this message translates to:
+  /// **'استرجاع من النسخة الاحتياطية'**
+  String get dbKeyErrorRestoreButton;
+
+  /// No description provided for @dbKeyErrorLaterButton.
+  ///
+  /// In ar, this message translates to:
+  /// **'لاحقاً'**
+  String get dbKeyErrorLaterButton;
+
   /// No description provided for @feedbackTitle.
   ///
   /// In ar, this message translates to:

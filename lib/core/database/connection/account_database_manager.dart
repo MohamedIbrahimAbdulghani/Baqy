@@ -9,15 +9,26 @@ import 'db_connection.dart';
 import 'secure_key_storage.dart';
 import '../../utils/account_hash_helper.dart';
 
+class DatabaseKeyRecoveryException implements Exception {
+  final String accountId;
+  final File databaseFile;
+
+  const DatabaseKeyRecoveryException({
+    required this.accountId,
+    required this.databaseFile,
+  });
+
+  @override
+  String toString() =>
+      'DatabaseKeyRecoveryException: Encryption key cannot be read for account $accountId with existing file ${databaseFile.path}';
+}
+
 class AccountDatabaseManager {
   AccountDatabaseManager({
     FlutterSecureStorage? secureStorage,
     this._sharedPreferences,
     Future<Directory> Function()? documentsDirectoryProvider,
-  })  : _secureStorage = secureStorage ??
-            const FlutterSecureStorage(
-              aOptions: AndroidOptions(resetOnError: true),
-            ),
+  })  : _secureStorage = secureStorage ?? const FlutterSecureStorage(),
         _docsDirProvider =
             documentsDirectoryProvider ?? getApplicationDocumentsDirectory;
 
@@ -93,9 +104,69 @@ class AccountDatabaseManager {
       }
     }
 
+    // 2. CHECK KEY AND EXISTING DATABASE INTEGRITY
+    // If an encrypted accountFile exists, verify the encryption key can be read.
+    // If the key cannot be read (read throws or returns null/empty), do NOT create a new key,
+    // do NOT create or open an empty database, never delete or overwrite the old file.
+    if (await accountFile.exists()) {
+      String? existingKey;
+      bool keyReadFailed = false;
+      try {
+        existingKey = await _secureStorage.read(key: accountKeyName);
+      } catch (_) {
+        keyReadFailed = true;
+      }
+
+      if (keyReadFailed || existingKey == null || existingKey.isEmpty) {
+        throw DatabaseKeyRecoveryException(
+          accountId: accountId,
+          databaseFile: accountFile,
+        );
+      }
+    }
+
     final keyStorage = AccountDatabaseKeyStorage(
       storageKey: accountKeyName,
       storage: _secureStorage,
+      databaseFile: accountFile,
+    );
+
+    return AppDatabase(
+      openEncryptedConnection(
+        file: accountFile,
+        keyStorage: keyStorage,
+      ),
+    );
+  }
+
+  /// Called ONLY after the user confirms restoration in the KeyRecoveryDialog.
+  /// Safely preserves the old unopenable file (never deletes or overwrites it),
+  /// generates a fresh key, creates a new database connection, and returns it.
+  Future<AppDatabase> restoreDatabaseAfterConfirmation(String accountId) async {
+    final shortId = AccountHashHelper.deriveIdentifier(accountId);
+    final docsDir = await _docsDirProvider();
+    final accountFile =
+        File(p.join(docsDir.path, 'baqy_encrypted_$shortId.sqlite'));
+    final accountKeyName = 'baqy_db_encryption_key_$shortId';
+
+    // Preserve the old file if it exists by renaming it with a timestamp
+    if (await accountFile.exists()) {
+      final preservedName =
+          'baqy_encrypted_${shortId}_preserved_${DateTime.now().millisecondsSinceEpoch}.sqlite';
+      final preservedFile = File(p.join(docsDir.path, preservedName));
+      await accountFile.rename(preservedFile.path);
+    }
+
+    // Generate a fresh 256-bit key for the new database
+    final random = Random.secure();
+    final bytes = List<int>.generate(32, (_) => random.nextInt(256));
+    final newKey = bytes.map((b) => b.toRadixString(16).padLeft(2, '0')).join();
+    await _secureStorage.write(key: accountKeyName, value: newKey);
+
+    final keyStorage = AccountDatabaseKeyStorage(
+      storageKey: accountKeyName,
+      storage: _secureStorage,
+      databaseFile: accountFile,
     );
 
     return AppDatabase(
@@ -111,16 +182,30 @@ class AccountDatabaseKeyStorage implements DatabaseKeyStorage {
   AccountDatabaseKeyStorage({
     required this._storageKey,
     required this._storage,
+    this.databaseFile,
   });
 
   final String _storageKey;
   final FlutterSecureStorage _storage;
+  final File? databaseFile;
 
   @override
   Future<String> getOrCreateKey() async {
-    final existingKey = await _storage.read(key: _storageKey);
+    String? existingKey;
+    try {
+      existingKey = await _storage.read(key: _storageKey);
+    } catch (_) {}
+
     if (existingKey != null && existingKey.isNotEmpty) {
       return existingKey;
+    }
+
+    // If an existing database file is present on disk, NEVER generate a new key!
+    if (databaseFile != null && await databaseFile!.exists()) {
+      throw DatabaseKeyRecoveryException(
+        accountId: _storageKey,
+        databaseFile: databaseFile!,
+      );
     }
 
     // Generate 32 cryptographically secure random bytes (256-bit key)

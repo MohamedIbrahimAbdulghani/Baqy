@@ -20,6 +20,7 @@ import '../../data/repositories/expense_repository_impl.dart';
 import '../../data/services/audio_recording_service.dart';
 import '../../data/services/gemini_expense_parser.dart';
 import '../../data/services/speech_recognition_service.dart';
+import '../../data/services/voice_timing_tracker.dart';
 import '../../domain/parser/egyptian_expense_parser.dart';
 import '../../domain/models/category_item.dart';
 import '../../domain/models/category_total.dart';
@@ -65,9 +66,8 @@ final appDatabaseProvider = Provider<AppDatabase>((ref) {
   if (activeDb != null) {
     return activeDb;
   }
-  final db = AppDatabase();
-  ref.onDispose(() => db.close());
-  return db;
+  // When signed out, never open or use the legacy baqy_encrypted.sqlite as fallback data!
+  throw StateError('Cannot access database while signed out. No active user database.');
 });
 
 final expenseRepositoryProvider = Provider<ExpenseRepository>((ref) {
@@ -870,6 +870,8 @@ class VoiceRecordingNotifier extends Notifier<bool> {
 
   Future<void> stopRecording({BuildContext? context}) async {
     if (!state) return;
+    VoiceTimingTracker.reset();
+    VoiceTimingTracker.logRaw('REC_STOP: 0ms');
     final fromShortcut = _isFromShortcut;
     _isFromShortcut = false;
     final totalSw = Stopwatch()..start();
@@ -905,6 +907,13 @@ class VoiceRecordingNotifier extends Notifier<bool> {
     String? savedPath;
     if (service != null) {
       savedPath = await service.stopRecording();
+      if (savedPath != null) {
+        final f = File(savedPath);
+        if (f.existsSync()) {
+          final sizeKb = (f.lengthSync() / 1024).toStringAsFixed(1);
+          VoiceTimingTracker.logRaw('AUDIO_READY ($sizeKb KB): ${VoiceTimingTracker.elapsedMs}ms');
+        }
+      }
     }
     final stopToRecognizeMs = totalSw.elapsedMilliseconds;
     final capturedSpeech = '$_committedText $_currentPartialText'.trim();
@@ -1128,17 +1137,19 @@ class VoiceRecordingNotifier extends Notifier<bool> {
     }
 
     // Fallback to local parser if Gemini failed or timed out (never calls network)
-    if (result == null &&
-        fallbackSpeechText != null &&
-        fallbackSpeechText.isNotEmpty) {
-      final localOps = EgyptianExpenseParser.parse(
-        fallbackSpeechText,
-        customCategories: categories.map((c) => c.name).toList(),
-        userRules: userRules,
+    if (result == null) {
+      VoiceTimingTracker.logRaw(
+        'FALLBACK_STARTED (local parser, none): ${VoiceTimingTracker.elapsedMs}ms',
       );
-      if (localOps.isNotEmpty) {
+      if (fallbackSpeechText != null && fallbackSpeechText.trim().isNotEmpty) {
+        final localOps = EgyptianExpenseParser.parse(
+          fallbackSpeechText.trim(),
+          customCategories: categories.map((c) => c.name).toList(),
+          userRules: userRules,
+        );
+        VoiceTimingTracker.logRaw('PARSE_DONE: ${VoiceTimingTracker.elapsedMs}ms');
         result = AudioParseResult(
-          transcript: fallbackSpeechText,
+          transcript: fallbackSpeechText.trim(),
           operations: localOps,
         );
       }
@@ -1147,23 +1158,19 @@ class VoiceRecordingNotifier extends Notifier<bool> {
     ref.read(voiceIsAnalyzingProvider.notifier).setVal(false);
 
     if (result == null) {
-      // Failed (network / timeout / server error): Do NOT delete audio file!
-      final errorReason = parser.lastErrorMessage;
-      final isRateLimited =
-          parser.lastAudioError == GeminiAudioErrorType.rateLimited;
+      // Gemini failed / timed out and no speech captured: show normal review screen immediately
       if (activeContext != null && activeContext.mounted) {
-        _showErrorRetryDialog(
+        await VoiceExpenseReviewSheet.show(
           context: activeContext,
-          message: errorReason,
-          isRateLimited: isRateLimited,
-          onRetry: () => processAudioFile(
-            audioPath,
-            fallbackSpeechText: fallbackSpeechText,
-            context: activeContext,
-            isFromShortcut: isFromShortcut,
-          ),
-          onManual: () {
-            activeContext.push('/add-expense');
+          initialExpenses: const [],
+          categories: categories,
+          transcript: fallbackSpeechText ?? '',
+          onSave: (reviewedExpenses) async {
+            await _saveExpenses(
+              expenses: reviewedExpenses,
+              categories: categories,
+            );
+            await _deleteAudioAfterSuccess(audioPath);
           },
         );
       }
@@ -1299,112 +1306,6 @@ class VoiceRecordingNotifier extends Notifier<bool> {
     }
     await PendingRecordingStorage.clear();
     ref.read(pendingVoiceAudioPathProvider.notifier).setVal(null);
-  }
-
-  void _showErrorRetryDialog({
-    required BuildContext context,
-    required String message,
-    bool isRateLimited = false,
-    required VoidCallback onRetry,
-    required VoidCallback onManual,
-  }) {
-    showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (ctx) => Directionality(
-        textDirection: TextDirection.rtl,
-        child: AlertDialog(
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-          ),
-          backgroundColor: AppColors.card,
-          title: Row(
-            children: [
-              Icon(
-                isRateLimited
-                    ? Icons.hourglass_top_rounded
-                    : Icons.wifi_off_rounded,
-                color: isRateLimited ? Colors.amber : Colors.orangeAccent,
-              ),
-              const SizedBox(width: 8),
-              Text(
-                isRateLimited ? 'تم استهلاك الحد الأقصى' : 'تعذر الاتصال',
-                style: const TextStyle(
-                  fontFamily: AppTheme.fontFamily,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ],
-          ),
-          content: Text(
-            message,
-            style: const TextStyle(
-              fontFamily: AppTheme.fontFamily,
-              fontSize: 14,
-            ),
-          ),
-          actions: [
-            if (!isRateLimited) ...[
-              TextButton(
-                onPressed: () {
-                  Navigator.of(ctx).pop();
-                  onManual();
-                },
-                child: const Text(
-                  'إضافة يدوي',
-                  style: TextStyle(fontFamily: AppTheme.fontFamily),
-                ),
-              ),
-              ElevatedButton(
-                onPressed: () {
-                  Navigator.of(ctx).pop();
-                  onRetry();
-                },
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.mainGreen,
-                  foregroundColor: Colors.white,
-                ),
-                child: const Text(
-                  'إعادة المحاولة',
-                  style: TextStyle(
-                    fontFamily: AppTheme.fontFamily,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ),
-            ] else ...[
-              TextButton(
-                onPressed: () {
-                  Navigator.of(ctx).pop();
-                },
-                child: const Text(
-                  'إلغاء',
-                  style: TextStyle(fontFamily: AppTheme.fontFamily),
-                ),
-              ),
-              ElevatedButton.icon(
-                onPressed: () {
-                  Navigator.of(ctx).pop();
-                  onManual();
-                },
-                icon: const Icon(Icons.edit_note_rounded),
-                label: const Text(
-                  'تسجيل بالكتابة',
-                  style: TextStyle(
-                    fontFamily: AppTheme.fontFamily,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.mainGreen,
-                  foregroundColor: Colors.white,
-                ),
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
   }
 
   void _showConfigErrorDialog({
@@ -1598,6 +1499,9 @@ class VoiceRecordingNotifier extends Notifier<bool> {
     final currentYm = ArabicDateHelper.formatYearMonthKey(now.year, now.month);
     ref.invalidate(monthCategoryTotalsProvider(currentYm));
     ref.invalidate(categoriesProvider);
+
+    VoiceTimingTracker.logRaw('SAVE_DONE: ${VoiceTimingTracker.elapsedMs}ms');
+    VoiceTimingTracker.logRaw('TOTAL (REC_STOP -> SAVE_DONE): ${VoiceTimingTracker.elapsedMs}ms');
 
     return insertedIds;
   }

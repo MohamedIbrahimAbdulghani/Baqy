@@ -67,10 +67,12 @@ class _MainShellScreenState extends ConsumerState<MainShellScreen>
   String? _cachedUserEmail;
   StreamSubscription<String>? _shortcutSubscription;
   String? _pendingShortcutAction;
+  late final PageController _pageController;
 
   @override
   void initState() {
     super.initState();
+    _pageController = PageController(initialPage: ref.read(tabIndexProvider));
     _cachedUserEmail = ref.read(authRepositoryProvider).currentUser?.email;
     WidgetsBinding.instance.addObserver(this);
     NotificationService.onSelectTab = (int tabIndex) {
@@ -295,6 +297,7 @@ class _MainShellScreenState extends ConsumerState<MainShellScreen>
 
   @override
   void dispose() {
+    _pageController.dispose();
     _shortcutSubscription?.cancel();
     _securityCheckTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
@@ -383,6 +386,16 @@ class _MainShellScreenState extends ConsumerState<MainShellScreen>
       }
     });
 
+    ref.listen<int>(tabIndexProvider, (prev, next) {
+      if (_pageController.hasClients && _pageController.page?.round() != next) {
+        _pageController.animateToPage(
+          next,
+          duration: const Duration(milliseconds: 300),
+          curve: Curves.easeOutCubic,
+        );
+      }
+    });
+
     final themeMode = ref.watch(themeModeProvider);
     final isDark = themeMode == ThemeMode.dark;
     final int selectedIndex = ref.watch(tabIndexProvider);
@@ -393,30 +406,53 @@ class _MainShellScreenState extends ConsumerState<MainShellScreen>
       children: [
         Scaffold(
           backgroundColor: AppColors.background,
-          body: IndexedStack(
-            index: selectedIndex,
+          body: PageView(
+            controller: _pageController,
+            physics: (isRecording || isAnalyzing)
+                ? const NeverScrollableScrollPhysics()
+                : const BouncingScrollPhysics(),
+            onPageChanged: (index) {
+              ref.read(tabIndexProvider.notifier).selectTab(index);
+            },
             children: [
-              HomeTab(key: ValueKey('home_${isDark ? 'dark' : 'light'}')),
-              GoalsTab(key: ValueKey('goals_${isDark ? 'dark' : 'light'}')),
-              AppointmentsTab(key: ValueKey('appts_${isDark ? 'dark' : 'light'}')),
-              DebtsTab(key: ValueKey('debts_${isDark ? 'dark' : 'light'}')),
+              _KeepAliveTab(child: HomeTab(key: ValueKey('home_${isDark ? 'dark' : 'light'}'))),
+              _KeepAliveTab(child: GoalsTab(key: ValueKey('goals_${isDark ? 'dark' : 'light'}'))),
+              _KeepAliveTab(child: AppointmentsTab(key: ValueKey('appts_${isDark ? 'dark' : 'light'}'))),
+              _KeepAliveTab(child: DebtsTab(key: ValueKey('debts_${isDark ? 'dark' : 'light'}'))),
             ],
           ),
           floatingActionButton: (isRecording || isAnalyzing)
               ? null
-              : (selectedIndex == 0
-                  ? const HomeSpeedDialFab()
-                  : (selectedIndex == 1
-                      ? const GoalsSpeedDialFab()
-                      : (selectedIndex == 2
-                          ? const RemindersSpeedDialFab()
-                          : (selectedIndex == 3 ? const DebtsFab() : null)))),
+              : AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 250),
+                  switchInCurve: Curves.easeOutBack,
+                  switchOutCurve: Curves.easeIn,
+                  transitionBuilder: (child, animation) =>
+                      ScaleTransition(scale: animation, child: child),
+                  child: KeyedSubtree(
+                    key: ValueKey('fab_$selectedIndex'),
+                    child: selectedIndex == 0
+                        ? const HomeSpeedDialFab()
+                        : (selectedIndex == 1
+                            ? const GoalsSpeedDialFab()
+                            : (selectedIndex == 2
+                                ? const RemindersSpeedDialFab()
+                                : (selectedIndex == 3 ? const DebtsFab() : const SizedBox.shrink()))),
+                  ),
+                ),
           floatingActionButtonLocation: const AboveBottomBarFabLocation(gap: 14.0),
           bottomNavigationBar: CustomBottomNavBar(
             currentIndex: selectedIndex,
             onTap: (index) {
               if (isRecording || isAnalyzing) return;
               ref.read(tabIndexProvider.notifier).selectTab(index);
+              if (_pageController.hasClients && _pageController.page?.round() != index) {
+                _pageController.animateToPage(
+                  index,
+                  duration: const Duration(milliseconds: 300),
+                  curve: Curves.easeOutCubic,
+                );
+              }
             },
           ),
         ),
@@ -476,6 +512,9 @@ class _MainShellScreenState extends ConsumerState<MainShellScreen>
 
     if (ref.read(tabIndexProvider) != 0) {
       ref.read(tabIndexProvider.notifier).selectTab(0);
+      if (_pageController.hasClients) {
+        _pageController.jumpToPage(0);
+      }
     }
 
     final isRecording = ref.read(voiceRecordingProvider);
@@ -504,5 +543,26 @@ class _MainShellScreenState extends ConsumerState<MainShellScreen>
           context: context,
           isFromShortcut: true,
         );
+  }
+}
+
+/// Helper widget to keep alive the state of each tab inside the PageView
+class _KeepAliveTab extends StatefulWidget {
+  const _KeepAliveTab({required this.child});
+  final Widget child;
+
+  @override
+  State<_KeepAliveTab> createState() => _KeepAliveTabState();
+}
+
+class _KeepAliveTabState extends State<_KeepAliveTab>
+    with AutomaticKeepAliveClientMixin {
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    return widget.child;
   }
 }

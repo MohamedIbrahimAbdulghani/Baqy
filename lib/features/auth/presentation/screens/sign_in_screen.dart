@@ -1,14 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/database/connection/account_database_manager.dart';
 import '../../../../core/routing/app_router.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/baqy_logo.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../backup/presentation/providers/backup_providers.dart';
 import '../../domain/exceptions/auth_exceptions.dart';
 import '../../domain/models/account_status.dart';
 import '../providers/auth_providers.dart';
 import '../widgets/account_status_dialog.dart';
+import '../widgets/key_recovery_dialog.dart';
 
 class SignInScreen extends ConsumerWidget {
   const SignInScreen({super.key});
@@ -45,6 +48,39 @@ class SignInScreen extends ConsumerWidget {
             userEmail: error.email,
             buttonText: 'حسناً',
             showContactOptions: true,
+          );
+          return;
+        } else if (error is DatabaseKeyRecoveryException) {
+          await KeyRecoveryDialog.show(
+            context: context,
+            onRestoreConfirmed: () async {
+              try {
+                final dbManager = ref.read(accountDatabaseManagerProvider);
+                final db = await dbManager.restoreDatabaseAfterConfirmation(error.accountId);
+                ref.read(activeDatabaseProvider.notifier).setDatabase(db);
+                ref.read(activeUserIdProvider.notifier).setUserId(error.accountId);
+
+                final backupRepo = ref.read(backupRepositoryProvider);
+                final meta = await backupRepo.getCloudBackupMeta(error.accountId);
+                if (meta != null && meta.chunkCount > 0) {
+                  await backupRepo.restoreBackup(
+                    uid: error.accountId,
+                    db: db,
+                    remoteMeta: meta,
+                  );
+                }
+
+                if (context.mounted) {
+                  appAuthNotifier.notifyAuthChanged();
+                  appRouter.go('/main');
+                }
+              } catch (e) {
+                debugPrint('[KEY_RECOVERY_ERROR] Restore failed: $e');
+              }
+            },
+            onLater: () async {
+              await ref.read(authControllerProvider.notifier).signOut();
+            },
           );
           return;
         }

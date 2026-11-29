@@ -136,6 +136,19 @@ class AppLocalizationsEn extends AppLocalizations {
       'The data on this phone will be replaced with the latest backup saved on your account.';
 
   @override
+  String get dbKeyErrorDialogTitle => 'Unable to open your data on this device';
+
+  @override
+  String get dbKeyErrorDialogBody =>
+      'If you have a backup on your account you can restore it. Your old data on this device will not be deleted.';
+
+  @override
+  String get dbKeyErrorRestoreButton => 'Restore from backup';
+
+  @override
+  String get dbKeyErrorLaterButton => 'Later';
+
+  @override
   String get feedbackTitle => 'Send Us Feedback';
 
   @override

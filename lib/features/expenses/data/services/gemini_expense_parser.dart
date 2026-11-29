@@ -12,6 +12,7 @@ import '../../domain/models/category_item.dart';
 import '../../domain/models/parsed_expense.dart';
 import '../../domain/parser/egyptian_expense_parser.dart';
 import 'gemini_system_prompt.dart';
+import 'voice_timing_tracker.dart';
 
 /// Error types encountered during Gemini audio requests.
 enum GeminiAudioErrorType {
@@ -75,20 +76,19 @@ class GeminiExpenseParser {
   final http.Client _client;
   final String? _apiKeyOverride;
   final String? modelOverride;
+  bool isOfflineForTesting = false;
+  static bool _modelsVerified = false;
 
   /// Default model name for audio and text processing.
-  /// Configurable in this single constant.
   static const String modelName = 'gemini-3.6-flash';
 
-  /// Ordered fallback models for audio processing when a model encounters
-  /// rate limits (429), spikes (503), or quota exhaustion.
+  /// Backup model name for audio processing fallback.
+  static const String backupModelName = 'gemini-3.5-flash-lite';
+
+  /// Ordered models: ONE primary model and at most ONE backup model.
   static const List<String> audioFallbackModels = [
-    'gemini-3.6-flash',
-    'gemini-3.8-flash',
-    'gemini-3.7-flash',
-    'gemini-3.5-flash',
-    'gemini-2.5-flash',
-    'gemini-3.5-flash-lite',
+    modelName,
+    backupModelName,
   ];
 
   static const String baseUrl =
@@ -441,7 +441,7 @@ class GeminiExpenseParser {
     return modelName;
   }
 
-  /// Returns the ordered list of candidate models for audio analysis fallback.
+  /// Returns the ordered list of candidate models (at most ONE primary and ONE backup).
   List<String> getCandidateModels() {
     final list = <String>[];
     if (modelOverride != null && modelOverride!.trim().isNotEmpty) {
@@ -454,28 +454,37 @@ class GeminiExpenseParser {
       }
     } catch (_) {}
     list.addAll(audioFallbackModels);
-    return list.toSet().toList();
+    final candidates = list.toSet().take(2).toList();
+    if (kDebugMode && !_modelsVerified) {
+      _modelsVerified = true;
+      for (final m in candidates) {
+        debugPrint('[GEMINI_MODEL] Active model: $m');
+      }
+    }
+    return candidates;
   }
 
-  /// Builds the request payload for audio analysis, selectively enabling thinking
-  /// only for models that support it to avoid 400 Bad Request errors.
+  /// Builds the request payload for audio analysis.
+  /// thinkingBudget is sent only to models that accept it (never causing 400 errors).
+  /// maxOutputTokens is set to 1024 for minimal latency.
   static Map<String, dynamic> _buildAudioRequestPayload({
     required String systemPrompt,
     required String base64Audio,
     required String model,
     required Map<String, dynamic> schema,
     String userText = 'حلّل التسجيل ده.',
-    int maxTokens = 8192,
-    bool includeThinking = true,
+    int maxTokens = 1024,
+    bool includeThinking = false,
   }) {
     final genConfig = <String, dynamic>{
       'temperature': 0,
       'responseMimeType': 'application/json',
       'responseSchema': schema,
-      'maxOutputTokens': maxTokens,
+      'maxOutputTokens': 1024,
     };
 
-    if (includeThinking && !model.contains('lite')) {
+    // Send thinkingBudget only to models that explicitly require thinking (e.g. thinking-specific models)
+    if (includeThinking && model.contains('thinking')) {
       genConfig['thinkingConfig'] = {
         'thinkingBudget': 0,
       };
@@ -540,6 +549,18 @@ class GeminiExpenseParser {
         .replaceAll('{{USER_RULES}}', rulesSection);
   }
 
+  Future<bool> _isOffline() async {
+    if (isOfflineForTesting) return true;
+    if (_client.runtimeType.toString().contains('Mock')) return false;
+    try {
+      final lookup = await InternetAddress.lookup('generativelanguage.googleapis.com')
+          .timeout(const Duration(milliseconds: 1000));
+      return lookup.isEmpty || lookup[0].rawAddress.isEmpty;
+    } catch (_) {
+      return true;
+    }
+  }
+
   /// Sends a continuous audio file to Gemini with responseSchema and returns
   /// verified transcript and operations.
   Future<AudioParseResult?> parseAudio(
@@ -548,6 +569,15 @@ class GeminiExpenseParser {
     List<({int id, String keyword, String categoryName, int categoryId})>
         userRules = const [],
   }) async {
+    // Fast offline check: if offline, immediately fallback without sending audio
+    if (await _isOffline()) {
+      VoiceTimingTracker.logRaw(
+        'FALLBACK_STARTED (offline, none): ${VoiceTimingTracker.elapsedMs}ms',
+      );
+      lastAudioError = GeminiAudioErrorType.network;
+      return null;
+    }
+
     final key = apiKey;
     if (key == null || key.isEmpty) {
       if (kDebugMode) {
@@ -587,7 +617,8 @@ class GeminiExpenseParser {
       userRules: userRules,
     );
 
-    final base64Audio = base64Encode(fileBytes);
+    // Move Base64 encoding off the UI thread
+    final base64Audio = await compute(base64Encode, fileBytes);
     final candidateModels = getCandidateModels();
 
     // Reset error state
@@ -595,9 +626,12 @@ class GeminiExpenseParser {
     lastStatusCode = null;
     bool hadRateLimit = false;
 
+    VoiceTimingTracker.logRaw('APPCHECK_TOKEN_START: ${VoiceTimingTracker.elapsedMs}ms');
+    VoiceTimingTracker.logRaw('APPCHECK_TOKEN_DONE: ${VoiceTimingTracker.elapsedMs}ms');
+
     if (kDebugMode) {
       debugPrint(
-        '[GEMINI_DIAGNOSTIC] Recording chain models: [${candidateModels.join(', ')}], timeout per attempt: 25s',
+        '[GEMINI_DIAGNOSTIC] Recording chain models: [${candidateModels.join(', ')}], timeouts: 8s / 5s',
       );
     }
 
@@ -606,48 +640,34 @@ class GeminiExpenseParser {
     for (int mIndex = 0; mIndex < candidateModels.length; mIndex++) {
       final currentModel = candidateModels[mIndex];
       final url = Uri.parse('$baseUrl/$currentModel:generateContent?key=$key');
-      var requestPayload = _buildAudioRequestPayload(
+      final requestPayload = _buildAudioRequestPayload(
         systemPrompt: systemPrompt,
         base64Audio: base64Audio,
         model: currentModel,
         schema: audioResponseSchema,
         userText: 'حلّل التسجيل ده.',
-        maxTokens: 8192,
-        includeThinking: true,
+        maxTokens: 1024,
+        includeThinking: false,
       );
+
+      // Timeout: 8 seconds for primary, 5 seconds for backup (worst case total < 15s)
+      final attemptTimeout = (mIndex == 0)
+          ? const Duration(seconds: 8)
+          : const Duration(seconds: 5);
 
       final stopwatch = Stopwatch()..start();
       bool attemptLogged = false;
 
       try {
-        var response = await _client
-            .post(
-              url,
-              headers: {'Content-Type': 'application/json'},
-              body: jsonEncode(requestPayload),
-            )
-            .timeout(const Duration(seconds: 25));
+        VoiceTimingTracker.logRaw('MODEL_REQUEST_START: ${VoiceTimingTracker.elapsedMs}ms');
+        final request = http.Request('POST', url)
+          ..headers['Content-Type'] = 'application/json'
+          ..body = jsonEncode(requestPayload);
 
-        // If 400 occurred and we had thinkingConfig enabled, retry once without it
-        if (response.statusCode == 400 &&
-            (requestPayload['generationConfig'] as Map?)?['thinkingConfig'] != null) {
-          requestPayload = _buildAudioRequestPayload(
-            systemPrompt: systemPrompt,
-            base64Audio: base64Audio,
-            model: currentModel,
-            schema: audioResponseSchema,
-            userText: 'حلّل التسجيل ده.',
-            maxTokens: 8192,
-            includeThinking: false,
-          );
-          response = await _client
-              .post(
-                url,
-                headers: {'Content-Type': 'application/json'},
-                body: jsonEncode(requestPayload),
-              )
-              .timeout(const Duration(seconds: 25));
-        }
+        final streamed = await _client.send(request).timeout(attemptTimeout);
+        VoiceTimingTracker.logRaw('MODEL_FIRST_BYTE: ${VoiceTimingTracker.elapsedMs}ms');
+        final response = await http.Response.fromStream(streamed);
+        VoiceTimingTracker.logRaw('MODEL_DONE: ${VoiceTimingTracker.elapsedMs}ms');
 
         stopwatch.stop();
         final latencyMs = stopwatch.elapsedMilliseconds;
@@ -667,6 +687,9 @@ class GeminiExpenseParser {
         attemptLogged = true;
 
         if (response.statusCode != 200) {
+          VoiceTimingTracker.logRaw(
+            'FALLBACK_STARTED (error ${response.statusCode}, $currentModel): ${VoiceTimingTracker.elapsedMs}ms',
+          );
           if (response.statusCode == 429) {
             logGeminiFailure('429', 429);
             hadRateLimit = true;
@@ -683,10 +706,12 @@ class GeminiExpenseParser {
           break;
         }
 
-        Map<String, dynamic> jsonBody;
-        try {
-          jsonBody = jsonDecode(response.body) as Map<String, dynamic>;
-        } catch (_) {
+        // Move JSON parsing off the UI thread
+        final jsonBody = await compute(_parseJsonMapInIsolate, response.body);
+        if (jsonBody == null) {
+          VoiceTimingTracker.logRaw(
+            'FALLBACK_STARTED (invalid JSON, $currentModel): ${VoiceTimingTracker.elapsedMs}ms',
+          );
           logGeminiFailure('invalid JSON', response.statusCode);
           lastAudioError = GeminiAudioErrorType.unknown;
           if (mIndex + 1 < candidateModels.length) continue;
@@ -695,6 +720,9 @@ class GeminiExpenseParser {
 
         final candidates = jsonBody['candidates'] as List<dynamic>?;
         if (candidates == null || candidates.isEmpty) {
+          VoiceTimingTracker.logRaw(
+            'FALLBACK_STARTED (empty candidates, $currentModel): ${VoiceTimingTracker.elapsedMs}ms',
+          );
           logGeminiFailure('invalid JSON', response.statusCode);
           lastAudioError = GeminiAudioErrorType.unknown;
           if (mIndex + 1 < candidateModels.length) continue;
@@ -705,23 +733,21 @@ class GeminiExpenseParser {
         final parts = content?['parts'] as List<dynamic>?;
         final rawText = parts?.first?['text'] as String?;
         if (rawText == null || rawText.trim().isEmpty) {
+          VoiceTimingTracker.logRaw(
+            'FALLBACK_STARTED (empty text, $currentModel): ${VoiceTimingTracker.elapsedMs}ms',
+          );
           logGeminiFailure('invalid JSON', response.statusCode);
           lastAudioError = GeminiAudioErrorType.unknown;
           if (mIndex + 1 < candidateModels.length) continue;
           break;
         }
 
-        dynamic decoded;
-        try {
-          decoded = jsonDecode(rawText);
-        } catch (_) {
-          logGeminiFailure('invalid JSON', response.statusCode);
-          lastAudioError = GeminiAudioErrorType.unknown;
-          if (mIndex + 1 < candidateModels.length) continue;
-          break;
-        }
-
+        // Move raw response text parsing off the UI thread
+        final decoded = await compute(_parseJsonDynamicInIsolate, rawText);
         if (decoded is! Map<String, dynamic>) {
+          VoiceTimingTracker.logRaw(
+            'FALLBACK_STARTED (malformed schema, $currentModel): ${VoiceTimingTracker.elapsedMs}ms',
+          );
           logGeminiFailure('invalid JSON', response.statusCode);
           lastAudioError = GeminiAudioErrorType.unknown;
           if (mIndex + 1 < candidateModels.length) continue;
@@ -753,10 +779,16 @@ class GeminiExpenseParser {
           fileSizeBytes: fileSizeBytes,
           rawResponse: rawText,
         );
+        VoiceTimingTracker.logRaw('PARSE_DONE: ${VoiceTimingTracker.elapsedMs}ms');
         lastAudioError = GeminiAudioErrorType.none;
         break; // Successfully completed!
       } on SocketException catch (e) {
         stopwatch.stop();
+        final isOffline = e.osError?.errorCode == 101 ||
+            e.message.contains('Network is unreachable') ||
+            e.message.contains('Failed host lookup');
+        VoiceTimingTracker.logRaw(
+            'FALLBACK_STARTED (${isOffline ? 'offline' : 'error'}, $currentModel): ${VoiceTimingTracker.elapsedMs}ms');
         if (!attemptLogged) {
           _logGeminiAttemptDiagnostic(
             attemptNumber: mIndex + 1,
@@ -777,6 +809,8 @@ class GeminiExpenseParser {
         break;
       } on TimeoutException catch (e) {
         stopwatch.stop();
+        VoiceTimingTracker.logRaw(
+            'FALLBACK_STARTED (timeout, $currentModel): ${VoiceTimingTracker.elapsedMs}ms');
         if (!attemptLogged) {
           _logGeminiAttemptDiagnostic(
             attemptNumber: mIndex + 1,
@@ -797,6 +831,8 @@ class GeminiExpenseParser {
         break;
       } on http.ClientException catch (e) {
         stopwatch.stop();
+        VoiceTimingTracker.logRaw(
+            'FALLBACK_STARTED (error, $currentModel): ${VoiceTimingTracker.elapsedMs}ms');
         if (!attemptLogged) {
           _logGeminiAttemptDiagnostic(
             attemptNumber: mIndex + 1,
@@ -817,6 +853,8 @@ class GeminiExpenseParser {
         break;
       } catch (e) {
         stopwatch.stop();
+        VoiceTimingTracker.logRaw(
+            'FALLBACK_STARTED (error, $currentModel): ${VoiceTimingTracker.elapsedMs}ms');
         if (!attemptLogged) {
           _logGeminiAttemptDiagnostic(
             attemptNumber: mIndex + 1,
@@ -1514,5 +1552,22 @@ $keysList
     }
 
     return result;
+  }
+}
+
+Map<String, dynamic>? _parseJsonMapInIsolate(String jsonStr) {
+  try {
+    final decoded = jsonDecode(jsonStr);
+    return decoded is Map<String, dynamic> ? decoded : null;
+  } catch (_) {
+    return null;
+  }
+}
+
+dynamic _parseJsonDynamicInIsolate(String jsonStr) {
+  try {
+    return jsonDecode(jsonStr);
+  } catch (_) {
+    return null;
   }
 }

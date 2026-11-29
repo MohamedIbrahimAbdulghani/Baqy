@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../constants/app_colors.dart';
@@ -74,13 +75,20 @@ class ActionFeedbackDialog extends StatefulWidget {
         final curved = CurvedAnimation(
           parent: anim1,
           curve: Curves.easeOutBack,
+          reverseCurve: Curves.easeInBack,
         );
 
-        return ScaleTransition(
-          scale: Tween<double>(begin: 0.85, end: 1.0).animate(curved),
-          child: FadeTransition(
-            opacity: anim1,
-            child: child,
+        return BackdropFilter(
+          filter: ImageFilter.blur(
+            sigmaX: 4.0 * anim1.value,
+            sigmaY: 4.0 * anim1.value,
+          ),
+          child: ScaleTransition(
+            scale: Tween<double>(begin: 0.85, end: 1.0).animate(curved),
+            child: FadeTransition(
+              opacity: anim1,
+              child: child,
+            ),
           ),
         );
       },

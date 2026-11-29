@@ -70,6 +70,9 @@ class FakeBackupRemoteDataSource implements BackupRemoteDataSource {
     _metaController.add(null);
   }
 
+  @override
+  Future<void> cleanupLegacyMeta(String uid) async {}
+
   void emitMeta(BackupMeta? meta) {
     storedMeta = meta;
     _metaController.add(meta);

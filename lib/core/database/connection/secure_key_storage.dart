@@ -8,12 +8,7 @@ abstract class DatabaseKeyStorage {
 
 class SecureDatabaseKeyStorage implements DatabaseKeyStorage {
   SecureDatabaseKeyStorage({FlutterSecureStorage? storage})
-      : _storage = storage ??
-            const FlutterSecureStorage(
-              aOptions: AndroidOptions(
-                resetOnError: true,
-              ),
-            );
+      : _storage = storage ?? const FlutterSecureStorage();
 
   final FlutterSecureStorage _storage;
   static const String _keyName = 'baqy_db_encryption_key';

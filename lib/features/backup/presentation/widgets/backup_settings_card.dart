@@ -4,6 +4,7 @@ import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_dimensions.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/arabic_date_helper.dart';
+import '../../../../core/widgets/smooth_confirm_dialog.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../auth/presentation/providers/auth_providers.dart';
 import '../../../expenses/presentation/providers/expense_providers.dart';
@@ -88,69 +89,16 @@ class _BackupSettingsCardState extends ConsumerState<BackupSettingsCard> {
     final repo = ref.read(backupRepositoryProvider);
 
     // Ask confirmation dialog first
-    final confirmed = await showDialog<bool>(
+    final confirmed = await SmoothConfirmDialog.show(
       context: context,
-      builder: (dialogCtx) {
-        return AlertDialog(
-          backgroundColor: AppColors.card,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-          title: Text(
-            l10n?.backupManualRestoreTitle ?? 'استرجاع النسخة؟',
-            textAlign: TextAlign.right,
-            style: TextStyle(
-              fontFamily: AppTheme.fontFamily,
-              fontWeight: FontWeight.w700,
-              fontSize: 18,
-              color: AppColors.text,
-            ),
-          ),
-          content: Text(
-            l10n?.backupManualRestoreBody ??
-                'اللي على الموبايل ده هيتبدّل بآخر نسخة محفوظة على حسابك.',
-            textAlign: TextAlign.right,
-            style: TextStyle(
-              fontFamily: AppTheme.fontFamily,
-              fontSize: 15,
-              color: AppColors.secondaryText,
-              height: 1.5,
-            ),
-          ),
-          actionsAlignment: MainAxisAlignment.spaceBetween,
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(dialogCtx).pop(false),
-              child: Text(
-                l10n?.cancel ?? 'إلغاء',
-                style: TextStyle(
-                  fontFamily: AppTheme.fontFamily,
-                  color: AppColors.secondaryText,
-                  fontWeight: FontWeight.w600,
-                  fontSize: 15,
-                ),
-              ),
-            ),
-            ElevatedButton(
-              onPressed: () => Navigator.of(dialogCtx).pop(true),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.mainGreen,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-              ),
-              child: Text(
-                l10n?.backupRestore ?? 'استرجاع',
-                style: const TextStyle(
-                  fontFamily: AppTheme.fontFamily,
-                  color: Colors.white,
-                  fontWeight: FontWeight.w700,
-                  fontSize: 15,
-                ),
-              ),
-            ),
-          ],
-        );
-      },
+      title: l10n?.backupManualRestoreTitle ?? 'استرجاع النسخة؟',
+      message: l10n?.backupManualRestoreBody ??
+          'اللي على الموبايل ده هيتبدّل بآخر نسخة محفوظة على حسابك.',
+      confirmText: l10n?.backupRestore ?? 'استرجاع',
+      cancelText: l10n?.cancel ?? 'إلغاء',
+      isDestructive: false,
+      icon: Icons.cloud_download_rounded,
+      iconColor: AppColors.mainGreen,
     );
 
     if (confirmed != true || !mounted) return;

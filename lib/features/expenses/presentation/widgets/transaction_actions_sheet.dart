@@ -8,6 +8,7 @@ import '../../../../core/utils/arabic_date_helper.dart';
 import '../../../../core/utils/category_icon_helper.dart';
 import '../../../../core/utils/number_formatter.dart';
 import '../../../../core/widgets/action_feedback_dialog.dart';
+import '../../../../core/widgets/smooth_confirm_dialog.dart';
 import '../../../backup/presentation/controllers/backup_sync_controller.dart';
 import '../../../backup/presentation/providers/backup_providers.dart';
 import '../../../shell/presentation/providers/tab_provider.dart';
@@ -350,49 +351,14 @@ abstract final class TransactionActionsHelper {
     if (transaction.isLockedFromExpenses || isTransactionFromPastMonth(transaction)) {
       return;
     }
-    final confirmed = await showDialog<bool>(
+    final confirmed = await SmoothConfirmDialog.show(
       context: context,
-      builder: (dialogCtx) => Directionality(
-        textDirection: TextDirection.rtl,
-        child: AlertDialog(
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16.0),
-          ),
-          backgroundColor: AppColors.card,
-          title: Text(
-            'حذف العملية',
-            style: TextStyle(
-              fontFamily: AppTheme.fontFamily,
-              fontWeight: FontWeight.bold,
-              color: AppColors.text,
-            ),
-          ),
-          content: Text(
-            'هل أنت متأكد من حذف عملية "${transaction.description}" بمبلغ ${NumberFormatter.formatCurrency(transaction.amount ~/ 100)} جنيه؟',
-            style: TextStyle(
-              fontFamily: AppTheme.fontFamily,
-              color: AppColors.secondaryText,
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(dialogCtx).pop(false),
-              child: Text('إلغاء', style: TextStyle(color: AppColors.secondaryText)),
-            ),
-            ElevatedButton(
-              onPressed: () => Navigator.of(dialogCtx).pop(true),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.redAccent,
-                foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8.0),
-                ),
-              ),
-              child: const Text('حذف'),
-            ),
-          ],
-        ),
-      ),
+      title: 'حذف العملية',
+      message: 'هل أنت متأكد من حذف عملية "${transaction.description}" بمبلغ ${NumberFormatter.formatCurrency(transaction.amount ~/ 100)} جنيه؟',
+      confirmText: 'حذف',
+      cancelText: 'إلغاء',
+      isDestructive: true,
+      icon: Icons.delete_outline_rounded,
     );
 
     if (confirmed == true) {
@@ -405,7 +371,9 @@ abstract final class TransactionActionsHelper {
       ref.invalidate(monthCategoryTotalsProvider);
       ref.invalidate(currentMonthRemainingProvider);
       ref.invalidate(recentTransactionsProvider);
-      ref.read(backupSyncControllerProvider)?.flush();
+      try {
+        ref.read(backupSyncControllerProvider)?.flush();
+      } catch (_) {}
 
       if (context.mounted) {
         final targetContext = rootNavigatorKey.currentContext ?? (context.mounted ? context : null);
@@ -520,7 +488,9 @@ class _EditTransactionSheetState extends ConsumerState<_EditTransactionSheet> {
         );
       }
 
-      ref.read(backupSyncControllerProvider)?.flush();
+      try {
+        ref.read(backupSyncControllerProvider)?.flush();
+      } catch (_) {}
 
       if (mounted) {
         Navigator.of(context).pop();

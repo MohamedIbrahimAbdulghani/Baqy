@@ -70,6 +70,9 @@ class FakeBackupRemoteDataSource implements BackupRemoteDataSource {
     storedChunks.clear();
     _metaController.add(null);
   }
+
+  @override
+  Future<void> cleanupLegacyMeta(String uid) async {}
 }
 
 class FakeNotificationService extends NotificationService {

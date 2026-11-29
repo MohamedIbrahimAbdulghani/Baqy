@@ -142,7 +142,7 @@ class FirestoreBackupRemoteDataSource implements BackupRemoteDataSource {
     final backupCol =
         _firestore.collection('users').doc(uid).collection('backup');
 
-    // 1. Set meta document with server timestamp and readable summary
+    // 1. Set meta document containing ONLY the 5 required fields
     final metaRef = backupCol.doc('meta');
     final metaData = <String, dynamic>{
       'schemaVersion': meta.schemaVersion,
@@ -151,9 +151,6 @@ class FirestoreBackupRemoteDataSource implements BackupRemoteDataSource {
       'tableCounts': meta.tableCounts,
       'contentHash': meta.contentHash,
     };
-    if (readableSummary != null) {
-      metaData.addAll(readableSummary);
-    }
     batch.set(metaRef, metaData);
 
     // 2. Set chunk documents
@@ -194,6 +191,27 @@ class FirestoreBackupRemoteDataSource implements BackupRemoteDataSource {
       debugPrint('[FIRESTORE_REMOTE] Backup documents deleted for uid: $uid');
     } catch (e, st) {
       debugPrint('[FIRESTORE_REMOTE_ERROR] deleteBackup failed: $e\n$st');
+    }
+  }
+
+  @override
+  Future<void> cleanupLegacyMeta(String uid) async {
+    try {
+      final docRef = _firestore
+          .collection('users')
+          .doc(uid)
+          .collection('backup')
+          .doc('meta');
+
+      await docRef.update({
+        'userInfo': FieldValue.delete(),
+        'financialSummary': FieldValue.delete(),
+        'transactions': FieldValue.delete(),
+      }).timeout(const Duration(seconds: 8));
+      debugPrint('[FIRESTORE_REMOTE] Cleaned up legacy meta fields for uid: $uid');
+    } catch (e) {
+      // Silent on failure, never touching chunks
+      debugPrint('[FIRESTORE_REMOTE] Silent error during cleanupLegacyMeta: $e');
     }
   }
 }

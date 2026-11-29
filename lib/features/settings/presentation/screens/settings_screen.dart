@@ -12,6 +12,7 @@ import '../../../../core/theme/theme_provider.dart';
 import '../../../../core/utils/arabic_date_helper.dart';
 import '../../../../core/utils/number_formatter.dart';
 import '../../../../core/widgets/action_feedback_dialog.dart';
+import '../../../../core/widgets/smooth_confirm_dialog.dart';
 import '../../../../core/widgets/baqy_refresh.dart';
 import '../../../../core/widgets/whatsapp_icon.dart';
 import '../../../../core/services/notification_service.dart';
@@ -116,110 +117,15 @@ class SettingsScreen extends ConsumerWidget {
   }
 
   Future<void> _confirmResetData(BuildContext context, WidgetRef ref) async {
-    final confirmed = await showDialog<bool>(
+    final confirmed = await SmoothConfirmDialog.show(
       context: context,
-      builder: (ctx) => Directionality(
-        textDirection: TextDirection.rtl,
-        child: AlertDialog(
-          backgroundColor: AppColors.card,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(20.0),
-          ),
-          title: Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(8.0),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFD9534F).withValues(alpha: 0.12),
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(
-                  Icons.warning_amber_rounded,
-                  color: Color(0xFFD9534F),
-                  size: 26.0,
-                ),
-              ),
-              const SizedBox(width: 10.0),
-              Expanded(
-                child: Text(
-                  'تصفير جميع البيانات؟',
-                  style: TextStyle(
-                    fontFamily: AppTheme.fontFamily,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 18.0,
-                    color: AppColors.text,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'هل أنت متأكد من رغبتك في حذف كافة البيانات والبدء من جديد تماماً؟',
-                style: TextStyle(
-                  fontFamily: AppTheme.fontFamily,
-                  fontSize: 14.0,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.text,
-                  height: 1.4,
-                ),
-              ),
-              const SizedBox(height: 12.0),
-              Text(
-                '• سيتم مسح جميع المصاريف والمعاملات المسجلة.\n'
-                '• سيتم تصفير الميزانيات وأهداف التوفير والديون.\n'
-                '• سيتم مسح النسخة الاحتياطية السحابية للبدء بحساب نظيف.\n'
-                '• لا يمكن التراجع عن هذه الخطوة بعد التأكيد.',
-                style: TextStyle(
-                  fontFamily: AppTheme.fontFamily,
-                  fontSize: 13.0,
-                  color: AppColors.secondaryText,
-                  height: 1.6,
-                ),
-              ),
-            ],
-          ),
-          actionsPadding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 12.0),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(ctx).pop(false),
-              child: Text(
-                'إلغاء',
-                style: TextStyle(
-                  fontFamily: AppTheme.fontFamily,
-                  fontWeight: FontWeight.bold,
-                  fontSize: 15.0,
-                  color: AppColors.secondaryText,
-                ),
-              ),
-            ),
-            ElevatedButton(
-              onPressed: () => Navigator.of(ctx).pop(true),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFFD9534F),
-                foregroundColor: Colors.white,
-                elevation: 0,
-                padding: const EdgeInsets.symmetric(horizontal: 18.0, vertical: 10.0),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10.0),
-                ),
-              ),
-              child: const Text(
-                'تصفير البيانات',
-                style: TextStyle(
-                  fontFamily: AppTheme.fontFamily,
-                  fontWeight: FontWeight.bold,
-                  fontSize: 15.0,
-                  color: Colors.white,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
+      title: 'تصفير جميع البيانات؟',
+      message: 'هل أنت متأكد من رغبتك في حذف كافة البيانات والبدء من جديد تماماً؟\nسيتم مسح جميع المصاريف والميزانيات وأهداف التوفير والديون.',
+      confirmText: 'تصفير البيانات',
+      cancelText: 'إلغاء',
+      isDestructive: true,
+      icon: Icons.warning_amber_rounded,
+      iconColor: const Color(0xFFD9534F),
     );
 
     if (confirmed == true && context.mounted) {
@@ -1231,6 +1137,18 @@ class SettingsScreen extends ConsumerWidget {
                 color: Colors.transparent,
                 child: InkWell(
                   onTap: () async {
+                    final confirmed = await SmoothConfirmDialog.show(
+                      context: context,
+                      title: 'تسجيل الخروج؟',
+                      message: 'هل أنت متأكد من رغبتك في تسجيل الخروج من حسابك؟',
+                      confirmText: 'تسجيل الخروج',
+                      cancelText: 'إلغاء',
+                      isDestructive: true,
+                      icon: Icons.logout_rounded,
+                      iconColor: const Color(0xFFD9534F),
+                    );
+                    if (!confirmed) return;
+
                     isSigningOut = true;
                     // Flush any pending backup before signing out
                     try {

@@ -57,32 +57,37 @@ class AuthController extends AsyncNotifier<void> {
   FutureOr<void> build() {}
 
   Future<bool> signInWithGoogle() async {
+    isSigningIn = true;
     isAccountSuspended = false;
     isCheckingAccountSecurity = false;
-    state = const AsyncValue.loading();
-    state = await AsyncValue.guard(() async {
-      final repo = ref.read(authRepositoryProvider);
-      final user = await repo.signInWithGoogle();
-      if (user == null) {
-        return;
+    try {
+      state = const AsyncValue.loading();
+      state = await AsyncValue.guard(() async {
+        final repo = ref.read(authRepositoryProvider);
+        final user = await repo.signInWithGoogle();
+        if (user == null) {
+          return;
+        }
+
+        final dbManager = ref.read(accountDatabaseManagerProvider);
+        final db = await dbManager.openDatabaseForAccount(user.uid);
+
+        final oldDb = ref.read(activeDatabaseProvider);
+        if (oldDb != null && oldDb != db) {
+          await oldDb.close();
+        }
+
+        ref.read(activeDatabaseProvider.notifier).setDatabase(db);
+        ref.read(activeUserIdProvider.notifier).setUserId(user.uid);
+      });
+
+      if (state.hasError) {
+        return false;
       }
-
-      final dbManager = ref.read(accountDatabaseManagerProvider);
-      final db = await dbManager.openDatabaseForAccount(user.uid);
-
-      final oldDb = ref.read(activeDatabaseProvider);
-      if (oldDb != null && oldDb != db) {
-        await oldDb.close();
-      }
-
-      ref.read(activeDatabaseProvider.notifier).setDatabase(db);
-      ref.read(activeUserIdProvider.notifier).setUserId(user.uid);
-    });
-
-    if (state.hasError) {
-      return false;
+      return ref.read(activeUserIdProvider) != null;
+    } finally {
+      isSigningIn = false;
     }
-    return ref.read(activeUserIdProvider) != null;
   }
 
   Future<void> signOut() async {

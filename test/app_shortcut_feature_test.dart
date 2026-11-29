@@ -83,6 +83,9 @@ class FakeBackupRemoteDataSource implements BackupRemoteDataSource {
   Future<void> deleteBackup(String uid) async {}
 
   @override
+  Future<void> cleanupLegacyMeta(String uid) async {}
+
+  @override
   Stream<BackupMeta?> watchMeta(String uid) => Stream.value(storedMeta);
 }
 

@@ -36,6 +36,9 @@ bool isCheckingAccountSecurity = false;
 /// Set to true when user intentionally signs out to avoid false-positive security checks.
 bool isSigningOut = false;
 
+/// Set to true while user is actively signing in and initializing their database
+bool isSigningIn = false;
+
 /// Listenable that notifies GoRouter whenever auth state changes
 class AppAuthNotifier extends ChangeNotifier {
   StreamSubscription? _sub;
@@ -83,14 +86,84 @@ bool isUserAuthenticated() {
   return user != null;
 }
 
+/// Transition styles for custom smooth page animations
+enum PageTransitionStyle {
+  slideHorizontal,
+  slideUp,
+  fade,
+}
+
+/// Helper that builds silky smooth, unified page transitions across GoRouter routes
+CustomTransitionPage<T> buildSmoothPage<T>({
+  required LocalKey key,
+  required Widget child,
+  PageTransitionStyle style = PageTransitionStyle.slideHorizontal,
+}) {
+  return CustomTransitionPage<T>(
+    key: key,
+    child: child,
+    transitionDuration: const Duration(milliseconds: 300),
+    reverseTransitionDuration: const Duration(milliseconds: 270),
+    transitionsBuilder: (context, animation, secondaryAnimation, child) {
+      if (style == PageTransitionStyle.fade) {
+        return FadeTransition(
+          opacity: CurvedAnimation(
+            parent: animation,
+            curve: Curves.easeOutCubic,
+          ),
+          child: child,
+        );
+      }
+
+      if (style == PageTransitionStyle.slideUp) {
+        final curved = CurvedAnimation(
+          parent: animation,
+          curve: Curves.easeOutCubic,
+          reverseCurve: Curves.easeInCubic,
+        );
+        return SlideTransition(
+          position: Tween<Offset>(
+            begin: const Offset(0.0, 0.08),
+            end: Offset.zero,
+          ).animate(curved),
+          child: FadeTransition(
+            opacity: Tween<double>(begin: 0.0, end: 1.0).animate(curved),
+            child: child,
+          ),
+        );
+      }
+
+      // Default: smooth horizontal slide + fade (respecting RTL layout)
+      final isRtl = Directionality.of(context) == TextDirection.rtl;
+      final double beginX = isRtl ? -0.12 : 0.12;
+      final curved = CurvedAnimation(
+        parent: animation,
+        curve: Curves.easeOutCubic,
+        reverseCurve: Curves.easeInCubic,
+      );
+
+      return SlideTransition(
+        position: Tween<Offset>(
+          begin: Offset(beginX, 0.0),
+          end: Offset.zero,
+        ).animate(curved),
+        child: FadeTransition(
+          opacity: Tween<double>(begin: 0.0, end: 1.0).animate(curved),
+          child: child,
+        ),
+      );
+    },
+  );
+}
+
 final GoRouter appRouter = GoRouter(
   navigatorKey: rootNavigatorKey,
   initialLocation: '/',
   refreshListenable: appAuthNotifier,
   redirect: (BuildContext context, GoRouterState state) {
     // If the account is suspended/disabled or the status dialog is active or security is being verified,
-    // DO NOT redirect away automatically! Let the dialog stay visible so the user can read it.
-    if (isAccountSuspended || AccountStatusDialog.isShowing || isCheckingAccountSecurity) {
+    // or if the user is in the middle of signing in, DO NOT redirect away automatically!
+    if (isAccountSuspended || AccountStatusDialog.isShowing || isCheckingAccountSecurity || isSigningIn) {
       return null;
     }
 
@@ -123,33 +196,31 @@ final GoRouter appRouter = GoRouter(
     ),
     GoRoute(
       path: '/sign-in',
-      pageBuilder: (context, state) => CustomTransitionPage<void>(
+      pageBuilder: (context, state) => buildSmoothPage(
         key: state.pageKey,
+        style: PageTransitionStyle.fade,
         child: const SignInScreen(),
-        transitionDuration: const Duration(milliseconds: 350),
-        reverseTransitionDuration: const Duration(milliseconds: 350),
-        transitionsBuilder: (context, animation, secondaryAnimation, child) {
-          return FadeTransition(
-            opacity: CurvedAnimation(
-              parent: animation,
-              curve: Curves.easeInOut,
-            ),
-            child: child,
-          );
-        },
       ),
     ),
     GoRoute(
       path: '/settings',
-      builder: (context, state) => const SettingsScreen(),
+      pageBuilder: (context, state) => buildSmoothPage(
+        key: state.pageKey,
+        style: PageTransitionStyle.slideHorizontal,
+        child: const SettingsScreen(),
+      ),
     ),
     GoRoute(
       path: '/main',
-      builder: (context, state) => const MainShellScreen(),
+      pageBuilder: (context, state) => buildSmoothPage(
+        key: state.pageKey,
+        style: PageTransitionStyle.fade,
+        child: const MainShellScreen(),
+      ),
     ),
     GoRoute(
       path: '/month-details',
-      builder: (context, state) {
+      pageBuilder: (context, state) {
         final extra = state.extra;
         String? yearMonth;
         if (extra is String) {
@@ -159,65 +230,104 @@ final GoRouter appRouter = GoRouter(
             yearMonth = ArabicDateHelper.tryParseDisplayToYearMonth(extra);
           }
         }
-        return MonthDetailsScreen(initialYearMonth: yearMonth);
+        return buildSmoothPage(
+          key: state.pageKey,
+          style: PageTransitionStyle.slideHorizontal,
+          child: MonthDetailsScreen(initialYearMonth: yearMonth),
+        );
       },
     ),
     GoRoute(
       path: '/category-details',
-      builder: (context, state) {
+      pageBuilder: (context, state) {
         final args = state.extra as CategoryDetailsArgs;
-        return CategoryDetailsScreen(args: args);
+        return buildSmoothPage(
+          key: state.pageKey,
+          style: PageTransitionStyle.slideHorizontal,
+          child: CategoryDetailsScreen(args: args),
+        );
       },
     ),
     GoRoute(
       path: '/add-expense',
-      builder: (context, state) => const AddExpenseScreen(),
+      pageBuilder: (context, state) => buildSmoothPage(
+        key: state.pageKey,
+        style: PageTransitionStyle.slideUp,
+        child: const AddExpenseScreen(),
+      ),
     ),
     GoRoute(
       path: '/category-form',
-      builder: (context, state) {
+      pageBuilder: (context, state) {
         final category = state.extra as CategoryItem?;
-        return CategoryFormScreen(categoryToEdit: category);
+        return buildSmoothPage(
+          key: state.pageKey,
+          style: PageTransitionStyle.slideUp,
+          child: CategoryFormScreen(categoryToEdit: category),
+        );
       },
     ),
     GoRoute(
       path: '/add-goal',
-      builder: (context, state) {
+      pageBuilder: (context, state) {
         final goalToEdit = state.extra as GoalItem?;
-        return AddGoalScreen(goalToEdit: goalToEdit);
+        return buildSmoothPage(
+          key: state.pageKey,
+          style: PageTransitionStyle.slideUp,
+          child: AddGoalScreen(goalToEdit: goalToEdit),
+        );
       },
     ),
     GoRoute(
       path: '/goal-details',
-      builder: (context, state) {
+      pageBuilder: (context, state) {
         final goalId = state.extra as int;
-        return GoalDetailsScreen(goalId: goalId);
+        return buildSmoothPage(
+          key: state.pageKey,
+          style: PageTransitionStyle.slideHorizontal,
+          child: GoalDetailsScreen(goalId: goalId),
+        );
       },
     ),
     GoRoute(
       path: '/add-reminder',
-      builder: (context, state) {
+      pageBuilder: (context, state) {
         final reminderToEdit = state.extra as ReminderItem?;
-        return AddReminderScreen(reminderToEdit: reminderToEdit);
+        return buildSmoothPage(
+          key: state.pageKey,
+          style: PageTransitionStyle.slideUp,
+          child: AddReminderScreen(reminderToEdit: reminderToEdit),
+        );
       },
     ),
     GoRoute(
       path: '/add-debt',
-      builder: (context, state) {
+      pageBuilder: (context, state) {
         final extra = state.extra;
+        Widget screen;
         if (extra is DebtItem) {
-          return AddDebtScreen(debtToEdit: extra);
+          screen = AddDebtScreen(debtToEdit: extra);
         } else if (extra is String) {
-          return AddDebtScreen(initialDirection: extra);
+          screen = AddDebtScreen(initialDirection: extra);
+        } else {
+          screen = const AddDebtScreen();
         }
-        return const AddDebtScreen();
+        return buildSmoothPage(
+          key: state.pageKey,
+          style: PageTransitionStyle.slideUp,
+          child: screen,
+        );
       },
     ),
     GoRoute(
       path: '/debt-details',
-      builder: (context, state) {
+      pageBuilder: (context, state) {
         final debtId = state.extra as int;
-        return DebtDetailsScreen(debtId: debtId);
+        return buildSmoothPage(
+          key: state.pageKey,
+          style: PageTransitionStyle.slideHorizontal,
+          child: DebtDetailsScreen(debtId: debtId),
+        );
       },
     ),
   ],

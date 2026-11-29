@@ -7,12 +7,12 @@ import '../../../../core/routing/app_router.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../auth/presentation/providers/auth_providers.dart';
-import '../../../expenses/presentation/providers/expense_providers.dart';
 import '../../data/datasources/backup_remote_data_source.dart';
 import '../../data/datasources/firestore_backup_remote_data_source.dart';
 import '../../data/repositories/backup_repository_impl.dart';
 import '../../domain/repositories/backup_repository.dart';
 import '../controllers/backup_sync_controller.dart';
+import '../widgets/restore_prompt_dialog.dart';
 
 final backupRemoteDataSourceProvider = Provider<BackupRemoteDataSource>((ref) {
   return FirestoreBackupRemoteDataSource();
@@ -62,9 +62,10 @@ final lastBackupTimeProvider =
 
 final backupSyncControllerProvider = Provider<BackupSyncController?>((ref) {
   final uid = ref.watch(activeUserIdProvider);
-  if (uid == null) return null;
+  final activeDb = ref.watch(activeDatabaseProvider);
+  if (uid == null || activeDb == null) return null;
 
-  final db = ref.watch(appDatabaseProvider);
+  final db = activeDb;
   final repo = ref.watch(backupRepositoryProvider);
 
   final controller = BackupSyncController(
@@ -90,6 +91,26 @@ final backupSyncControllerProvider = Provider<BackupSyncController?>((ref) {
           ),
         );
       }
+    },
+    onPromptNewPhoneRestore: (meta) async {
+      final context = rootNavigatorKey.currentContext;
+      if (context != null && context.mounted) {
+        final completer = Completer<bool?>();
+        await RestorePromptDialog.showNewPhonePrompt(
+          context: context,
+          ref: ref,
+          uid: uid,
+          meta: meta,
+          onRestoreConfirmed: () {
+            if (!completer.isCompleted) completer.complete(true);
+          },
+          onStartFreshConfirmed: () {
+            if (!completer.isCompleted) completer.complete(false);
+          },
+        );
+        return completer.future;
+      }
+      return null;
     },
   );
 

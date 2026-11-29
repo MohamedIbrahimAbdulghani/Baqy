@@ -134,6 +134,19 @@ class AppLocalizationsAr extends AppLocalizations {
       'اللي على الموبايل ده هيتبدّل بآخر نسخة محفوظة على حسابك.';
 
   @override
+  String get dbKeyErrorDialogTitle => 'مش قادرين نفتح بياناتك على الموبايل ده';
+
+  @override
+  String get dbKeyErrorDialogBody =>
+      'لو عندك نسخة احتياطية على حسابك تقدر تسترجعها. بياناتك القديمة على الموبايل مش هتتمسح.';
+
+  @override
+  String get dbKeyErrorRestoreButton => 'استرجاع من النسخة الاحتياطية';
+
+  @override
+  String get dbKeyErrorLaterButton => 'لاحقاً';
+
+  @override
   String get feedbackTitle => 'ابعتلنا رأيك';
 
   @override

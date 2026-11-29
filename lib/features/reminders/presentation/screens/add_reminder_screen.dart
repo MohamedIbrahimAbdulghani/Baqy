@@ -11,6 +11,7 @@ import '../../../../core/utils/arabic_date_helper.dart';
 import '../../../../core/utils/number_formatter.dart';
 import '../../../../core/utils/reminder_icon_helper.dart';
 import '../../../../core/widgets/action_feedback_dialog.dart';
+import '../../../../core/widgets/smooth_confirm_dialog.dart';
 import '../../domain/models/reminder_item.dart';
 import '../providers/reminder_providers.dart';
 import '../widgets/reminder_success_dialog.dart';
@@ -100,56 +101,14 @@ class _AddReminderScreenState extends ConsumerState<AddReminderScreen> {
   }
 
   Future<void> _confirmDelete() async {
-    final confirmed = await showDialog<bool>(
+    final confirmed = await SmoothConfirmDialog.show(
       context: context,
-      builder: (ctx) => Directionality(
-        textDirection: TextDirection.rtl,
-        child: AlertDialog(
-          backgroundColor: AppColors.card,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16.0),
-          ),
-          title: Text(
-            'حذف الموعد؟',
-            style: TextStyle(
-              fontFamily: AppTheme.fontFamily,
-              fontWeight: FontWeight.bold,
-              color: AppColors.text,
-            ),
-          ),
-          content: Text(
-            'هيتحذف الموعد والإشعار بتاعه.',
-            style: TextStyle(
-              fontFamily: AppTheme.fontFamily,
-              color: AppColors.secondaryText,
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(ctx).pop(false),
-              child: Text(
-                'إلغاء',
-                style: TextStyle(
-                  fontFamily: AppTheme.fontFamily,
-                  fontWeight: FontWeight.bold,
-                  color: AppColors.secondaryText,
-                ),
-              ),
-            ),
-            TextButton(
-              onPressed: () => Navigator.of(ctx).pop(true),
-              child: const Text(
-                'حذف',
-                style: TextStyle(
-                  fontFamily: AppTheme.fontFamily,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.redAccent,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
+      title: 'حذف الموعد؟',
+      message: 'هيتحذف الموعد والإشعار بتاعه.',
+      confirmText: 'حذف',
+      cancelText: 'إلغاء',
+      isDestructive: true,
+      icon: Icons.delete_outline_rounded,
     );
 
     if (confirmed == true && mounted) {
