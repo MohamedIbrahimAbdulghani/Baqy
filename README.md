@@ -15,6 +15,30 @@
 [![Database](https://img.shields.io/badge/Database-Drift%20%2B%20SQLCipher-E8A83A?style=for-the-badge)](https://drift.simonbinder.eu/)
 [![Platform](https://img.shields.io/badge/Platform-Android-3DDC84?style=for-the-badge&logo=android&logoColor=white)](https://android.com)
 
+<br/><br/>
+
+<!-- Hero Showcase Preview -->
+<table align="center">
+  <tr>
+    <td align="center" width="25%">
+      <img src="docs/screenshots/home.jpg" width="200" alt="الرئيسية - الوضع الفاتح" /><br/>
+      <sub><b>الرئيسية وحلقة الميزانية</b></sub>
+    </td>
+    <td align="center" width="25%">
+      <img src="docs/screenshots/voice_recording.jpg" width="200" alt="التسجيل بالصوت" /><br/>
+      <sub><b>تسجيل المصاريف بالصوت</b></sub>
+    </td>
+    <td align="center" width="25%">
+      <img src="docs/screenshots/detail_month.jpg" width="200" alt="تحليلات الشهر" /><br/>
+      <sub><b>تحليلات الشهر ورسم بياني</b></sub>
+    </td>
+    <td align="center" width="25%">
+      <img src="docs/screenshots/home_dark.jpg" width="200" alt="الرئيسية - الوضع الليلي" /><br/>
+      <sub><b>الوضع الليلي الفاخر</b></sub>
+    </td>
+  </tr>
+</table>
+
 </div>
 
 ---
@@ -25,94 +49,198 @@
 
 - 🎯 **ميزانية ذكية وحلقة تفاعلية:** بتحدد ميزانيتك الشهرية، وحلقة الشاشة الرئيسية بتعرضلك المتبقي ونسبة الصرف والتحويش لحظة بلحظة.
 - 🎙️ **تسجيل المصاريف بالصوت (عامية مصرية):** بضغطة زرار على المايك اتكلم بطبيعتك (مثلاً: *"اتغديت بتمانين وركبت مواصلات بخمسة وعشرين"*) والذكاء الاصطناعي بيوزع المصاريف ويسجلها فوراً دون أي تعقيد.
-- 🔒 **أمان وخصوصية 100%:** جميع بياناتك المالية بتتسجل محلياً على جهازك داخل قاعدة بيانات مشفرة بالكامل بـ **SQLCipher**، ومفتاح التشفير محفوظ داخل **Android Keystore**.
+- 📊 **تحليلات وتقارير وتصدير:** رسوم بيانية وتوزيع المصاريف بالأيام والتصنيفات، مع إمكانية تصدير كشف الحساب كـ **PDF** أو **Excel** بضغطة واحدة.
+- 🔒 **أمان وخصوصية 100%:** جميع بياناتك المالية بتتسجل محلياً على جهازك داخل قاعدة بيانات مشفرة بالكامل بـ **SQLCipher**، ومفتاح التشفير محفوظ داخل **Android Keystore**، مع دعم القفل برمز مرور وبصمة الإصبع.
 - 🏆 **أهداف مالية وتحويش:** خطط لأهدافك وحوش فيها أو اسحب منها بسهولة مع حساب فوري للمتبقي ومعدل التوفير.
 - ⏰ **مواعيد واشتراكات:** مواعيد دورية أو لمرة واحدة مع إشعارات تذكير ذكية على جهازك قبل موعد الاستحقاق.
 - 🤝 **سجل الديون:** إدارة كاملة للديون (عليا / ليا) ومتابعة دفعات السداد الجزئي والكامل وأرشيف الديون المسددة.
+- ☁️ **نسخ احتياطي ومزامنة:** خيار الحفظ الاحتياطي السحابي المشفر والمزامنة السلسة بين الأجهزة.
 
 ---
 
 ## 📱 معرض شاشات التطبيق (Screenshots)
 
-### ١. الواجهة الرئيسية والميزانية الذكية (Light & Dark Theme)
+### ١. 🎙️ تسجيل المصاريف بالصوت والذكاء الاصطناعي (AI Voice Logging)
+> سجّل مصاريفك بالعامية المصرية بطبيعتك وبدون تعقيد، والذكاء الاصطناعي يفهم ويفرغ ويسجل العمليات وتصنيفاتها تلقائياً.
+
 <table align="center">
   <tr>
-    <td align="center"><b>الرئيسية وحلقة الميزانية (الوضع الفاتح)</b></td>
-    <td align="center"><b>الرئيسية (الوضع الليلي الأنيق)</b></td>
-  </tr>
-  <tr>
-    <td><img src="docs/screenshots/home.jpg" width="260" alt="Home Screen - Light Mode" /></td>
-    <td><img src="docs/screenshots/home_dark.jpg" width="260" alt="Home Screen - Dark Mode" /></td>
+    <td align="center" width="33%">
+      <img src="docs/screenshots/voice_recording.jpg" width="220" alt="تسجيل المصاريف بالصوت" /><br/>
+      <b>تسجيل الصوت المباشر</b>
+    </td>
+    <td align="center" width="33%">
+      <img src="docs/screenshots/voice_sucess.jpg" width="220" alt="تفريغ ومراجعة العمليات" /><br/>
+      <b>تفريغ العمليات وتوزيع التصنيفات</b>
+    </td>
+    <td align="center" width="33%">
+      <img src="docs/screenshots/add_money.jpg" width="220" alt="تسجيل يدوي سريع" /><br/>
+      <b>تسجيل يدوي واختيار التصنيف</b>
+    </td>
   </tr>
 </table>
 
 <br/>
 
-### ٢. تفاصيل وتحليلات مصاريف الشهر
+### ٢. 🏠 الواجهة الرئيسية والميزانية الذكية (Smart Budget & Themes)
+> متابعة الميزانية الشهرية والمتبقي، واختصارات سريعة للعمليات مع دعم كامل للوضعين الفاتح والليلي.
+
 <table align="center">
   <tr>
-    <td align="center"><b>تفاصيل مصاريف الشهر والتصنيفات</b></td>
-    <td align="center"><b>تسجيل مصروف فوري وسريع</b></td>
-  </tr>
-  <tr>
-    <td><img src="docs/screenshots/detail_month.jpg" width="260" alt="Monthly Expense Details" /></td>
-    <td><img src="docs/screenshots/add_money.jpg" width="260" alt="Quick Expense Logging" /></td>
+    <td align="center" width="25%">
+      <img src="docs/screenshots/home.jpg" width="210" alt="الرئيسية - الوضع الفاتح" /><br/>
+      <b>الرئيسية (الوضع الفاتح)</b>
+    </td>
+    <td align="center" width="25%">
+      <img src="docs/screenshots/home_dark.jpg" width="210" alt="الرئيسية - الوضع الليلي" /><br/>
+      <b>الرئيسية (الوضع الليلي)</b>
+    </td>
+    <td align="center" width="25%">
+      <img src="docs/screenshots/01_home.jpg" width="210" alt="تعديل الميزانية الشهرية" /><br/>
+      <b>تحديد وتعديل الميزانية</b>
+    </td>
+    <td align="center" width="25%">
+      <img src="docs/screenshots/04_home.jpg" width="210" alt="قائمة الإضافة السريعة" /><br/>
+      <b>زر الإضافة السريع (صوت / يدوي)</b>
+    </td>
   </tr>
 </table>
 
 <br/>
 
-### ٣. الأهداف المالية والادخار (Goals)
+### ٣. 📊 تفاصيل مصاريف الشهر وتصدير التقارير (Analytics & Export)
+> استعراض مصاريف الشهر حسب الأيام والتصنيفات، مع ميزة التصدير الفوري لملفات PDF وكشوفات Excel.
+
 <table align="center">
   <tr>
-    <td align="center"><b>قائمة الأهداف ونسب الإنجاز</b></td>
-    <td align="center"><b>تفاصيل الهدف وحركات التحويش والسحب</b></td>
-  </tr>
-  <tr>
-    <td><img src="docs/screenshots/goal_lists.jpg" width="260" alt="Financial Goals List" /></td>
-    <td><img src="docs/screenshots/01_goal_details.jpg" width="260" alt="Goal Details & Transactions" /></td>
+    <td align="center" width="33%">
+      <img src="docs/screenshots/detail_month.jpg" width="220" alt="تحليلات ورسم بياني للشهر" /><br/>
+      <b>رسم بياني وتصنيفات الشهر</b>
+    </td>
+    <td align="center" width="33%">
+      <img src="docs/screenshots/download_details_month_pdf.jpg" width="220" alt="تصدير كشف حساب PDF" /><br/>
+      <b>تصدير ومشاركة ملف PDF</b>
+    </td>
+    <td align="center" width="33%">
+      <img src="docs/screenshots/01_detail_month.jpg" width="220" alt="تفاصيل عمليات التصنيف" /><br/>
+      <b>تفاصيل عمليات التصنيف الواحد</b>
+    </td>
   </tr>
 </table>
 
 <br/>
 
-### ٤. المواعيد والإشعارات المجدولة (Reminders)
+### ٤. 🎯 الأهداف المالية والادخار (Financial Goals)
+> ضع أهدافك المالية، وتابع تقدمك في التحويش، وسجّل حركات السحب والإيداع لحظة بلحظة.
+
 <table align="center">
   <tr>
-    <td align="center"><b>جدول المواعيد والاشتراكات الدورية</b></td>
-    <td align="center"><b>إشعار التذكير المحلي الذكي</b></td>
-  </tr>
-  <tr>
-    <td><img src="docs/screenshots/02_add_reminders.jpg" width="260" alt="Scheduled Reminders" /></td>
-    <td><img src="docs/screenshots/notification.jpg" width="260" alt="Local Push Notification" /></td>
+    <td align="center" width="25%">
+      <img src="docs/screenshots/goal_lists.jpg" width="210" alt="قائمة الأهداف المالية" /><br/>
+      <b>قائمة الأهداف ونسب الإنجاز</b>
+    </td>
+    <td align="center" width="25%">
+      <img src="docs/screenshots/05_goal_details.jpg" width="210" alt="تفاصيل الهدف والمتبقي" /><br/>
+      <b>تفاصيل الهدف والمتبقي</b>
+    </td>
+    <td align="center" width="25%">
+      <img src="docs/screenshots/04_goal_details.jpg" width="210" alt="إيداع تحويش للهدف" /><br/>
+      <b>إيداع وتحويش للهدف</b>
+    </td>
+    <td align="center" width="25%">
+      <img src="docs/screenshots/01_goal_details.jpg" width="210" alt="سحب من الهدف بنجاح" /><br/>
+      <b>سحب مرن مع حساب المتبقي</b>
+    </td>
   </tr>
 </table>
 
 <br/>
 
-### ٥. سجل الديون والإعدادات العامة (Debts & Settings)
+### ٥. 🤝 سجل الديون والالتزامات (Debts Management)
+> متابعة دقيقة لكل ما هو (عليا) أو (ليا)، مع دعم تسجيل الدفعات الجزئية والسداد الكامل.
+
 <table align="center">
   <tr>
-    <td align="center"><b>سجل الديون (عليا / ليا)</b></td>
-    <td align="center"><b>شاشة الإعدادات، الثيم، والعملة</b></td>
-  </tr>
-  <tr>
-    <td><img src="docs/screenshots/01_debt.jpg" width="260" alt="Debts Management" /></td>
-    <td><img src="docs/screenshots/01_setting_page_light.jpg" width="260" alt="Settings & Preferences" /></td>
+    <td align="center" width="25%">
+      <img src="docs/screenshots/03_debt.jpg" width="210" alt="سجل الديون - عليا" /><br/>
+      <b>سجل الديون (عليا)</b>
+    </td>
+    <td align="center" width="25%">
+      <img src="docs/screenshots/01_adding_a_new_debt_for_me.jpg" width="210" alt="سجل الديون - ليا" /><br/>
+      <b>سجل المستحقات (ليا)</b>
+    </td>
+    <td align="center" width="25%">
+      <img src="docs/screenshots/debit_details.jpg" width="210" alt="تفاصيل الدين والدفعات" /><br/>
+      <b>تفاصيل الدين وتسجيل دفعة</b>
+    </td>
+    <td align="center" width="25%">
+      <img src="docs/screenshots/01_new_debt_added.jpg" width="210" alt="إضافة دين جديد وميعاد السداد" /><br/>
+      <b>إضافة دين وتحديد موعد السداد</b>
+    </td>
   </tr>
 </table>
 
 <br/>
 
-### ٦. البداية والولوج الآمن (Onboarding & Auth)
+### ٦. ⏰ المواعيد، الفواتير، والتذكيرات (Reminders & Notifications)
+> لا تنسَ موعد قسط أو فاتورة أو اشتراك؛ جدولة ذكية وتنبيهات محلية تنبهك في الوقت المناسب.
+
 <table align="center">
   <tr>
-    <td align="center"><b>شاشة البداية (Splash)</b></td>
-    <td align="center"><b>تسجيل الدخول الآمن (Google Sign-In)</b></td>
+    <td align="center" width="33%">
+      <img src="docs/screenshots/02_add_reminders.jpg" width="220" alt="إضافة موعد أو اشتراك" /><br/>
+      <b>إضافة موعد / اشتراك دوري</b>
+    </td>
+    <td align="center" width="33%">
+      <img src="docs/screenshots/01_add_reminders.jpg" width="220" alt="تأكيد حفظ الموعد" /><br/>
+      <b>تأكيد الحفظ والجدولة</b>
+    </td>
+    <td align="center" width="33%">
+      <img src="docs/screenshots/notification.jpg" width="220" alt="إشعار التذكير المحلي" /><br/>
+      <b>إشعار التذكير الذكي</b>
+    </td>
   </tr>
+</table>
+
+<br/>
+
+### ٧. 🔒 الأمان، قفل التطبيق، والإعدادات (Security & Settings)
+> حماية قصوى لبياناتك بالبصمة ورمز المرور، مع نسخ احتياطي سحابي وإمكانية تخصيص المظهر.
+
+<table align="center">
   <tr>
-    <td><img src="docs/screenshots/splash.jpg" width="260" alt="Splash Screen" /></td>
-    <td><img src="docs/screenshots/sign_in.jpg" width="260" alt="Sign In Screen" /></td>
+    <td align="center" width="25%">
+      <img src="docs/screenshots/01_setting_page_light.jpg" width="210" alt="شاشة الإعدادات العامة" /><br/>
+      <b>الإعدادات والنسخ الاحتياطي</b>
+    </td>
+    <td align="center" width="25%">
+      <img src="docs/screenshots/02_setting_page_light.jpg" width="210" alt="إعدادات الأمان وقفل البصمة" /><br/>
+      <b>إعدادات قفل التطبيق والبصمة</b>
+    </td>
+    <td align="center" width="25%">
+      <img src="docs/screenshots/password_page.jpg" width="210" alt="لوحة إدخال رمز المرور" /><br/>
+      <b>شاشة إدخال رمز المرور (PIN)</b>
+    </td>
+    <td align="center" width="25%">
+      <img src="docs/screenshots/reset_password.jpg" width="210" alt="استعادة رمز المرور" /><br/>
+      <b>استعادة الرمز عبر البريد</b>
+    </td>
+  </tr>
+</table>
+
+<br/>
+
+### ٨. 🚀 البداية وتسجيل الدخول (Splash & Onboarding)
+<table align="center">
+  <tr>
+    <td align="center" width="50%">
+      <img src="docs/screenshots/splash.jpg" width="220" alt="شاشة البداية" /><br/>
+      <b>شاشة البداية (Splash)</b>
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/screenshots/sign_in.jpg" width="220" alt="تسجيل الدخول الآمن" /><br/>
+      <b>تسجيل الدخول السريع بجوجل</b>
+    </td>
   </tr>
 </table>
 
@@ -190,7 +318,7 @@ lib/
 
 1. **استنساخ المستودع (Clone Repository):**
    ```bash
-   git clone https://github.com/your-username/Baqy.git
+   git clone https://github.com/MohamedIbrahimAbdulghani/Baqy.git
    cd Baqy
    ```
 
