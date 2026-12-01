@@ -1147,32 +1147,31 @@ class VoiceRecordingNotifier extends Notifier<bool> {
           customCategories: categories.map((c) => c.name).toList(),
           userRules: userRules,
         );
-        VoiceTimingTracker.logRaw('PARSE_DONE: ${VoiceTimingTracker.elapsedMs}ms');
-        result = AudioParseResult(
-          transcript: fallbackSpeechText.trim(),
-          operations: localOps,
-        );
+        if (localOps.isNotEmpty) {
+          VoiceTimingTracker.logRaw('PARSE_DONE: ${VoiceTimingTracker.elapsedMs}ms');
+          result = AudioParseResult(
+            transcript: fallbackSpeechText.trim(),
+            operations: localOps,
+          );
+        }
       }
     }
 
     ref.read(voiceIsAnalyzingProvider.notifier).setVal(false);
 
     if (result == null) {
-      // Gemini failed / timed out and no speech captured: show normal review screen immediately
+      // Gemini failed / timed out and no usable result: show retry dialog, never open empty sheet
       if (activeContext != null && activeContext.mounted) {
-        await VoiceExpenseReviewSheet.show(
-          context: activeContext,
-          initialExpenses: const [],
-          categories: categories,
-          transcript: fallbackSpeechText ?? '',
-          onSave: (reviewedExpenses) async {
-            await _saveExpenses(
-              expenses: reviewedExpenses,
-              categories: categories,
-            );
-            await _deleteAudioAfterSuccess(audioPath);
-          },
-        );
+        final shouldRetry = await _showVoiceRetryDialog(activeContext);
+        if (shouldRetry && activeContext.mounted) {
+          await processAudioFile(
+            audioPath,
+            fallbackSpeechText: fallbackSpeechText,
+            context: activeContext,
+            isFromShortcut: isFromShortcut,
+            showAnalyzingOverlay: showAnalyzingOverlay,
+          );
+        }
       }
       return;
     }
@@ -1306,6 +1305,55 @@ class VoiceRecordingNotifier extends Notifier<bool> {
     }
     await PendingRecordingStorage.clear();
     ref.read(pendingVoiceAudioPathProvider.notifier).setVal(null);
+  }
+
+  Future<bool> _showVoiceRetryDialog(BuildContext context) async {
+    final l10n = AppLocalizations.of(context);
+    final message = l10n?.voiceConnectionError ?? 'تعذر الاتصال، حاول تاني';
+    final retryLabel = l10n?.retry ?? 'إعادة المحاولة';
+    final cancelLabel = l10n?.cancel ?? 'إلغاء';
+
+    final result = await showDialog<bool>(
+      context: context,
+      barrierDismissible: true,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+        ),
+        backgroundColor: AppColors.card,
+        content: Text(
+          message,
+          style: const TextStyle(
+            fontFamily: AppTheme.fontFamily,
+            fontSize: 15,
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text(
+              cancelLabel,
+              style: const TextStyle(fontFamily: AppTheme.fontFamily),
+            ),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.mainGreen,
+              foregroundColor: Colors.white,
+            ),
+            child: Text(
+              retryLabel,
+              style: const TextStyle(
+                fontFamily: AppTheme.fontFamily,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+    return result ?? false;
   }
 
   void _showConfigErrorDialog({

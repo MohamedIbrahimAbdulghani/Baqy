@@ -76,6 +76,8 @@ class GeminiExpenseParser {
   final http.Client _client;
   final String? _apiKeyOverride;
   final String? modelOverride;
+  @visibleForTesting
+  final Future<List<InternetAddress>> Function(String host)? dnsLookup;
   bool isOfflineForTesting = false;
   static bool _modelsVerified = false;
 
@@ -388,6 +390,7 @@ class GeminiExpenseParser {
     http.Client? client,
     String? apiKey,
     this.modelOverride,
+    this.dnsLookup,
   })  : _client = client ?? http.Client(),
         _apiKeyOverride = apiKey;
 
@@ -465,28 +468,27 @@ class GeminiExpenseParser {
   }
 
   /// Builds the request payload for audio analysis.
-  /// thinkingBudget is sent only to models that accept it (never causing 400 errors).
-  /// maxOutputTokens is set to 1024 for minimal latency.
+  /// Sends thinkingLevel='MINIMAL' when [includeThinking] is true.
+  /// maxOutputTokens defaults to 4096 to avoid truncated JSON answers.
   static Map<String, dynamic> _buildAudioRequestPayload({
     required String systemPrompt,
     required String base64Audio,
     required String model,
     required Map<String, dynamic> schema,
     String userText = 'حلّل التسجيل ده.',
-    int maxTokens = 1024,
-    bool includeThinking = false,
+    int maxTokens = 4096,
+    bool includeThinking = true,
   }) {
     final genConfig = <String, dynamic>{
       'temperature': 0,
       'responseMimeType': 'application/json',
       'responseSchema': schema,
-      'maxOutputTokens': 1024,
+      'maxOutputTokens': maxTokens,
     };
 
-    // Send thinkingBudget only to models that explicitly require thinking (e.g. thinking-specific models)
-    if (includeThinking && model.contains('thinking')) {
+    if (includeThinking) {
       genConfig['thinkingConfig'] = {
-        'thinkingBudget': 0,
+        'thinkingLevel': 'MINIMAL',
       };
     }
 
@@ -514,6 +516,10 @@ class GeminiExpenseParser {
       ],
       'generationConfig': genConfig,
     };
+  }
+
+  static bool _isThinkingConfigError(String responseBody) {
+    return responseBody.toLowerCase().contains('thinking');
   }
 
   /// Pre-warms the HTTP connection and DNS cache for Gemini in advance
@@ -551,11 +557,16 @@ class GeminiExpenseParser {
 
   Future<bool> _isOffline() async {
     if (isOfflineForTesting) return true;
-    if (_client.runtimeType.toString().contains('Mock')) return false;
+    if (dnsLookup == null && _client.runtimeType.toString().contains('Mock')) {
+      return false;
+    }
     try {
-      final lookup = await InternetAddress.lookup('generativelanguage.googleapis.com')
-          .timeout(const Duration(milliseconds: 1000));
+      final lookupFn = dnsLookup ?? InternetAddress.lookup;
+      final lookup = await lookupFn('generativelanguage.googleapis.com')
+          .timeout(const Duration(seconds: 4));
       return lookup.isEmpty || lookup[0].rawAddress.isEmpty;
+    } on TimeoutException {
+      return false;
     } catch (_) {
       return true;
     }
@@ -631,7 +642,7 @@ class GeminiExpenseParser {
 
     if (kDebugMode) {
       debugPrint(
-        '[GEMINI_DIAGNOSTIC] Recording chain models: [${candidateModels.join(', ')}], timeouts: 8s / 5s',
+        '[GEMINI_DIAGNOSTIC] Recording chain models: [${candidateModels.join(', ')}], timeouts: 15s / 10s',
       );
     }
 
@@ -640,34 +651,59 @@ class GeminiExpenseParser {
     for (int mIndex = 0; mIndex < candidateModels.length; mIndex++) {
       final currentModel = candidateModels[mIndex];
       final url = Uri.parse('$baseUrl/$currentModel:generateContent?key=$key');
-      final requestPayload = _buildAudioRequestPayload(
+      var includeThinking = true;
+      var requestPayload = _buildAudioRequestPayload(
         systemPrompt: systemPrompt,
         base64Audio: base64Audio,
         model: currentModel,
         schema: audioResponseSchema,
         userText: 'حلّل التسجيل ده.',
-        maxTokens: 1024,
-        includeThinking: false,
+        maxTokens: 4096,
+        includeThinking: includeThinking,
       );
 
-      // Timeout: 8 seconds for primary, 5 seconds for backup (worst case total < 15s)
+      // Timeout: 15 seconds for primary, 10 seconds for backup
       final attemptTimeout = (mIndex == 0)
-          ? const Duration(seconds: 8)
-          : const Duration(seconds: 5);
+          ? const Duration(seconds: 15)
+          : const Duration(seconds: 10);
 
       final stopwatch = Stopwatch()..start();
       bool attemptLogged = false;
 
       try {
         VoiceTimingTracker.logRaw('MODEL_REQUEST_START: ${VoiceTimingTracker.elapsedMs}ms');
-        final request = http.Request('POST', url)
+        var request = http.Request('POST', url)
           ..headers['Content-Type'] = 'application/json'
           ..body = jsonEncode(requestPayload);
 
-        final streamed = await _client.send(request).timeout(attemptTimeout);
+        var streamed = await _client.send(request).timeout(attemptTimeout);
         VoiceTimingTracker.logRaw('MODEL_FIRST_BYTE: ${VoiceTimingTracker.elapsedMs}ms');
-        final response = await http.Response.fromStream(streamed);
+        var response = await http.Response.fromStream(streamed).timeout(attemptTimeout);
         VoiceTimingTracker.logRaw('MODEL_DONE: ${VoiceTimingTracker.elapsedMs}ms');
+
+        // If 400 was caused by thinkingConfig, retry the same model once without it
+        if (response.statusCode == 400 &&
+            includeThinking &&
+            _isThinkingConfigError(response.body)) {
+          includeThinking = false;
+          requestPayload = _buildAudioRequestPayload(
+            systemPrompt: systemPrompt,
+            base64Audio: base64Audio,
+            model: currentModel,
+            schema: audioResponseSchema,
+            userText: 'حلّل التسجيل ده.',
+            maxTokens: 4096,
+            includeThinking: false,
+          );
+          VoiceTimingTracker.logRaw('MODEL_REQUEST_START: ${VoiceTimingTracker.elapsedMs}ms');
+          request = http.Request('POST', url)
+            ..headers['Content-Type'] = 'application/json'
+            ..body = jsonEncode(requestPayload);
+          streamed = await _client.send(request).timeout(attemptTimeout);
+          VoiceTimingTracker.logRaw('MODEL_FIRST_BYTE: ${VoiceTimingTracker.elapsedMs}ms');
+          response = await http.Response.fromStream(streamed).timeout(attemptTimeout);
+          VoiceTimingTracker.logRaw('MODEL_DONE: ${VoiceTimingTracker.elapsedMs}ms');
+        }
 
         stopwatch.stop();
         final latencyMs = stopwatch.elapsedMilliseconds;
@@ -697,6 +733,9 @@ class GeminiExpenseParser {
           } else if (response.statusCode >= 500 && response.statusCode < 600) {
             logGeminiFailure('5xx', response.statusCode);
             lastAudioError = GeminiAudioErrorType.serverError;
+          } else if (response.statusCode == 400) {
+            logGeminiFailure('badRequest', 400);
+            lastAudioError = GeminiAudioErrorType.badRequest;
           } else {
             logGeminiFailure('network', response.statusCode);
             lastAudioError = GeminiAudioErrorType.network;
@@ -724,6 +763,20 @@ class GeminiExpenseParser {
             'FALLBACK_STARTED (empty candidates, $currentModel): ${VoiceTimingTracker.elapsedMs}ms',
           );
           logGeminiFailure('invalid JSON', response.statusCode);
+          lastAudioError = GeminiAudioErrorType.unknown;
+          if (mIndex + 1 < candidateModels.length) continue;
+          break;
+        }
+
+        final firstCandidate = candidates.first;
+        final finishReason = firstCandidate is Map<String, dynamic>
+            ? firstCandidate['finishReason']?.toString().toUpperCase()
+            : null;
+        if (finishReason == 'MAX_TOKENS') {
+          VoiceTimingTracker.logRaw(
+            'FALLBACK_STARTED (MAX_TOKENS, $currentModel): ${VoiceTimingTracker.elapsedMs}ms',
+          );
+          logGeminiFailure('MAX_TOKENS', response.statusCode);
           lastAudioError = GeminiAudioErrorType.unknown;
           if (mIndex + 1 < candidateModels.length) continue;
           break;

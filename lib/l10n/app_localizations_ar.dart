@@ -417,4 +417,10 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get shortcutVoiceRecord => 'تسجيل بالصوت';
+
+  @override
+  String get voiceConnectionError => 'تعذر الاتصال، حاول تاني';
+
+  @override
+  String get retry => 'إعادة المحاولة';
 }

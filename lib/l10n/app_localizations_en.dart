@@ -420,4 +420,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get shortcutVoiceRecord => 'Voice Record';
+
+  @override
+  String get voiceConnectionError => 'Connection failed, try again';
+
+  @override
+  String get retry => 'Retry';
 }

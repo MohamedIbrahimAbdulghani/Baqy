@@ -883,6 +883,18 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'تسجيل بالصوت'**
   String get shortcutVoiceRecord;
+
+  /// No description provided for @voiceConnectionError.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذر الاتصال، حاول تاني'**
+  String get voiceConnectionError;
+
+  /// No description provided for @retry.
+  ///
+  /// In ar, this message translates to:
+  /// **'إعادة المحاولة'**
+  String get retry;
 }
 
 class _AppLocalizationsDelegate

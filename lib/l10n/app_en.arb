@@ -174,5 +174,7 @@
     }
   },
   "undo": "Undo",
-  "shortcutVoiceRecord": "Voice Record"
+  "shortcutVoiceRecord": "Voice Record",
+  "voiceConnectionError": "Connection failed, try again",
+  "retry": "Retry"
 }

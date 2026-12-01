@@ -174,5 +174,7 @@
     }
   },
   "undo": "تراجع",
-  "shortcutVoiceRecord": "تسجيل بالصوت"
+  "shortcutVoiceRecord": "تسجيل بالصوت",
+  "voiceConnectionError": "تعذر الاتصال، حاول تاني",
+  "retry": "إعادة المحاولة"
 }
