@@ -68,7 +68,6 @@ class BudgetRing extends StatelessWidget {
     final int remainingEgp = remainingPiastres ~/ 100;
     final int spentEgp = spentPiastres ~/ 100;
     final int monthMoneyEgp = monthMoneyPiastres ~/ 100;
-    final int savedEgp = savedPiastres ~/ 100;
 
     final bool isOverBudget = remainingEgp < 0;
 
@@ -79,10 +78,11 @@ class BudgetRing extends StatelessWidget {
         ? (remainingPiastres / monthMoneyPiastres).clamp(0.0, 1.0)
         : 0.0;
 
-    // Dynamic color: turns warningRed if remaining <= 25% of total budget (or overbudget), reverts to defaultGreen otherwise
+    // Dynamic color: turns warningRed if spent >= 80% of total budget, reverts to defaultGreen otherwise
     final Color progressColor = BudgetMonitorController.getIndicatorColor(
       totalBudget: monthMoneyEgp.toDouble(),
       remainingAmount: remainingEgp.toDouble(),
+      spentAmount: spentEgp.toDouble(),
     );
 
     final String remainingDaysText = calculateRemainingDaysText(
@@ -90,9 +90,7 @@ class BudgetRing extends StatelessWidget {
       month: month,
     );
 
-    final String spentText = savedPiastres > 0
-        ? '${NumberFormatter.formatCurrency(spentEgp)} جنيه (وحوّشت ${NumberFormatter.formatCurrency(savedEgp)})'
-        : '${NumberFormatter.formatCurrency(spentEgp)} جنيه';
+    final String spentText = '${NumberFormatter.formatCurrency(spentEgp)} جنيه';
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20.0),

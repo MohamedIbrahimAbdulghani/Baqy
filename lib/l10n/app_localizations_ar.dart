@@ -199,9 +199,6 @@ class AppLocalizationsAr extends AppLocalizations {
   String get spent => 'صرفت';
 
   @override
-  String get saved => 'حوّشت';
-
-  @override
   String get totalBudget => 'الميزانية';
 
   @override
@@ -423,4 +420,31 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get retry => 'إعادة المحاولة';
+
+  @override
+  String get debtLabel => 'دين';
+
+  @override
+  String debtMovementLent(String personName) {
+    return 'سلّفت $personName';
+  }
+
+  @override
+  String debtMovementBorrowed(String personName) {
+    return 'استلفت من $personName';
+  }
+
+  @override
+  String debtMovementRepaid(String personName) {
+    return 'سدّدت لـ$personName';
+  }
+
+  @override
+  String debtMovementReceived(String personName) {
+    return '$personName سدّد لك';
+  }
+
+  @override
+  String get debtLockedMessage =>
+      'المعاملة دي مسجّلة كدين، لإدارتها روح لصفحة الديون';
 }

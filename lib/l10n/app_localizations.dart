@@ -458,12 +458,6 @@ abstract class AppLocalizations {
   /// **'صرفت'**
   String get spent;
 
-  /// No description provided for @saved.
-  ///
-  /// In ar, this message translates to:
-  /// **'حوّشت'**
-  String get saved;
-
   /// No description provided for @totalBudget.
   ///
   /// In ar, this message translates to:
@@ -895,6 +889,42 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'إعادة المحاولة'**
   String get retry;
+
+  /// No description provided for @debtLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'دين'**
+  String get debtLabel;
+
+  /// No description provided for @debtMovementLent.
+  ///
+  /// In ar, this message translates to:
+  /// **'سلّفت {personName}'**
+  String debtMovementLent(String personName);
+
+  /// No description provided for @debtMovementBorrowed.
+  ///
+  /// In ar, this message translates to:
+  /// **'استلفت من {personName}'**
+  String debtMovementBorrowed(String personName);
+
+  /// No description provided for @debtMovementRepaid.
+  ///
+  /// In ar, this message translates to:
+  /// **'سدّدت لـ{personName}'**
+  String debtMovementRepaid(String personName);
+
+  /// No description provided for @debtMovementReceived.
+  ///
+  /// In ar, this message translates to:
+  /// **'{personName} سدّد لك'**
+  String debtMovementReceived(String personName);
+
+  /// No description provided for @debtLockedMessage.
+  ///
+  /// In ar, this message translates to:
+  /// **'المعاملة دي مسجّلة كدين، لإدارتها روح لصفحة الديون'**
+  String get debtLockedMessage;
 }
 
 class _AppLocalizationsDelegate

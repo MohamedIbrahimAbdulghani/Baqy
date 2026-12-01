@@ -5,7 +5,7 @@ class MonthRemaining {
     required this.income, // integer piastres
     required this.monthMoney, // integer piastres: budget + income
     required this.expenses, // integer piastres
-    required this.remaining, // integer piastres: monthMoney - expenses - goalSavings
+    required this.remaining, // integer piastres: monthMoney - expenses - goalSavings + borrowed - repaidByMe - lent + receivedBack
     this.goalSavings = 0, // integer piastres
   });
 

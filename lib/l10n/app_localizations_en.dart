@@ -201,9 +201,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get spent => 'Spent';
 
   @override
-  String get saved => 'Saved';
-
-  @override
   String get totalBudget => 'Budget';
 
   @override
@@ -426,4 +423,31 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get retry => 'Retry';
+
+  @override
+  String get debtLabel => 'Debt';
+
+  @override
+  String debtMovementLent(String personName) {
+    return 'Lent $personName';
+  }
+
+  @override
+  String debtMovementBorrowed(String personName) {
+    return 'Borrowed from $personName';
+  }
+
+  @override
+  String debtMovementRepaid(String personName) {
+    return 'Repaid $personName';
+  }
+
+  @override
+  String debtMovementReceived(String personName) {
+    return '$personName repaid you';
+  }
+
+  @override
+  String get debtLockedMessage =>
+      'This transaction is recorded as a debt, go to the debts page to manage it';
 }

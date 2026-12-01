@@ -352,34 +352,39 @@ class _MainShellScreenState extends ConsumerState<MainShellScreen>
       if (userId == null || userId.isEmpty) return;
 
       final double prevBudget = prevRemaining.monthMoney / 100.0;
-      final double prevRemainingEgp = prevRemaining.remaining / 100.0;
+      final double prevSpentEgp = prevRemaining.expenses / 100.0;
       final double newBudget = nextRemaining.monthMoney / 100.0;
+      final double newSpentEgp = nextRemaining.expenses / 100.0;
       final double newRemainingEgp = nextRemaining.remaining / 100.0;
 
       if (prevBudget <= 0 && newBudget <= 0) return;
 
-      final bool wasAbove = !BudgetMonitorController.isThresholdReached(
+      final bool wasBelow80 = !BudgetMonitorController.isThresholdReached(
         totalBudget: prevBudget,
-        remainingAmount: prevRemainingEgp,
+        spentAmount: prevSpentEgp,
       );
-      final bool isNowBelow = BudgetMonitorController.isThresholdReached(
+      final bool isNow80OrMore = BudgetMonitorController.isThresholdReached(
         totalBudget: newBudget,
-        remainingAmount: newRemainingEgp,
+        spentAmount: newSpentEgp,
+      );
+      final bool wasBelow100 = !BudgetMonitorController.isFullBudgetReached(
+        totalBudget: prevBudget,
+        spentAmount: prevSpentEgp,
+      );
+      final bool isNow100OrMore = BudgetMonitorController.isFullBudgetReached(
+        totalBudget: newBudget,
+        spentAmount: newSpentEgp,
       );
 
-      // Trigger alert ONLY if user explicitly transitioned from above 25% to <= 25%
-      if (wasAbove && isNowBelow) {
+      // Trigger alert ONLY when crossing 80% or 100% spent threshold, or re-arm when dropping below
+      if ((wasBelow80 && isNow80OrMore) ||
+          (wasBelow100 && isNow100OrMore) ||
+          !isNow80OrMore ||
+          !isNow100OrMore) {
         BudgetMonitorController.evaluateAndNotify(
           totalBudget: newBudget,
           remainingAmount: newRemainingEgp,
-          currentMonthKey: nextRemaining.yearMonth,
-          userId: userId,
-        );
-      } else if (!isNowBelow) {
-        // Balance rose back above 25% (income added or budget increased): re-arm
-        BudgetMonitorController.evaluateAndNotify(
-          totalBudget: newBudget,
-          remainingAmount: newRemainingEgp,
+          spentAmount: newSpentEgp,
           currentMonthKey: nextRemaining.yearMonth,
           userId: userId,
         );

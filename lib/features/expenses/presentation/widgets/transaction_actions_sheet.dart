@@ -9,6 +9,7 @@ import '../../../../core/utils/category_icon_helper.dart';
 import '../../../../core/utils/number_formatter.dart';
 import '../../../../core/widgets/action_feedback_dialog.dart';
 import '../../../../core/widgets/smooth_confirm_dialog.dart';
+import '../../../../l10n/app_localizations.dart';
 import '../../../backup/presentation/controllers/backup_sync_controller.dart';
 import '../../../backup/presentation/providers/backup_providers.dart';
 import '../../../shell/presentation/providers/tab_provider.dart';
@@ -19,10 +20,32 @@ abstract final class TransactionActionsHelper {
   /// Helper to check if a transaction belongs to an expired / past month
   static bool isTransactionFromPastMonth(TransactionItem transaction) {
     final localDate = transaction.createdAt.toLocal();
-    final txYm = ArabicDateHelper.formatYearMonthKey(localDate.year, localDate.month);
+    final txYm = ArabicDateHelper.formatYearMonthKey(
+      localDate.year,
+      localDate.month,
+    );
     final now = DateTime.now();
     final currentYm = ArabicDateHelper.formatYearMonthKey(now.year, now.month);
     return txYm.compareTo(currentYm) < 0;
+  }
+
+  static String _formatTitle(
+    TransactionItem transaction,
+    AppLocalizations? l10n,
+  ) {
+    final name = transaction.description;
+    switch (transaction.kind) {
+      case 'debt_lent':
+        return l10n?.debtMovementLent(name) ?? 'سلّفت $name';
+      case 'debt_borrowed':
+        return l10n?.debtMovementBorrowed(name) ?? 'استلفت من $name';
+      case 'debt_repaid':
+        return l10n?.debtMovementRepaid(name) ?? 'سدّدت لـ$name';
+      case 'debt_received':
+        return l10n?.debtMovementReceived(name) ?? '$name سدّد لك';
+      default:
+        return name;
+    }
   }
 
   /// Shows options bottom sheet on Tap or Long Press.
@@ -37,7 +60,9 @@ abstract final class TransactionActionsHelper {
       context: context,
       backgroundColor: Colors.transparent,
       builder: (sheetContext) {
-        final isDebt = transaction.source == 'debt';
+        final l10n = AppLocalizations.of(sheetContext);
+        final isDebt =
+            transaction.source == 'debt' || transaction.isDebtMovement;
         final isLocked = transaction.isLockedFromExpenses;
         final isPastMonth = isTransactionFromPastMonth(transaction);
 
@@ -45,9 +70,14 @@ abstract final class TransactionActionsHelper {
           textDirection: TextDirection.rtl,
           child: Material(
             color: AppColors.background,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(24.0)),
+            borderRadius: const BorderRadius.vertical(
+              top: Radius.circular(24.0),
+            ),
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 20.0),
+              padding: const EdgeInsets.symmetric(
+                horizontal: 20.0,
+                vertical: 20.0,
+              ),
               child: SafeArea(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
@@ -62,7 +92,7 @@ abstract final class TransactionActionsHelper {
                     ),
                     const SizedBox(height: 16),
                     Text(
-                      transaction.description,
+                      _formatTitle(transaction, l10n),
                       style: TextStyle(
                         fontFamily: AppTheme.fontFamily,
                         fontSize: 18.0,
@@ -113,7 +143,9 @@ abstract final class TransactionActionsHelper {
                               width: 36.0,
                               height: 36.0,
                               decoration: BoxDecoration(
-                                color: AppColors.mainGreen.withValues(alpha: 0.12),
+                                color: AppColors.mainGreen.withValues(
+                                  alpha: 0.12,
+                                ),
                                 shape: BoxShape.circle,
                               ),
                               child: const Center(
@@ -128,7 +160,8 @@ abstract final class TransactionActionsHelper {
                             Expanded(
                               child: Text(
                                 isDebt
-                                    ? 'هذه المعاملة مسجلة كدفعة دين. لتعديلها أو حذفها، يمكنك ذلك من شاشة «الديون» فقط للحفاظ على صحة حساباتك.'
+                                    ? (l10n?.debtLockedMessage ??
+                                          'المعاملة دي مسجّلة كدين، لإدارتها روح لصفحة الديون')
                                     : 'هذه المعاملة مسجلة كتحويش لهدف. لإدارتها، يمكنك ذلك من شاشة «الأهداف» فقط للحفاظ على صحة الأهداف.',
                                 style: TextStyle(
                                   fontFamily: AppTheme.fontFamily,
@@ -154,8 +187,11 @@ abstract final class TransactionActionsHelper {
                             } else {
                               ref.read(tabIndexProvider.notifier).selectTab(1);
                             }
-                            if (context.mounted && Navigator.of(context).canPop()) {
-                              Navigator.of(context).popUntil((route) => route.isFirst);
+                            if (context.mounted &&
+                                Navigator.of(context).canPop()) {
+                              Navigator.of(
+                                context,
+                              ).popUntil((route) => route.isFirst);
                             }
                           },
                           icon: Icon(
@@ -263,7 +299,10 @@ abstract final class TransactionActionsHelper {
                     ] else ...[
                       // Regular Expense: Edit & Delete available
                       ListTile(
-                        leading: const Icon(Icons.edit_outlined, color: AppColors.mainGreen),
+                        leading: const Icon(
+                          Icons.edit_outlined,
+                          color: AppColors.mainGreen,
+                        ),
                         title: Text(
                           'تعديل العملية',
                           style: TextStyle(
@@ -285,7 +324,10 @@ abstract final class TransactionActionsHelper {
                         },
                       ),
                       ListTile(
-                        leading: const Icon(Icons.delete_outline, color: Colors.redAccent),
+                        leading: const Icon(
+                          Icons.delete_outline,
+                          color: Colors.redAccent,
+                        ),
                         title: const Text(
                           'حذف العملية',
                           style: TextStyle(
@@ -324,7 +366,8 @@ abstract final class TransactionActionsHelper {
     required WidgetRef ref,
     required TransactionItem transaction,
   }) {
-    if (transaction.isLockedFromExpenses || isTransactionFromPastMonth(transaction)) {
+    if (transaction.isLockedFromExpenses ||
+        isTransactionFromPastMonth(transaction)) {
       return showActionsBottomSheet(
         context: context,
         ref: ref,
@@ -336,9 +379,8 @@ abstract final class TransactionActionsHelper {
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (sheetContext) => _EditTransactionSheet(
-        transaction: transaction,
-      ),
+      builder: (sheetContext) =>
+          _EditTransactionSheet(transaction: transaction),
     );
   }
 
@@ -348,13 +390,15 @@ abstract final class TransactionActionsHelper {
     required WidgetRef ref,
     required TransactionItem transaction,
   }) async {
-    if (transaction.isLockedFromExpenses || isTransactionFromPastMonth(transaction)) {
+    if (transaction.isLockedFromExpenses ||
+        isTransactionFromPastMonth(transaction)) {
       return;
     }
     final confirmed = await SmoothConfirmDialog.show(
       context: context,
       title: 'حذف العملية',
-      message: 'هل أنت متأكد من حذف عملية "${transaction.description}" بمبلغ ${NumberFormatter.formatCurrency(transaction.amount ~/ 100)} جنيه؟',
+      message:
+          'هل أنت متأكد من حذف عملية "${transaction.description}" بمبلغ ${NumberFormatter.formatCurrency(transaction.amount ~/ 100)} جنيه؟',
       confirmText: 'حذف',
       cancelText: 'إلغاء',
       isDestructive: true,
@@ -376,14 +420,18 @@ abstract final class TransactionActionsHelper {
       } catch (_) {}
 
       if (context.mounted) {
-        final targetContext = rootNavigatorKey.currentContext ?? (context.mounted ? context : null);
+        final targetContext =
+            rootNavigatorKey.currentContext ??
+            (context.mounted ? context : null);
         if (targetContext != null && targetContext.mounted) {
-          final formattedAmount = '${NumberFormatter.formatCurrency(transaction.amount ~/ 100)} جنيه';
+          final formattedAmount =
+              '${NumberFormatter.formatCurrency(transaction.amount ~/ 100)} جنيه';
           await ActionFeedbackDialog.show(
             context: targetContext,
             type: ActionFeedbackType.deleted,
             title: 'تم حذف المعاملة',
-            subtitle: 'تم حذف "${transaction.description}" بمبلغ $formattedAmount.',
+            subtitle:
+                'تم حذف "${transaction.description}" بمبلغ $formattedAmount.',
             onUndo: () async {
               await ref.read(restoreTransactionUseCaseProvider)(transaction);
               ref.invalidate(categoryTransactionsForDayProvider);
@@ -430,8 +478,12 @@ class _EditTransactionSheetState extends ConsumerState<_EditTransactionSheet> {
     _amountController = TextEditingController(
       text: (widget.transaction.amount ~/ 100).toString(),
     );
-    _descController = TextEditingController(text: widget.transaction.description);
-    _noteController = TextEditingController(text: widget.transaction.note ?? '');
+    _descController = TextEditingController(
+      text: widget.transaction.description,
+    );
+    _noteController = TextEditingController(
+      text: widget.transaction.note ?? '',
+    );
     _selectedCategoryId = widget.transaction.categoryId;
   }
 
@@ -494,9 +546,12 @@ class _EditTransactionSheetState extends ConsumerState<_EditTransactionSheet> {
 
       if (mounted) {
         Navigator.of(context).pop();
-        final targetContext = rootNavigatorKey.currentContext ?? (context.mounted ? context : null);
+        final targetContext =
+            rootNavigatorKey.currentContext ??
+            (context.mounted ? context : null);
         if (targetContext != null && targetContext.mounted) {
-          final formattedAmount = '${NumberFormatter.formatCurrency(parsed * 100 ~/ 100)} جنيه';
+          final formattedAmount =
+              '${NumberFormatter.formatCurrency(parsed * 100 ~/ 100)} جنيه';
           await ActionFeedbackDialog.show(
             context: targetContext,
             type: ActionFeedbackType.updated,
@@ -564,9 +619,7 @@ class _EditTransactionSheetState extends ConsumerState<_EditTransactionSheet> {
                   controller: _amountController,
                   keyboardType: TextInputType.number,
                   inputFormatters: [
-                    FilteringTextInputFormatter.allow(
-                      RegExp(r'[0-9٠-٩,،]'),
-                    ),
+                    FilteringTextInputFormatter.allow(RegExp(r'[0-9٠-٩,،]')),
                     ThousandsSeparatorInputFormatter(),
                   ],
                   decoration: InputDecoration(
@@ -637,12 +690,18 @@ class _EditTransactionSheetState extends ConsumerState<_EditTransactionSheet> {
                 // Category selector
                 categoriesAsync.when(
                   data: (categories) {
-                    final validCategories =
-                        categories.where((c) => !c.isArchived).toList();
+                    final validCategories = categories
+                        .where((c) => !c.isArchived)
+                        .toList();
                     return DropdownButtonFormField<int>(
-                      initialValue: validCategories.any((c) => c.id == _selectedCategoryId)
+                      initialValue:
+                          validCategories.any(
+                            (c) => c.id == _selectedCategoryId,
+                          )
                           ? _selectedCategoryId
-                          : (validCategories.isNotEmpty ? validCategories.first.id : null),
+                          : (validCategories.isNotEmpty
+                                ? validCategories.first.id
+                                : null),
                       decoration: InputDecoration(
                         labelText: 'التصنيف',
                         filled: true,
@@ -686,10 +745,17 @@ class _EditTransactionSheetState extends ConsumerState<_EditTransactionSheet> {
                   loading: () => const LinearProgressIndicator(),
                   error: (error, stack) => TextButton.icon(
                     onPressed: () => ref.invalidate(categoriesProvider),
-                    icon: const Icon(Icons.refresh, size: 16, color: AppColors.mainGreen),
+                    icon: const Icon(
+                      Icons.refresh,
+                      size: 16,
+                      color: AppColors.mainGreen,
+                    ),
                     label: const Text(
                       'تعذر تحميل التصنيفات، اضغط لإعادة المحاولة',
-                      style: TextStyle(fontFamily: AppTheme.fontFamily, color: AppColors.mainGreen),
+                      style: TextStyle(
+                        fontFamily: AppTheme.fontFamily,
+                        color: AppColors.mainGreen,
+                      ),
                     ),
                   ),
                 ),
@@ -748,4 +814,3 @@ class _EditTransactionSheetState extends ConsumerState<_EditTransactionSheet> {
     );
   }
 }
-

@@ -104,6 +104,7 @@ class ExpenseRepositoryImpl implements ExpenseRepository {
       ),
     ])
       ..where(_db.transactions.kind.equals('expense'))
+      ..where(_db.transactions.source.equals('debt').not())
       ..where(
         _db.transactions.createdAt.isBiggerOrEqualValue(start) &
             _db.transactions.createdAt.isSmallerThanValue(end),
@@ -208,6 +209,7 @@ class ExpenseRepositoryImpl implements ExpenseRepository {
       ),
     ])
       ..where(_db.transactions.kind.equals('expense'))
+      ..where(_db.transactions.source.equals('debt').not())
       ..where(
         _db.transactions.createdAt.isBiggerOrEqualValue(start) &
             _db.transactions.createdAt.isSmallerThanValue(end),
@@ -319,6 +321,7 @@ class ExpenseRepositoryImpl implements ExpenseRepository {
       ),
     ])
       ..where(_db.transactions.kind.equals('expense'))
+      ..where(_db.transactions.source.equals('debt').not())
       ..where(_db.transactions.categoryId.equals(categoryId))
       ..where(
         _db.transactions.createdAt.isBiggerOrEqualValue(start) &
@@ -408,6 +411,7 @@ class ExpenseRepositoryImpl implements ExpenseRepository {
       ),
     ])
       ..where(_db.transactions.kind.equals('expense'))
+      ..where(_db.transactions.source.equals('debt').not())
       ..where(_db.transactions.categoryId.equals(categoryId))
       ..where(
         _db.transactions.createdAt.isBiggerOrEqualValue(start) &
@@ -491,6 +495,7 @@ class ExpenseRepositoryImpl implements ExpenseRepository {
     final query = _db.selectOnly(_db.transactions)
       ..addColumns([_db.transactions.id])
       ..where(_db.transactions.kind.equals('expense'))
+      ..where(_db.transactions.source.equals('debt').not())
       ..where(_db.transactions.createdAt.isSmallerThanValue(start))
       ..limit(1);
 
@@ -504,6 +509,7 @@ class ExpenseRepositoryImpl implements ExpenseRepository {
     final query = _db.selectOnly(_db.transactions)
       ..addColumns([_db.transactions.id])
       ..where(_db.transactions.kind.equals('expense'))
+      ..where(_db.transactions.source.equals('debt').not())
       ..where(_db.transactions.createdAt.isSmallerThanValue(start))
       ..limit(1);
 
@@ -516,6 +522,7 @@ class ExpenseRepositoryImpl implements ExpenseRepository {
     final query = _db.selectOnly(_db.transactions)
       ..addColumns([_db.transactions.createdAt])
       ..where(_db.transactions.kind.equals('expense'))
+      ..where(_db.transactions.source.equals('debt').not())
       ..where(
         _db.transactions.createdAt.isBiggerOrEqualValue(start) &
             _db.transactions.createdAt.isSmallerThanValue(end),
@@ -537,6 +544,7 @@ class ExpenseRepositoryImpl implements ExpenseRepository {
     final query = _db.selectOnly(_db.transactions)
       ..addColumns([_db.transactions.createdAt])
       ..where(_db.transactions.kind.equals('expense'))
+      ..where(_db.transactions.source.equals('debt').not())
       ..where(
         _db.transactions.createdAt.isBiggerOrEqualValue(start) &
             _db.transactions.createdAt.isSmallerThanValue(end),
@@ -557,13 +565,14 @@ class ExpenseRepositoryImpl implements ExpenseRepository {
   Future<List<TransactionItem>> getAllTransactionsForMonth(String yearMonth) async {
     final (start, end) = _getMonthRange(yearMonth);
 
-    // 1. Regular transactions
+    // 1. Regular transactions (excluding source='debt')
     final query = _db.select(_db.transactions).join([
       leftOuterJoin(
         _db.categories,
         _db.categories.id.equalsExp(_db.transactions.categoryId),
       ),
     ])
+      ..where(_db.transactions.source.equals('debt').not())
       ..where(
         _db.transactions.createdAt.isBiggerOrEqualValue(start) &
             _db.transactions.createdAt.isSmallerThanValue(end),
@@ -632,6 +641,7 @@ class ExpenseRepositoryImpl implements ExpenseRepository {
         _db.categories.id.equalsExp(_db.transactions.categoryId),
       ),
     ])
+      ..where(_db.transactions.source.equals('debt').not())
       ..where(
         _db.transactions.createdAt.isBiggerOrEqualValue(start) &
             _db.transactions.createdAt.isSmallerThanValue(end),
@@ -647,7 +657,7 @@ class ExpenseRepositoryImpl implements ExpenseRepository {
   }) async {
     final (start, end) = _getMonthRange(yearMonth);
 
-    // 1. Regular transactions
+    // 1. Regular transactions (excluding source='debt')
     final query = _lastTransactionsForMonthQuery(yearMonth, limit);
     final rows = await query.get();
     final txList = rows.map(_mapTransactionRow).toList();
@@ -686,9 +696,70 @@ class ExpenseRepositoryImpl implements ExpenseRepository {
       );
     }).toList();
 
-    // 3. Merge and sort newest first
-    final combined = [...txList, ...savingsList]
-      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    // 3. Debt creations in the month (borrowed / lent)
+    final debtsQuery = _db.select(_db.debts)
+      ..where((d) =>
+          d.createdAt.isBiggerOrEqualValue(start) &
+          d.createdAt.isSmallerThanValue(end))
+      ..orderBy([
+        (d) => OrderingTerm.desc(d.createdAt),
+        (d) => OrderingTerm.desc(d.id),
+      ])
+      ..limit(limit);
+
+    final debtRows = await debtsQuery.get();
+    final debtCreationList = debtRows.map((d) {
+      final isOwe = d.direction == 'owe';
+      return TransactionItem(
+        id: -1000000 - d.id,
+        amount: d.totalAmount,
+        description: d.personName,
+        categoryId: -2,
+        kind: isOwe ? 'debt_borrowed' : 'debt_lent',
+        source: 'debt',
+        createdAt: d.createdAt.toUtc(),
+      );
+    }).toList();
+
+    // 4. Debt payments in the month (repaid by me / received back)
+    final debtPaymentsQuery = _db.select(_db.debtPayments).join([
+      innerJoin(_db.debts, _db.debts.id.equalsExp(_db.debtPayments.debtId)),
+    ])
+      ..where(_db.debtPayments.paidAt.isBiggerOrEqualValue(start) &
+          _db.debtPayments.paidAt.isSmallerThanValue(end))
+      ..orderBy([
+        OrderingTerm.desc(_db.debtPayments.paidAt),
+        OrderingTerm.desc(_db.debtPayments.id),
+      ])
+      ..limit(limit);
+
+    final debtPaymentRows = await debtPaymentsQuery.get();
+    final debtPaymentList = debtPaymentRows.map((row) {
+      final payment = row.readTable(_db.debtPayments);
+      final debt = row.readTable(_db.debts);
+      final isOwe = debt.direction == 'owe';
+      return TransactionItem(
+        id: -2000000 - payment.id,
+        amount: payment.amount,
+        description: debt.personName,
+        categoryId: -2,
+        kind: isOwe ? 'debt_repaid' : 'debt_received',
+        source: 'debt',
+        createdAt: payment.paidAt.toUtc(),
+      );
+    }).toList();
+
+    // 5. Merge and sort newest first
+    final combined = [
+      ...txList,
+      ...savingsList,
+      ...debtCreationList,
+      ...debtPaymentList,
+    ]..sort((a, b) {
+        final cmp = b.createdAt.compareTo(a.createdAt);
+        if (cmp != 0) return cmp;
+        return a.id.compareTo(b.id);
+      });
 
     if (combined.length > limit) {
       return combined.sublist(0, limit);
@@ -704,7 +775,14 @@ class ExpenseRepositoryImpl implements ExpenseRepository {
     return _db
         .customSelect(
           'SELECT 1',
-          readsFrom: {_db.transactions, _db.categories, _db.goalSavings, _db.goals},
+          readsFrom: {
+            _db.transactions,
+            _db.categories,
+            _db.goalSavings,
+            _db.goals,
+            _db.debts,
+            _db.debtPayments,
+          },
         )
         .watch()
         .asyncMap((_) => getLastTransactionsForMonth(yearMonth, limit: limit));
@@ -819,6 +897,7 @@ class ExpenseRepositoryImpl implements ExpenseRepository {
         _db.categories.id.equalsExp(_db.transactions.categoryId),
       ),
     ])
+      ..where(_db.transactions.source.equals('debt').not())
       ..where(
         _db.transactions.createdAt.isBiggerOrEqualValue(start) &
             _db.transactions.createdAt.isSmallerThanValue(end),
@@ -878,6 +957,7 @@ class ExpenseRepositoryImpl implements ExpenseRepository {
         _db.categories.id.equalsExp(_db.transactions.categoryId),
       ),
     ])
+      ..where(_db.transactions.source.equals('debt').not())
       ..where(
         _db.transactions.createdAt.isBiggerOrEqualValue(start) &
             _db.transactions.createdAt.isSmallerThanValue(end),
@@ -898,34 +978,50 @@ class ExpenseRepositoryImpl implements ExpenseRepository {
     return query.watch().map(_groupTransactionsPerDay);
   }
 
-  @override
-  Future<MonthRemaining> getRemainingOfMonth(String yearMonth) async {
+  Selectable<QueryRow> _remainingQuery(String yearMonth) {
     final (start, end) = _getMonthRange(yearMonth);
+    return _db.customSelect(
+      'SELECT '
+      '(SELECT amount FROM month_budgets WHERE year_month = ?1) AS budget, '
+      '(SELECT SUM(amount) FROM transactions WHERE kind = ?2 AND source != ?6 AND created_at >= ?3 AND created_at < ?4) AS income, '
+      '(SELECT SUM(amount) FROM transactions WHERE kind = ?5 AND source != ?6 AND created_at >= ?3 AND created_at < ?4) AS expenses, '
+      '(SELECT SUM(amount) FROM goal_savings WHERE saved_at >= ?3 AND saved_at < ?4) AS goal_savings, '
+      '(SELECT SUM(total_amount) FROM debts WHERE direction = ?7 AND created_at >= ?3 AND created_at < ?4) AS borrowed, '
+      '(SELECT SUM(total_amount) FROM debts WHERE direction = ?8 AND created_at >= ?3 AND created_at < ?4) AS lent, '
+      '(SELECT SUM(p.amount) FROM debt_payments p INNER JOIN debts d ON d.id = p.debt_id WHERE d.direction = ?7 AND p.paid_at >= ?3 AND p.paid_at < ?4) AS repaid_by_me, '
+      '(SELECT SUM(p.amount) FROM debt_payments p INNER JOIN debts d ON d.id = p.debt_id WHERE d.direction = ?8 AND p.paid_at >= ?3 AND p.paid_at < ?4) AS received_back',
+      variables: [
+        Variable<String>(yearMonth),
+        Variable<String>('income'),
+        Variable<DateTime>(start),
+        Variable<DateTime>(end),
+        Variable<String>('expense'),
+        Variable<String>('debt'),
+        Variable<String>('owe'),
+        Variable<String>('owed'),
+      ],
+      readsFrom: {
+        _db.transactions,
+        _db.monthBudgets,
+        _db.goalSavings,
+        _db.debts,
+        _db.debtPayments,
+      },
+    );
+  }
 
-    final row = await _db
-        .customSelect(
-          'SELECT '
-          '(SELECT amount FROM month_budgets WHERE year_month = ?1) AS budget, '
-          '(SELECT SUM(amount) FROM transactions WHERE kind = ?2 AND created_at >= ?3 AND created_at < ?4) AS income, '
-          '(SELECT SUM(amount) FROM transactions WHERE kind = ?5 AND created_at >= ?3 AND created_at < ?4) AS expenses, '
-          '(SELECT SUM(amount) FROM goal_savings WHERE saved_at >= ?3 AND saved_at < ?4) AS goal_savings',
-          variables: [
-            Variable<String>(yearMonth),
-            Variable<String>('income'),
-            Variable<DateTime>(start),
-            Variable<DateTime>(end),
-            Variable<String>('expense'),
-          ],
-          readsFrom: {_db.transactions, _db.monthBudgets, _db.goalSavings},
-        )
-        .getSingle();
-
+  MonthRemaining _mapRemainingRow(String yearMonth, QueryRow row) {
     final int budget = row.read<int?>('budget') ?? 0;
     final int income = row.read<int?>('income') ?? 0;
     final int expenses = row.read<int?>('expenses') ?? 0;
     final int goalSavings = row.read<int?>('goal_savings') ?? 0;
+    final int borrowed = row.read<int?>('borrowed') ?? 0;
+    final int lent = row.read<int?>('lent') ?? 0;
+    final int repaidByMe = row.read<int?>('repaid_by_me') ?? 0;
+    final int receivedBack = row.read<int?>('received_back') ?? 0;
     final int monthMoney = budget + income;
-    final int remaining = monthMoney - expenses - goalSavings;
+    final int remaining =
+        monthMoney - expenses - goalSavings + borrowed - repaidByMe - lent + receivedBack;
 
     return MonthRemaining(
       yearMonth: yearMonth,
@@ -939,44 +1035,16 @@ class ExpenseRepositoryImpl implements ExpenseRepository {
   }
 
   @override
+  Future<MonthRemaining> getRemainingOfMonth(String yearMonth) async {
+    final row = await _remainingQuery(yearMonth).getSingle();
+    return _mapRemainingRow(yearMonth, row);
+  }
+
+  @override
   Stream<MonthRemaining> watchRemainingOfMonth(String yearMonth) {
-    final (start, end) = _getMonthRange(yearMonth);
-
-    return _db
-        .customSelect(
-          'SELECT '
-          '(SELECT amount FROM month_budgets WHERE year_month = ?1) AS budget, '
-          '(SELECT SUM(amount) FROM transactions WHERE kind = ?2 AND created_at >= ?3 AND created_at < ?4) AS income, '
-          '(SELECT SUM(amount) FROM transactions WHERE kind = ?5 AND created_at >= ?3 AND created_at < ?4) AS expenses, '
-          '(SELECT SUM(amount) FROM goal_savings WHERE saved_at >= ?3 AND saved_at < ?4) AS goal_savings',
-          variables: [
-            Variable<String>(yearMonth),
-            Variable<String>('income'),
-            Variable<DateTime>(start),
-            Variable<DateTime>(end),
-            Variable<String>('expense'),
-          ],
-          readsFrom: {_db.transactions, _db.monthBudgets, _db.goalSavings},
-        )
+    return _remainingQuery(yearMonth)
         .watchSingle()
-        .map((row) {
-          final int budget = row.read<int?>('budget') ?? 0;
-          final int income = row.read<int?>('income') ?? 0;
-          final int expenses = row.read<int?>('expenses') ?? 0;
-          final int goalSavings = row.read<int?>('goal_savings') ?? 0;
-          final int monthMoney = budget + income;
-          final int remaining = monthMoney - expenses - goalSavings;
-
-          return MonthRemaining(
-            yearMonth: yearMonth,
-            budget: budget,
-            income: income,
-            monthMoney: monthMoney,
-            expenses: expenses,
-            remaining: remaining,
-            goalSavings: goalSavings,
-          );
-        });
+        .map((row) => _mapRemainingRow(yearMonth, row));
   }
 
   @override
@@ -1000,12 +1068,13 @@ class ExpenseRepositoryImpl implements ExpenseRepository {
     final (start, end) = _getMonthRange(yearMonth);
     return _db
         .customSelect(
-          'SELECT COALESCE(SUM(amount), 0) AS total FROM transactions WHERE kind = ?1 AND category_id = ?2 AND created_at >= ?3 AND created_at < ?4',
+          'SELECT COALESCE(SUM(amount), 0) AS total FROM transactions WHERE kind = ?1 AND source != ?5 AND category_id = ?2 AND created_at >= ?3 AND created_at < ?4',
           variables: [
             Variable<String>('expense'),
             Variable<int>(categoryId),
             Variable<DateTime>(start),
             Variable<DateTime>(end),
+            Variable<String>('debt'),
           ],
           readsFrom: {_db.transactions},
         )
@@ -1034,12 +1103,13 @@ class ExpenseRepositoryImpl implements ExpenseRepository {
     final (start, end) = _getDayRange(day);
     return _db
         .customSelect(
-          'SELECT COALESCE(SUM(amount), 0) AS total FROM transactions WHERE kind = ?1 AND category_id = ?2 AND created_at >= ?3 AND created_at < ?4',
+          'SELECT COALESCE(SUM(amount), 0) AS total FROM transactions WHERE kind = ?1 AND source != ?5 AND category_id = ?2 AND created_at >= ?3 AND created_at < ?4',
           variables: [
             Variable<String>('expense'),
             Variable<int>(categoryId),
             Variable<DateTime>(start),
             Variable<DateTime>(end),
+            Variable<String>('debt'),
           ],
           readsFrom: {_db.transactions},
         )

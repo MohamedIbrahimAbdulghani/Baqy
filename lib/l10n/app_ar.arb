@@ -74,7 +74,6 @@
   "recentExpenses": "آخر المصاريف",
   "remaining": "المتبقي",
   "spent": "صرفت",
-  "saved": "حوّشت",
   "totalBudget": "الميزانية",
   "savings": "تحويش",
   "debt": "ديون",
@@ -176,5 +175,39 @@
   "undo": "تراجع",
   "shortcutVoiceRecord": "تسجيل بالصوت",
   "voiceConnectionError": "تعذر الاتصال، حاول تاني",
-  "retry": "إعادة المحاولة"
+  "retry": "إعادة المحاولة",
+  "debtLabel": "دين",
+  "debtMovementLent": "سلّفت {personName}",
+  "@debtMovementLent": {
+    "placeholders": {
+      "personName": {
+        "type": "String"
+      }
+    }
+  },
+  "debtMovementBorrowed": "استلفت من {personName}",
+  "@debtMovementBorrowed": {
+    "placeholders": {
+      "personName": {
+        "type": "String"
+      }
+    }
+  },
+  "debtMovementRepaid": "سدّدت لـ{personName}",
+  "@debtMovementRepaid": {
+    "placeholders": {
+      "personName": {
+        "type": "String"
+      }
+    }
+  },
+  "debtMovementReceived": "{personName} سدّد لك",
+  "@debtMovementReceived": {
+    "placeholders": {
+      "personName": {
+        "type": "String"
+      }
+    }
+  },
+  "debtLockedMessage": "المعاملة دي مسجّلة كدين، لإدارتها روح لصفحة الديون"
 }

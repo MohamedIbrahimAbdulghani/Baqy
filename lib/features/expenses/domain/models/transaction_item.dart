@@ -27,6 +27,9 @@ class TransactionItem {
   final DateTime createdAt; // UTC timestamp
   final CategoryItem? category;
 
+  /// Whether this item represents a debt movement row (borrowed, lent, repaid, received).
+  bool get isDebtMovement => kind.startsWith('debt_');
+
   /// Whether this transaction originates from debts or goals, and therefore
   /// cannot be edited or deleted from general expense views (Home or Month/Category Details).
   bool get isLockedFromExpenses =>
@@ -34,13 +37,16 @@ class TransactionItem {
       source == 'debt' ||
       source == 'goal' ||
       kind == 'saving' ||
+      isDebtMovement ||
       categoryId < 0 ||
       category?.name == 'تحويش' ||
       (category?.id != null && category!.id < 0);
 
   /// Whether this transaction represents an addition/deposit to the user's money
-  /// (e.g. income, collecting a debt owed to the user).
+  /// (e.g. income, borrowing, collecting a debt owed to the user).
   bool get isAddition {
+    if (kind == 'debt_borrowed' || kind == 'debt_received') return true;
+    if (kind == 'debt_lent' || kind == 'debt_repaid') return false;
     if (kind == 'income') return amount >= 0;
     if (kind == 'saving') return amount < 0; // withdrawal from goal back to cash
     if (kind == 'expense') return amount < 0; // refund back to cash

@@ -523,8 +523,10 @@ class NotificationService {
     } catch (_) {}
 
     final String bodyText = (remainingAmount != null && totalBudget != null)
-        ? 'باقي لك ${NumberFormatter.formatCurrency(remainingAmount.toInt())} جنيه من ${NumberFormatter.formatCurrency(totalBudget.toInt())} جنيه (ربع الميزانية). قربت تخلص مصاريف الشهر ده!'
-        : 'خد بالك انت قربت تخلص مصاريف الشهر ده (وصلت لربع الميزانية)';
+        ? (remainingAmount <= 0
+            ? 'وصلت لميزانية الشهر بالكامل (${NumberFormatter.formatCurrency(totalBudget.toInt())} جنيه).'
+            : 'باقي لك ${NumberFormatter.formatCurrency(remainingAmount.toInt())} جنيه من أصل ${NumberFormatter.formatCurrency(totalBudget.toInt())} جنيه في الميزانية. قربت تخلص مصاريف الشهر ده!')
+        : 'خد بالك انت قربت تخلص مصاريف الشهر ده';
 
     final AndroidNotificationDetails androidDetails =
         AndroidNotificationDetails(

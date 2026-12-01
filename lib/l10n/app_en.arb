@@ -74,7 +74,6 @@
   "recentExpenses": "Recent Expenses",
   "remaining": "Remaining",
   "spent": "Spent",
-  "saved": "Saved",
   "totalBudget": "Budget",
   "savings": "Savings",
   "debt": "Debts",
@@ -176,5 +175,39 @@
   "undo": "Undo",
   "shortcutVoiceRecord": "Voice Record",
   "voiceConnectionError": "Connection failed, try again",
-  "retry": "Retry"
+  "retry": "Retry",
+  "debtLabel": "Debt",
+  "debtMovementLent": "Lent {personName}",
+  "@debtMovementLent": {
+    "placeholders": {
+      "personName": {
+        "type": "String"
+      }
+    }
+  },
+  "debtMovementBorrowed": "Borrowed from {personName}",
+  "@debtMovementBorrowed": {
+    "placeholders": {
+      "personName": {
+        "type": "String"
+      }
+    }
+  },
+  "debtMovementRepaid": "Repaid {personName}",
+  "@debtMovementRepaid": {
+    "placeholders": {
+      "personName": {
+        "type": "String"
+      }
+    }
+  },
+  "debtMovementReceived": "{personName} repaid you",
+  "@debtMovementReceived": {
+    "placeholders": {
+      "personName": {
+        "type": "String"
+      }
+    }
+  },
+  "debtLockedMessage": "This transaction is recorded as a debt, go to the debts page to manage it"
 }

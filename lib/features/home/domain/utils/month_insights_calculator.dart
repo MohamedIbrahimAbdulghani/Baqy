@@ -49,6 +49,7 @@ abstract final class MonthInsightsCalculator {
     final int daysInMonth = DateTime(year, month + 1, 0).day;
 
     // --- 1. Burn Rate / Expected Days Until Budget Depletion ---
+    // Burn rate stays based on spent vs budget (monthMoney), unaffected by debt movements.
     String burnRateText;
     bool isBurnRateWarning = false;
 
@@ -64,14 +65,15 @@ abstract final class MonthInsightsCalculator {
     } else {
       // Active current month:
       final int currentDay = current.day;
-      if (remainingEgp <= 0) {
+      final int budgetLeftEgp = monthMoneyEgp - spentEgp;
+      if (budgetLeftEgp <= 0) {
         burnRateText = 'تم استهلاك الميزانية بالكامل لهذا الشهر';
         isBurnRateWarning = true;
       } else if (spentEgp <= 0) {
         burnRateText = 'لم تبدأ الصرف بعد، ميزانيتك تكفي لنهاية الشهر';
       } else {
         final double dailyBurnRate = spentEgp / currentDay;
-        final double daysLeft = remainingEgp / dailyBurnRate;
+        final double daysLeft = budgetLeftEgp / dailyBurnRate;
         final int daysLeftCount = daysLeft.round();
         final int expectedExhaustionDay = currentDay + daysLeftCount;
 
