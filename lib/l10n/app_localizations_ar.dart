@@ -468,4 +468,219 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get monthMoneySummaryTitle => 'فلوسك الشهر ده';
+
+  @override
+  String get expectedIncomeSwitchSubscriptions => 'اشتراكات';
+
+  @override
+  String get expectedIncomeSwitchExpectedIncome => 'دخل متوقع';
+
+  @override
+  String expectedIncomeYearExpectedTitle(String year) {
+    return 'متوقع تقبضه في $year';
+  }
+
+  @override
+  String expectedIncomeSourcesCount(String count) {
+    return '$count مصادر';
+  }
+
+  @override
+  String get expectedIncomeSourcesCountOne => 'مصدر واحد';
+
+  @override
+  String get expectedIncomePlanningNote =>
+      'للتخطيط بس. المتبقي مش بيتغيّر غير لما تدوس «استلمت».';
+
+  @override
+  String get expectedIncomeComingSoon => 'الجاي قريب';
+
+  @override
+  String get expectedIncomeReceivedButton => 'استلمت';
+
+  @override
+  String get expectedIncomeAddButton => '+ ضيف دخل متوقع';
+
+  @override
+  String get expectedIncomeNewTitle => 'دخل متوقع جديد';
+
+  @override
+  String get expectedIncomeEditTitle => 'تعديل دخل متوقع';
+
+  @override
+  String get expectedIncomeNameLabel => 'الاسم';
+
+  @override
+  String get expectedIncomeNameHint => 'مثلاً: إيجار الشقة';
+
+  @override
+  String get expectedIncomeAmountLabel => 'المبلغ';
+
+  @override
+  String get expectedIncomeFrequencyLabel => 'بيجي كل';
+
+  @override
+  String get expectedIncomeFreqMonthly => 'كل شهر';
+
+  @override
+  String get expectedIncomeFreqQuarterly => 'كل ٣ شهور';
+
+  @override
+  String get expectedIncomeFreqSemiannual => 'كل ٦ شهور';
+
+  @override
+  String get expectedIncomeFreqYearly => 'كل سنة';
+
+  @override
+  String get expectedIncomeFreqOnce => 'مرة واحدة';
+
+  @override
+  String get expectedIncomeFirstDueLabel => 'أول ميعاد';
+
+  @override
+  String get expectedIncomeRemindMe => 'ذكّرني';
+
+  @override
+  String get expectedIncomeRemindOptional => 'اختياري، تقدر تقفله';
+
+  @override
+  String get expectedIncomeOffsetOnDay => 'يوم الميعاد';
+
+  @override
+  String get expectedIncomeOffsetOneDay => 'قبلها بيوم';
+
+  @override
+  String get expectedIncomeOffsetThreeDays => 'قبلها بـ ٣ أيام';
+
+  @override
+  String get expectedIncomeMenuEdit => 'تعديل';
+
+  @override
+  String get expectedIncomeMenuSkip => 'تخطّي هذه المرة';
+
+  @override
+  String get expectedIncomeMenuDelete => 'حذف';
+
+  @override
+  String get expectedIncomeOverdueOneDay => 'متأخر يوم';
+
+  @override
+  String get expectedIncomeOverdueTwoDays => 'متأخر يومين';
+
+  @override
+  String expectedIncomeOverdueFewDays(String days) {
+    return 'متأخر $days أيام';
+  }
+
+  @override
+  String expectedIncomeOverdueManyDays(String days) {
+    return 'متأخر $days يوم';
+  }
+
+  @override
+  String get expectedIncomeDueToday => 'النهاردة';
+
+  @override
+  String get expectedIncomeDueTomorrow => 'بكرة';
+
+  @override
+  String expectedIncomeDueInDays(String days) {
+    return 'بعد $days أيام';
+  }
+
+  @override
+  String get expectedIncomeReceiveDateLabel => 'تاريخ الاستلام';
+
+  @override
+  String expectedIncomeRemainingPreview(String fromAmount, String toAmount) {
+    return 'المتبقي هيبقى من $fromAmount إلى $toAmount';
+  }
+
+  @override
+  String get expectedIncomeConfirmReceive => 'تأكيد الاستلام';
+
+  @override
+  String get expectedIncomeNotYet => 'لسه';
+
+  @override
+  String get expectedIncomeEmptyTitle => 'خطّط لدخلك المتوقع';
+
+  @override
+  String get expectedIncomeEmptySubtitle =>
+      'سجّل الإيجارات أو الدفعات اللي جايالك عشان تتابعها في السنة كلها، ومن غير ما تغيّر المتبقي غير لما تستلمها.';
+
+  @override
+  String get expectedIncomeDeleteTitle => 'حذف الدخل المتوقع؟';
+
+  @override
+  String get expectedIncomeDeleteMessage =>
+      'هيتشال من المواعيد الجاية بس، وأي دخل اتسجّل قبل كده هيفضل زي ما هو.';
+
+  @override
+  String get expectedIncomeLockedMessage =>
+      'المعاملة دي جاية من الدخل المتوقع، لإدارتها روح لصفحة المواعيد';
+
+  @override
+  String get expectedIncomeGoToAppointments => 'الذهاب إلى صفحة المواعيد';
+
+  @override
+  String get expectedIncomeReceivedSectionTitle => 'اتستلم';
+
+  @override
+  String get expectedIncomeArchiveSectionTitle => 'سجل السنة';
+
+  @override
+  String get expectedIncomeSkippedBadge => 'تم التخطّي';
+
+  @override
+  String expectedIncomeReceivedSuccess(String name) {
+    return 'تم تسجيل استلام $name';
+  }
+
+  @override
+  String get expectedIncomeNameRequired => 'من فضلك اكتب الاسم';
+
+  @override
+  String get expectedIncomeAmountRequired => 'من فضلك اكتب مبلغ صحيح';
+
+  @override
+  String expectedIncomeComingInMonth(String monthName) {
+    return 'جاي في $monthName';
+  }
+
+  @override
+  String get exportCategoryIncome => 'دخل';
+
+  @override
+  String get exportColPersonName => 'الاسم';
+
+  @override
+  String get exportDebtExcludedNote => 'مش محسوب ضمن المصاريف';
+
+  @override
+  String get exportDebtNoticeTitle =>
+      'تنبيه: القسم ده خاص بحركة الديون بس (ليا وعليا)';
+
+  @override
+  String get exportDebtNoticeBody =>
+      'البيانات دي بتوضح الفلوس اللي سلّفتها أو استلفتها أو سدّدتها أو اتسدّدت لك بس، ومش محسوبة ضمن مصاريف الشهر.';
+
+  @override
+  String get monthDebtSubtitleOne => 'حركة واحدة · مش داخلة في إجمالي المصاريف';
+
+  @override
+  String get monthDebtSubtitleTwo => 'حركتان · مش داخلة في إجمالي المصاريف';
+
+  @override
+  String monthDebtSubtitleFew(String count) {
+    return '$count حركات · مش داخلة في إجمالي المصاريف';
+  }
+
+  @override
+  String monthDebtSubtitleMany(String count) {
+    return '$count حركة · مش داخلة في إجمالي المصاريف';
+  }
+
+  @override
+  String get monthDebtOpenDebtsButton => 'افتح صفحة الديون';
 }

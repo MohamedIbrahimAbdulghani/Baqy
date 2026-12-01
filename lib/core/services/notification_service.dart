@@ -6,6 +6,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:timezone/data/latest_all.dart' as tz;
 import 'package:timezone/timezone.dart' as tz;
 import '../../features/debts/domain/models/debt_item.dart';
+import '../../features/expected_income/domain/models/expected_income_plan.dart';
+import '../../features/expected_income/domain/models/expected_income_receipt.dart';
+import '../../features/expected_income/domain/utils/expected_income_calculator.dart';
 import '../../features/reminders/domain/models/reminder_item.dart';
 import '../../features/reminders/domain/utils/reminder_date_calculator.dart';
 import '../utils/number_formatter.dart';
@@ -507,6 +510,176 @@ class NotificationService {
           .join('; ');
       debugPrint(
         '[DEBTS] Scheduled $count notifications${count > 0 ? ': [$detailsStr]' : ''}',
+      );
+    }
+  }
+
+  /// Notification ID offset for expected income plans (300000 + plan.id).
+  static int expectedIncomeNotificationId(int planId) => 300000 + planId;
+
+  /// Cancels scheduled notification for a specific expected income plan ID.
+  Future<void> cancelExpectedIncomeNotification(int planId) async {
+    try {
+      await _notificationsPlugin.cancel(expectedIncomeNotificationId(planId));
+    } catch (_) {}
+  }
+
+  /// Reschedules local notifications for expected income plans.
+  /// Uses ONLY the plan name in the notification text (no amounts or sensitive text).
+  Future<void> rescheduleExpectedIncomes(
+    List<ExpectedIncomePlan> plans,
+    List<ExpectedIncomeReceipt> receipts,
+  ) async {
+    final scheduledDetails = <({int id, DateTime dateTime})>[];
+    tz.Location cairoLocation;
+    try {
+      tz.initializeTimeZones();
+      cairoLocation = tz.getLocation('Africa/Cairo');
+    } catch (_) {
+      return;
+    }
+
+    final nowInCairo = tz.TZDateTime.now(cairoLocation);
+    final nowDateTime = DateTime(
+      nowInCairo.year,
+      nowInCairo.month,
+      nowInCairo.day,
+      nowInCairo.hour,
+      nowInCairo.minute,
+      nowInCairo.second,
+    );
+
+    SharedPreferences? prefs;
+    try {
+      prefs = await SharedPreferences.getInstance();
+    } catch (_) {}
+
+    final receiptsByPlan = <int, List<ExpectedIncomeReceipt>>{};
+    for (final r in receipts) {
+      receiptsByPlan.putIfAbsent(r.planId, () => []).add(r);
+    }
+
+    for (final plan in plans) {
+      final notifId = expectedIncomeNotificationId(plan.id);
+      if (plan.isDeleted || !plan.reminderEnabled) {
+        try {
+          await _notificationsPlugin.cancel(notifId);
+        } catch (_) {}
+        continue;
+      }
+
+      final planReceipts = receiptsByPlan[plan.id] ?? const [];
+      final nextDue = ExpectedIncomeCalculator.calculateNextDueDate(
+        plan: plan,
+        planReceipts: planReceipts,
+      );
+      if (nextDue == null) {
+        try {
+          await _notificationsPlugin.cancel(notifId);
+        } catch (_) {}
+        continue;
+      }
+
+      final catchupKey =
+          'expected_income_catchup_${plan.id}_${nextDue.year}_${nextDue.month}_${nextDue.day}';
+      final alreadySentCatchup = prefs?.getBool(catchupKey) ?? false;
+
+      final schedule = ExpectedIncomeCalculator.calculateNotificationSchedule(
+        plan: plan,
+        planReceipts: planReceipts,
+        now: nowInCairo,
+        allowCatchupToday: !alreadySentCatchup,
+      );
+
+      if (schedule == null) {
+        try {
+          await _notificationsPlugin.cancel(notifId);
+        } catch (_) {}
+        continue;
+      }
+
+      if (schedule.notificationMoment.difference(nowDateTime).inSeconds <= 10 &&
+          prefs != null) {
+        await prefs.setBool(catchupKey, true);
+      }
+
+      final moment = schedule.notificationMoment;
+      final tzMoment = tz.TZDateTime(
+        cairoLocation,
+        moment.year,
+        moment.month,
+        moment.day,
+        moment.hour,
+        moment.minute,
+        moment.second,
+      );
+
+      // Strictly plan name only — no amounts or sensitive details.
+      const String title = 'Baqy';
+      final String body = plan.name;
+
+      final androidDetails = AndroidNotificationDetails(
+        remindersChannelId,
+        remindersChannelName,
+        channelDescription: remindersChannelDescription,
+        importance: Importance.high,
+        priority: Priority.high,
+        icon: '@mipmap/ic_launcher',
+        largeIcon: const DrawableResourceAndroidBitmap('@mipmap/ic_launcher'),
+        color: const Color(0xFF2F6B5A),
+        showWhen: true,
+        enableVibration: true,
+        playSound: true,
+        styleInformation: BigTextStyleInformation(
+          body,
+          contentTitle: title,
+        ),
+      );
+
+      const iosDetails = DarwinNotificationDetails(
+        presentAlert: true,
+        presentBadge: true,
+        presentSound: true,
+      );
+
+      try {
+        await _notificationsPlugin.zonedSchedule(
+          notifId,
+          title,
+          body,
+          tzMoment,
+          NotificationDetails(android: androidDetails, iOS: iosDetails),
+          androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+          uiLocalNotificationDateInterpretation:
+              UILocalNotificationDateInterpretation.absoluteTime,
+          payload: 'reminders',
+        );
+        scheduledDetails.add((id: plan.id, dateTime: moment));
+      } catch (_) {
+        try {
+          await _notificationsPlugin.zonedSchedule(
+            notifId,
+            title,
+            body,
+            tzMoment,
+            NotificationDetails(android: androidDetails, iOS: iosDetails),
+            androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+            uiLocalNotificationDateInterpretation:
+                UILocalNotificationDateInterpretation.absoluteTime,
+            payload: 'reminders',
+          );
+          scheduledDetails.add((id: plan.id, dateTime: moment));
+        } catch (_) {}
+      }
+    }
+
+    if (kDebugMode) {
+      final count = scheduledDetails.length;
+      final detailsStr = scheduledDetails
+          .map((e) => 'id: ${e.id}, date: ${e.dateTime.toString()}')
+          .join('; ');
+      debugPrint(
+        '[EXPECTED_INCOME] Scheduled $count notifications${count > 0 ? ': [$detailsStr]' : ''}',
       );
     }
   }

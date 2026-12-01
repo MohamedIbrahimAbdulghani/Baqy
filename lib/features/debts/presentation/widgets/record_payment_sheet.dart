@@ -158,13 +158,16 @@ class _RecordPaymentSheetState extends State<RecordPaymentSheet> {
                   ),
                 ),
                 if (widget.helperText != null)
-                  Text(
-                    widget.helperText!,
-                    style: TextStyle(
-                      fontFamily: AppTheme.fontFamily,
-                      fontSize: 12.0,
-                      fontWeight: FontWeight.w500,
-                      color: AppColors.secondaryText,
+                  Flexible(
+                    child: Text(
+                      widget.helperText!,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontFamily: AppTheme.fontFamily,
+                        fontSize: 12.0,
+                        fontWeight: FontWeight.w500,
+                        color: AppColors.secondaryText,
+                      ),
                     ),
                   ),
               ],

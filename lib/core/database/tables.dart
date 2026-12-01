@@ -100,3 +100,29 @@ class DebtPayments extends Table {
   IntColumn get transactionId => integer().nullable().references(Transactions, #id)();
 }
 
+@DataClassName('ExpectedIncomePlanData')
+class ExpectedIncomePlans extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get name => text()();
+  IntColumn get amount => integer()(); // piastres
+  TextColumn get frequency => text()(); // monthly | quarterly | semiannual | yearly | once
+  DateTimeColumn get firstDueDate => dateTime()(); // UTC
+  BoolColumn get reminderEnabled => boolean().withDefault(const Constant(false))();
+  IntColumn get reminderOffsetDays => integer().withDefault(const Constant(0))(); // 0, 1, or 3
+  DateTimeColumn get createdAt => dateTime()(); // UTC
+  DateTimeColumn get deletedAt => dateTime().nullable()(); // UTC
+}
+
+@DataClassName('ExpectedIncomeReceiptData')
+@TableIndex(name: 'idx_expected_income_receipts_plan_id', columns: {#planId})
+@TableIndex(name: 'idx_expected_income_receipts_due_date', columns: {#dueDate})
+class ExpectedIncomeReceipts extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get planId => integer().references(ExpectedIncomePlans, #id)();
+  DateTimeColumn get dueDate => dateTime()(); // UTC
+  TextColumn get status => text()(); // received | skipped
+  IntColumn get receivedAmount => integer().nullable()(); // piastres
+  DateTimeColumn get receivedAt => dateTime().nullable()(); // UTC
+  IntColumn get transactionId => integer().nullable().references(Transactions, #id)();
+}
+

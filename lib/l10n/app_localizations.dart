@@ -967,6 +967,384 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'فلوسك الشهر ده'**
   String get monthMoneySummaryTitle;
+
+  /// No description provided for @expectedIncomeSwitchSubscriptions.
+  ///
+  /// In ar, this message translates to:
+  /// **'اشتراكات'**
+  String get expectedIncomeSwitchSubscriptions;
+
+  /// No description provided for @expectedIncomeSwitchExpectedIncome.
+  ///
+  /// In ar, this message translates to:
+  /// **'دخل متوقع'**
+  String get expectedIncomeSwitchExpectedIncome;
+
+  /// No description provided for @expectedIncomeYearExpectedTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'متوقع تقبضه في {year}'**
+  String expectedIncomeYearExpectedTitle(String year);
+
+  /// No description provided for @expectedIncomeSourcesCount.
+  ///
+  /// In ar, this message translates to:
+  /// **'{count} مصادر'**
+  String expectedIncomeSourcesCount(String count);
+
+  /// No description provided for @expectedIncomeSourcesCountOne.
+  ///
+  /// In ar, this message translates to:
+  /// **'مصدر واحد'**
+  String get expectedIncomeSourcesCountOne;
+
+  /// No description provided for @expectedIncomePlanningNote.
+  ///
+  /// In ar, this message translates to:
+  /// **'للتخطيط بس. المتبقي مش بيتغيّر غير لما تدوس «استلمت».'**
+  String get expectedIncomePlanningNote;
+
+  /// No description provided for @expectedIncomeComingSoon.
+  ///
+  /// In ar, this message translates to:
+  /// **'الجاي قريب'**
+  String get expectedIncomeComingSoon;
+
+  /// No description provided for @expectedIncomeReceivedButton.
+  ///
+  /// In ar, this message translates to:
+  /// **'استلمت'**
+  String get expectedIncomeReceivedButton;
+
+  /// No description provided for @expectedIncomeAddButton.
+  ///
+  /// In ar, this message translates to:
+  /// **'+ ضيف دخل متوقع'**
+  String get expectedIncomeAddButton;
+
+  /// No description provided for @expectedIncomeNewTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'دخل متوقع جديد'**
+  String get expectedIncomeNewTitle;
+
+  /// No description provided for @expectedIncomeEditTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعديل دخل متوقع'**
+  String get expectedIncomeEditTitle;
+
+  /// No description provided for @expectedIncomeNameLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'الاسم'**
+  String get expectedIncomeNameLabel;
+
+  /// No description provided for @expectedIncomeNameHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'مثلاً: إيجار الشقة'**
+  String get expectedIncomeNameHint;
+
+  /// No description provided for @expectedIncomeAmountLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'المبلغ'**
+  String get expectedIncomeAmountLabel;
+
+  /// No description provided for @expectedIncomeFrequencyLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'بيجي كل'**
+  String get expectedIncomeFrequencyLabel;
+
+  /// No description provided for @expectedIncomeFreqMonthly.
+  ///
+  /// In ar, this message translates to:
+  /// **'كل شهر'**
+  String get expectedIncomeFreqMonthly;
+
+  /// No description provided for @expectedIncomeFreqQuarterly.
+  ///
+  /// In ar, this message translates to:
+  /// **'كل ٣ شهور'**
+  String get expectedIncomeFreqQuarterly;
+
+  /// No description provided for @expectedIncomeFreqSemiannual.
+  ///
+  /// In ar, this message translates to:
+  /// **'كل ٦ شهور'**
+  String get expectedIncomeFreqSemiannual;
+
+  /// No description provided for @expectedIncomeFreqYearly.
+  ///
+  /// In ar, this message translates to:
+  /// **'كل سنة'**
+  String get expectedIncomeFreqYearly;
+
+  /// No description provided for @expectedIncomeFreqOnce.
+  ///
+  /// In ar, this message translates to:
+  /// **'مرة واحدة'**
+  String get expectedIncomeFreqOnce;
+
+  /// No description provided for @expectedIncomeFirstDueLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'أول ميعاد'**
+  String get expectedIncomeFirstDueLabel;
+
+  /// No description provided for @expectedIncomeRemindMe.
+  ///
+  /// In ar, this message translates to:
+  /// **'ذكّرني'**
+  String get expectedIncomeRemindMe;
+
+  /// No description provided for @expectedIncomeRemindOptional.
+  ///
+  /// In ar, this message translates to:
+  /// **'اختياري، تقدر تقفله'**
+  String get expectedIncomeRemindOptional;
+
+  /// No description provided for @expectedIncomeOffsetOnDay.
+  ///
+  /// In ar, this message translates to:
+  /// **'يوم الميعاد'**
+  String get expectedIncomeOffsetOnDay;
+
+  /// No description provided for @expectedIncomeOffsetOneDay.
+  ///
+  /// In ar, this message translates to:
+  /// **'قبلها بيوم'**
+  String get expectedIncomeOffsetOneDay;
+
+  /// No description provided for @expectedIncomeOffsetThreeDays.
+  ///
+  /// In ar, this message translates to:
+  /// **'قبلها بـ ٣ أيام'**
+  String get expectedIncomeOffsetThreeDays;
+
+  /// No description provided for @expectedIncomeMenuEdit.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعديل'**
+  String get expectedIncomeMenuEdit;
+
+  /// No description provided for @expectedIncomeMenuSkip.
+  ///
+  /// In ar, this message translates to:
+  /// **'تخطّي هذه المرة'**
+  String get expectedIncomeMenuSkip;
+
+  /// No description provided for @expectedIncomeMenuDelete.
+  ///
+  /// In ar, this message translates to:
+  /// **'حذف'**
+  String get expectedIncomeMenuDelete;
+
+  /// No description provided for @expectedIncomeOverdueOneDay.
+  ///
+  /// In ar, this message translates to:
+  /// **'متأخر يوم'**
+  String get expectedIncomeOverdueOneDay;
+
+  /// No description provided for @expectedIncomeOverdueTwoDays.
+  ///
+  /// In ar, this message translates to:
+  /// **'متأخر يومين'**
+  String get expectedIncomeOverdueTwoDays;
+
+  /// No description provided for @expectedIncomeOverdueFewDays.
+  ///
+  /// In ar, this message translates to:
+  /// **'متأخر {days} أيام'**
+  String expectedIncomeOverdueFewDays(String days);
+
+  /// No description provided for @expectedIncomeOverdueManyDays.
+  ///
+  /// In ar, this message translates to:
+  /// **'متأخر {days} يوم'**
+  String expectedIncomeOverdueManyDays(String days);
+
+  /// No description provided for @expectedIncomeDueToday.
+  ///
+  /// In ar, this message translates to:
+  /// **'النهاردة'**
+  String get expectedIncomeDueToday;
+
+  /// No description provided for @expectedIncomeDueTomorrow.
+  ///
+  /// In ar, this message translates to:
+  /// **'بكرة'**
+  String get expectedIncomeDueTomorrow;
+
+  /// No description provided for @expectedIncomeDueInDays.
+  ///
+  /// In ar, this message translates to:
+  /// **'بعد {days} أيام'**
+  String expectedIncomeDueInDays(String days);
+
+  /// No description provided for @expectedIncomeReceiveDateLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'تاريخ الاستلام'**
+  String get expectedIncomeReceiveDateLabel;
+
+  /// No description provided for @expectedIncomeRemainingPreview.
+  ///
+  /// In ar, this message translates to:
+  /// **'المتبقي هيبقى من {fromAmount} إلى {toAmount}'**
+  String expectedIncomeRemainingPreview(String fromAmount, String toAmount);
+
+  /// No description provided for @expectedIncomeConfirmReceive.
+  ///
+  /// In ar, this message translates to:
+  /// **'تأكيد الاستلام'**
+  String get expectedIncomeConfirmReceive;
+
+  /// No description provided for @expectedIncomeNotYet.
+  ///
+  /// In ar, this message translates to:
+  /// **'لسه'**
+  String get expectedIncomeNotYet;
+
+  /// No description provided for @expectedIncomeEmptyTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'خطّط لدخلك المتوقع'**
+  String get expectedIncomeEmptyTitle;
+
+  /// No description provided for @expectedIncomeEmptySubtitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'سجّل الإيجارات أو الدفعات اللي جايالك عشان تتابعها في السنة كلها، ومن غير ما تغيّر المتبقي غير لما تستلمها.'**
+  String get expectedIncomeEmptySubtitle;
+
+  /// No description provided for @expectedIncomeDeleteTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'حذف الدخل المتوقع؟'**
+  String get expectedIncomeDeleteTitle;
+
+  /// No description provided for @expectedIncomeDeleteMessage.
+  ///
+  /// In ar, this message translates to:
+  /// **'هيتشال من المواعيد الجاية بس، وأي دخل اتسجّل قبل كده هيفضل زي ما هو.'**
+  String get expectedIncomeDeleteMessage;
+
+  /// No description provided for @expectedIncomeLockedMessage.
+  ///
+  /// In ar, this message translates to:
+  /// **'المعاملة دي جاية من الدخل المتوقع، لإدارتها روح لصفحة المواعيد'**
+  String get expectedIncomeLockedMessage;
+
+  /// No description provided for @expectedIncomeGoToAppointments.
+  ///
+  /// In ar, this message translates to:
+  /// **'الذهاب إلى صفحة المواعيد'**
+  String get expectedIncomeGoToAppointments;
+
+  /// No description provided for @expectedIncomeReceivedSectionTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'اتستلم'**
+  String get expectedIncomeReceivedSectionTitle;
+
+  /// No description provided for @expectedIncomeArchiveSectionTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'سجل السنة'**
+  String get expectedIncomeArchiveSectionTitle;
+
+  /// No description provided for @expectedIncomeSkippedBadge.
+  ///
+  /// In ar, this message translates to:
+  /// **'تم التخطّي'**
+  String get expectedIncomeSkippedBadge;
+
+  /// No description provided for @expectedIncomeReceivedSuccess.
+  ///
+  /// In ar, this message translates to:
+  /// **'تم تسجيل استلام {name}'**
+  String expectedIncomeReceivedSuccess(String name);
+
+  /// No description provided for @expectedIncomeNameRequired.
+  ///
+  /// In ar, this message translates to:
+  /// **'من فضلك اكتب الاسم'**
+  String get expectedIncomeNameRequired;
+
+  /// No description provided for @expectedIncomeAmountRequired.
+  ///
+  /// In ar, this message translates to:
+  /// **'من فضلك اكتب مبلغ صحيح'**
+  String get expectedIncomeAmountRequired;
+
+  /// No description provided for @expectedIncomeComingInMonth.
+  ///
+  /// In ar, this message translates to:
+  /// **'جاي في {monthName}'**
+  String expectedIncomeComingInMonth(String monthName);
+
+  /// No description provided for @exportCategoryIncome.
+  ///
+  /// In ar, this message translates to:
+  /// **'دخل'**
+  String get exportCategoryIncome;
+
+  /// No description provided for @exportColPersonName.
+  ///
+  /// In ar, this message translates to:
+  /// **'الاسم'**
+  String get exportColPersonName;
+
+  /// No description provided for @exportDebtExcludedNote.
+  ///
+  /// In ar, this message translates to:
+  /// **'مش محسوب ضمن المصاريف'**
+  String get exportDebtExcludedNote;
+
+  /// No description provided for @exportDebtNoticeTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'تنبيه: القسم ده خاص بحركة الديون بس (ليا وعليا)'**
+  String get exportDebtNoticeTitle;
+
+  /// No description provided for @exportDebtNoticeBody.
+  ///
+  /// In ar, this message translates to:
+  /// **'البيانات دي بتوضح الفلوس اللي سلّفتها أو استلفتها أو سدّدتها أو اتسدّدت لك بس، ومش محسوبة ضمن مصاريف الشهر.'**
+  String get exportDebtNoticeBody;
+
+  /// No description provided for @monthDebtSubtitleOne.
+  ///
+  /// In ar, this message translates to:
+  /// **'حركة واحدة · مش داخلة في إجمالي المصاريف'**
+  String get monthDebtSubtitleOne;
+
+  /// No description provided for @monthDebtSubtitleTwo.
+  ///
+  /// In ar, this message translates to:
+  /// **'حركتان · مش داخلة في إجمالي المصاريف'**
+  String get monthDebtSubtitleTwo;
+
+  /// No description provided for @monthDebtSubtitleFew.
+  ///
+  /// In ar, this message translates to:
+  /// **'{count} حركات · مش داخلة في إجمالي المصاريف'**
+  String monthDebtSubtitleFew(String count);
+
+  /// No description provided for @monthDebtSubtitleMany.
+  ///
+  /// In ar, this message translates to:
+  /// **'{count} حركة · مش داخلة في إجمالي المصاريف'**
+  String monthDebtSubtitleMany(String count);
+
+  /// No description provided for @monthDebtOpenDebtsButton.
+  ///
+  /// In ar, this message translates to:
+  /// **'افتح صفحة الديون'**
+  String get monthDebtOpenDebtsButton;
 }
 
 class _AppLocalizationsDelegate

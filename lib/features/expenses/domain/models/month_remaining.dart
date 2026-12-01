@@ -11,6 +11,7 @@ class MonthRemaining {
     this.debtBorrowed = 0, // integer piastres
     this.debtRepaidByMe = 0, // integer piastres
     this.debtReceivedBack = 0, // integer piastres
+    this.debtMovementCount = 0, // total debt creations + debt payments in the month
   });
 
   final String yearMonth;
@@ -24,6 +25,7 @@ class MonthRemaining {
   final int debtBorrowed;
   final int debtRepaidByMe;
   final int debtReceivedBack;
+  final int debtMovementCount;
 
   int get debtNet =>
       debtBorrowed - debtRepaidByMe - debtLent + debtReceivedBack;
@@ -32,6 +34,7 @@ class MonthRemaining {
       debtLent > 0 ||
       debtBorrowed > 0 ||
       debtRepaidByMe > 0 ||
-      debtReceivedBack > 0;
+      debtReceivedBack > 0 ||
+      debtMovementCount > 0;
 }
 

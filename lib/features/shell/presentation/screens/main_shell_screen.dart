@@ -20,6 +20,8 @@ import '../../../home/presentation/controllers/budget_monitor_controller.dart';
 import '../../../home/presentation/widgets/home_speed_dial_fab.dart';
 import '../../../reminders/presentation/providers/reminder_providers.dart';
 import '../../../reminders/presentation/widgets/reminders_speed_dial_fab.dart';
+import '../../../expected_income/presentation/providers/expected_income_providers.dart';
+import '../../../expected_income/presentation/widgets/expected_income_fab.dart';
 import '../../../debts/presentation/providers/debt_providers.dart';
 import '../../../debts/presentation/widgets/debts_fab.dart';
 import '../providers/tab_provider.dart';
@@ -112,13 +114,21 @@ class _MainShellScreenState extends ConsumerState<MainShellScreen>
       // Request notification permissions so budget threshold warnings and reminders work on Android 13+
       NotificationService.instance.requestPermissions();
 
-      // Reschedule reminders and debts when app opens
+      // Reschedule reminders, debts, and expected income when app opens
       if (mounted) {
         ref.read(reminderRepositoryProvider).getReminders().then((reminders) {
           NotificationService.instance.rescheduleReminders(reminders);
         });
         ref.read(debtRepositoryProvider).getDebts().then((debts) {
           NotificationService.instance.rescheduleDebts(debts);
+        });
+        final expectedIncomeRepo = ref.read(expectedIncomeRepositoryProvider);
+        expectedIncomeRepo.getAllPlans(includeDeleted: false).then((plans) async {
+          final receipts = await expectedIncomeRepo.getAllReceipts();
+          await NotificationService.instance.rescheduleExpectedIncomes(
+            plans,
+            receipts,
+          );
         });
       }
 
@@ -404,6 +414,7 @@ class _MainShellScreenState extends ConsumerState<MainShellScreen>
     final themeMode = ref.watch(themeModeProvider);
     final isDark = themeMode == ThemeMode.dark;
     final int selectedIndex = ref.watch(tabIndexProvider);
+    final appointmentsSection = ref.watch(appointmentsSectionProvider);
     final isRecording = ref.watch(voiceRecordingProvider);
     final isAnalyzing = ref.watch(voiceIsAnalyzingProvider);
 
@@ -435,13 +446,15 @@ class _MainShellScreenState extends ConsumerState<MainShellScreen>
                   transitionBuilder: (child, animation) =>
                       ScaleTransition(scale: animation, child: child),
                   child: KeyedSubtree(
-                    key: ValueKey('fab_$selectedIndex'),
+                    key: ValueKey('fab_${selectedIndex}_${appointmentsSection.name}'),
                     child: selectedIndex == 0
                         ? const HomeSpeedDialFab()
                         : (selectedIndex == 1
                             ? const GoalsSpeedDialFab()
                             : (selectedIndex == 2
-                                ? const RemindersSpeedDialFab()
+                                ? (appointmentsSection == AppointmentsSection.subscriptions
+                                    ? const RemindersSpeedDialFab()
+                                    : const ExpectedIncomeFab())
                                 : (selectedIndex == 3 ? const DebtsFab() : const SizedBox.shrink()))),
                   ),
                 ),

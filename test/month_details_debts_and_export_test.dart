@@ -240,7 +240,7 @@ void main() {
     }
 
     testWidgets(
-      '1. Full scenario (budget 10000, spent 2000, lent 300, borrowed 500, repaid 200, received back 100): matches home remaining & navigates to debts tab',
+      '1. Full scenario (lent 300, borrowed 500, repaid 200, received back 100): net +100, 4 movements, old cards gone, expand/collapse & navigate to debts tab',
       (tester) async {
         await tester.binding.setSurfaceSize(const Size(800, 1400));
         addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -253,6 +253,7 @@ void main() {
         expect(homeRemaining.debtRepaidByMe, equals(200 * 100));
         expect(homeRemaining.debtReceivedBack, equals(100 * 100));
         expect(homeRemaining.debtNet, equals(100 * 100));
+        expect(homeRemaining.debtMovementCount, equals(4));
         expect(homeRemaining.remaining, equals(8100 * 100));
 
         // Charts / category totals remain completely unchanged (no debt transactions mixed in)
@@ -273,8 +274,27 @@ void main() {
         await tester.tap(find.text('OPEN_DETAILS'));
         await tester.pumpAndSettle();
 
-        // Debt movement card + 4 lines + net
-        expect(find.text('حركة الديون'), findsNWidgets(2)); // card title + summary row
+        // Old "فلوسك الشهر ده" summary card no longer renders anywhere on MonthDetailsScreen
+        expect(find.text('فلوسك الشهر ده'), findsNothing);
+
+        // Closed state: ONE "حركة الديون" row-card with 4-movement subtitle & +100 net
+        expect(find.text('حركة الديون'), findsOneWidget);
+        expect(
+          find.text('٤ حركات · مش داخلة في إجمالي المصاريف'),
+          findsOneWidget,
+        );
+        expect(find.text('+١٠٠ جنيه'), findsOneWidget);
+        expect(find.text('سلّفت'), findsNothing);
+        expect(find.text('استلفت'), findsNothing);
+        expect(find.text('سدّدت'), findsNothing);
+        expect(find.text('اتسدّد لي'), findsNothing);
+        expect(find.text('الصافي'), findsNothing);
+        expect(find.text('افتح صفحة الديون'), findsNothing);
+
+        // Tap row header to expand in place
+        await tester.tap(find.text('حركة الديون'));
+        await tester.pumpAndSettle();
+
         expect(find.text('سلّفت'), findsOneWidget);
         expect(find.text('-٣٠٠ جنيه'), findsOneWidget);
         expect(find.text('استلفت'), findsOneWidget);
@@ -283,19 +303,21 @@ void main() {
         expect(find.text('-٢٠٠ جنيه'), findsOneWidget);
         expect(find.text('اتسدّد لي'), findsOneWidget);
         expect(find.text('الصافي'), findsOneWidget);
-        expect(find.text('+١٠٠ جنيه'), findsNWidgets(3)); // اتسدّد لي, الصافي, حركة الديون in summary
+        expect(find.text('+١٠٠ جنيه'), findsNWidgets(3)); // header, اتسدّد لي, الصافي
+        expect(find.text('افتح صفحة الديون'), findsOneWidget);
 
-        // "فلوسك الشهر ده" summary card
-        expect(find.text('فلوسك الشهر ده'), findsOneWidget);
-        expect(find.text('الميزانية'), findsOneWidget);
-        expect(find.text('١٠,٠٠٠ جنيه'), findsOneWidget);
-        expect(find.text('صرفت'), findsOneWidget);
-        expect(find.text('-٢,٠٠٠ جنيه'), findsOneWidget);
-        expect(find.text('المتبقي'), findsOneWidget);
-        expect(find.text('٨,١٠٠ جنيه'), findsOneWidget);
+        // Tap row header again to collapse in place
+        await tester.tap(find.text('حركة الديون'));
+        await tester.pumpAndSettle();
 
-        // Tap the debt card -> opens debts tab (index 3) and pops back to /main
-        await tester.tap(find.text('الصافي'));
+        expect(find.text('سلّفت'), findsNothing);
+        expect(find.text('الصافي'), findsNothing);
+        expect(find.text('افتح صفحة الديون'), findsNothing);
+
+        // Expand again and tap "افتح صفحة الديون" -> opens debts tab (index 3) and pops back to /main
+        await tester.tap(find.text('حركة الديون'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('افتح صفحة الديون'));
         await tester.pumpAndSettle();
 
         expect(container.read(tabIndexProvider), equals(3));
@@ -304,7 +326,7 @@ void main() {
     );
 
     testWidgets(
-      '2. Month without debts hides both حركة الديون card and حركة الديون summary line',
+      '2. Month without debts hides حركة الديون row and old summary card',
       (tester) async {
         await tester.binding.setSurfaceSize(const Size(800, 1400));
         addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -331,15 +353,14 @@ void main() {
 
         expect(find.text('حركة الديون'), findsNothing);
         expect(find.text('الصافي'), findsNothing);
-        expect(find.text('فلوسك الشهر ده'), findsOneWidget);
-        expect(find.text('١٠,٠٠٠ جنيه'), findsOneWidget);
-        expect(find.text('-٢,٠٠٠ جنيه'), findsOneWidget);
-        expect(find.text('٨,٠٠٠ جنيه'), findsOneWidget);
+        expect(find.text('فلوسك الشهر ده'), findsNothing);
+        expect(find.text('افتح صفحة الديون'), findsNothing);
+        expect(find.text('مصاريف شهر أغسطس'), findsOneWidget);
       },
     );
 
     testWidgets(
-      '3. Zero debt movement lines are hidden while non-zero lines & net are shown',
+      '3. Zero debt movement lines stay hidden while non-zero lines, dual Arabic subtitle & net show when expanded',
       (tester) async {
         await tester.binding.setSurfaceSize(const Size(800, 1400));
         addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -364,17 +385,59 @@ void main() {
         await tester.tap(find.text('OPEN_DETAILS'));
         await tester.pumpAndSettle();
 
+        expect(
+          find.text('حركتان · مش داخلة في إجمالي المصاريف'),
+          findsOneWidget,
+        );
+
+        await tester.tap(find.text('حركة الديون'));
+        await tester.pumpAndSettle();
+
         expect(find.text('سلّفت'), findsOneWidget);
         expect(find.text('استلفت'), findsOneWidget);
         expect(find.text('سدّدت'), findsNothing);
         expect(find.text('اتسدّد لي'), findsNothing);
         expect(find.text('الصافي'), findsOneWidget);
         expect(find.text('+٢٠٠ جنيه'), findsNWidgets(2));
-        expect(find.text('٨,٢٠٠ جنيه'), findsOneWidget);
+        expect(find.text('افتح صفحة الديون'), findsOneWidget);
       },
     );
 
-    test('4. Debt movements in another month (including Cairo midnight boundaries) are not counted', () async {
+    testWidgets(
+      '3b. Single debt movement displays singular Arabic subtitle',
+      (tester) async {
+        await tester.binding.setSurfaceSize(const Size(800, 1400));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+        await seedScenario(
+          yearMonth: targetYm,
+          lentEgp: 0,
+          borrowedEgp: 250,
+          repaidEgp: 0,
+          receivedBackEgp: 0,
+        );
+
+        final container = ProviderContainer(
+          overrides: [appDatabaseProvider.overrideWithValue(db)],
+        );
+        addTearDown(container.dispose);
+
+        await tester.pumpWidget(
+          buildTestApp(container: container, yearMonth: targetYm),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('OPEN_DETAILS'));
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text('حركة واحدة · مش داخلة في إجمالي المصاريف'),
+          findsOneWidget,
+        );
+        expect(find.text('+٢٥٠ جنيه'), findsOneWidget);
+      },
+    );
+
+    test('4. Cairo midnight boundaries (00:30 Cairo on the 1st) and archived debts count correctly', () async {
       await seedScenario(
         yearMonth: targetYm,
         lentEgp: 0,
@@ -384,10 +447,12 @@ void main() {
       );
 
       final cairoLoc = tz.getLocation('Africa/Cairo');
-      // Last moment of previous month (2026-07-31 23:55 Cairo = 20:55 UTC in DST/UTC+3)
+      // Last moment of previous month (2026-07-31 23:55 Cairo) -> excluded
       final prevMonthBoundary = tz.TZDateTime(cairoLoc, 2026, 7, 31, 23, 55).toUtc();
-      // First moment of next month (2026-09-01 00:05 Cairo)
+      // First moment of next month (2026-09-01 00:05 Cairo) -> excluded
       final nextMonthBoundary = tz.TZDateTime(cairoLoc, 2026, 9, 1, 0, 5).toUtc();
+      // Early first day of target month (2026-08-01 00:30 Cairo) -> INCLUDED in targetYm
+      final startOfTargetMonth = tz.TZDateTime(cairoLoc, 2026, 8, 1, 0, 30).toUtc();
 
       await db.into(db.debts).insert(
             DebtsCompanion.insert(
@@ -406,9 +471,32 @@ void main() {
             ),
           );
 
+      // Debt at 00:30 Cairo on the 1st, fully repaid -> archived = true, still counts!
+      final archivedDebtId = await debtRepo.addDebt(
+        personName: 'مؤرشف',
+        totalAmount: 400 * 100,
+        direction: 'owed',
+      );
+      await (db.update(db.debts)..where((t) => t.id.equals(archivedDebtId))).write(
+        DebtsCompanion(createdAt: Value(startOfTargetMonth)),
+      );
+      await debtRepo.recordPayment(
+        debtId: archivedDebtId,
+        amount: 400 * 100,
+        paidAt: startOfTargetMonth.add(const Duration(hours: 1)),
+      );
+      final archivedRow = await (db.select(db.debts)
+            ..where((t) => t.id.equals(archivedDebtId)))
+          .getSingle();
+      expect(archivedRow.archived, isTrue);
+
       final targetRem = await expenseRepo.getRemainingOfMonth(targetYm);
-      expect(targetRem.hasDebtMovement, isFalse);
+      expect(targetRem.hasDebtMovement, isTrue);
+      expect(targetRem.debtLent, equals(400 * 100));
+      expect(targetRem.debtReceivedBack, equals(400 * 100));
       expect(targetRem.debtNet, equals(0));
+      expect(targetRem.debtMovementCount, equals(2));
+      expect(targetRem.expenses, equals(2000 * 100));
       expect(targetRem.remaining, equals(8000 * 100));
     });
 

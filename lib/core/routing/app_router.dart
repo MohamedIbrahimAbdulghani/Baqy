@@ -18,6 +18,8 @@ import '../../features/goals/presentation/screens/add_goal_screen.dart';
 import '../../features/goals/presentation/screens/goal_details_screen.dart';
 import '../../features/reminders/domain/models/reminder_item.dart';
 import '../../features/reminders/presentation/screens/add_reminder_screen.dart';
+import '../../features/expected_income/domain/models/expected_income_plan.dart';
+import '../../features/expected_income/presentation/screens/add_expected_income_screen.dart';
 import '../../features/settings/presentation/screens/settings_screen.dart';
 import '../../features/shell/presentation/screens/main_shell_screen.dart';
 import '../../features/splash/presentation/screens/splash_screen.dart';
@@ -297,6 +299,17 @@ final GoRouter appRouter = GoRouter(
           key: state.pageKey,
           style: PageTransitionStyle.slideUp,
           child: AddReminderScreen(reminderToEdit: reminderToEdit),
+        );
+      },
+    ),
+    GoRoute(
+      path: '/add-expected-income',
+      pageBuilder: (context, state) {
+        final planToEdit = state.extra as ExpectedIncomePlan?;
+        return buildSmoothPage(
+          key: state.pageKey,
+          style: PageTransitionStyle.slideUp,
+          child: AddExpectedIncomeScreen(planToEdit: planToEdit),
         );
       },
     ),

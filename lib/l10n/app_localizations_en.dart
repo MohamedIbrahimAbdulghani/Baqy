@@ -471,4 +471,221 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get monthMoneySummaryTitle => 'Your Money This Month';
+
+  @override
+  String get expectedIncomeSwitchSubscriptions => 'Subscriptions';
+
+  @override
+  String get expectedIncomeSwitchExpectedIncome => 'Expected Income';
+
+  @override
+  String expectedIncomeYearExpectedTitle(String year) {
+    return 'Expected in $year';
+  }
+
+  @override
+  String expectedIncomeSourcesCount(String count) {
+    return '$count sources';
+  }
+
+  @override
+  String get expectedIncomeSourcesCountOne => '1 source';
+
+  @override
+  String get expectedIncomePlanningNote =>
+      'For planning only. Remaining won\'t change until you tap \"Received\".';
+
+  @override
+  String get expectedIncomeComingSoon => 'Coming Soon';
+
+  @override
+  String get expectedIncomeReceivedButton => 'Received';
+
+  @override
+  String get expectedIncomeAddButton => '+ Add Expected Income';
+
+  @override
+  String get expectedIncomeNewTitle => 'New Expected Income';
+
+  @override
+  String get expectedIncomeEditTitle => 'Edit Expected Income';
+
+  @override
+  String get expectedIncomeNameLabel => 'Name';
+
+  @override
+  String get expectedIncomeNameHint => 'e.g. Apartment rent';
+
+  @override
+  String get expectedIncomeAmountLabel => 'Amount';
+
+  @override
+  String get expectedIncomeFrequencyLabel => 'Repeats every';
+
+  @override
+  String get expectedIncomeFreqMonthly => 'Monthly';
+
+  @override
+  String get expectedIncomeFreqQuarterly => 'Every 3 months';
+
+  @override
+  String get expectedIncomeFreqSemiannual => 'Every 6 months';
+
+  @override
+  String get expectedIncomeFreqYearly => 'Yearly';
+
+  @override
+  String get expectedIncomeFreqOnce => 'Once';
+
+  @override
+  String get expectedIncomeFirstDueLabel => 'First due date';
+
+  @override
+  String get expectedIncomeRemindMe => 'Remind me';
+
+  @override
+  String get expectedIncomeRemindOptional => 'Optional, you can turn it off';
+
+  @override
+  String get expectedIncomeOffsetOnDay => 'On due day';
+
+  @override
+  String get expectedIncomeOffsetOneDay => '1 day before';
+
+  @override
+  String get expectedIncomeOffsetThreeDays => '3 days before';
+
+  @override
+  String get expectedIncomeMenuEdit => 'Edit';
+
+  @override
+  String get expectedIncomeMenuSkip => 'Skip this time';
+
+  @override
+  String get expectedIncomeMenuDelete => 'Delete';
+
+  @override
+  String get expectedIncomeOverdueOneDay => '1 day overdue';
+
+  @override
+  String get expectedIncomeOverdueTwoDays => '2 days overdue';
+
+  @override
+  String expectedIncomeOverdueFewDays(String days) {
+    return '$days days overdue';
+  }
+
+  @override
+  String expectedIncomeOverdueManyDays(String days) {
+    return '$days days overdue';
+  }
+
+  @override
+  String get expectedIncomeDueToday => 'Today';
+
+  @override
+  String get expectedIncomeDueTomorrow => 'Tomorrow';
+
+  @override
+  String expectedIncomeDueInDays(String days) {
+    return 'In $days days';
+  }
+
+  @override
+  String get expectedIncomeReceiveDateLabel => 'Received date';
+
+  @override
+  String expectedIncomeRemainingPreview(String fromAmount, String toAmount) {
+    return 'Remaining will go from $fromAmount to $toAmount';
+  }
+
+  @override
+  String get expectedIncomeConfirmReceive => 'Confirm Receipt';
+
+  @override
+  String get expectedIncomeNotYet => 'Not yet';
+
+  @override
+  String get expectedIncomeEmptyTitle => 'Plan your expected income';
+
+  @override
+  String get expectedIncomeEmptySubtitle =>
+      'Track upcoming rents or payments across the year without affecting your remaining balance until received.';
+
+  @override
+  String get expectedIncomeDeleteTitle => 'Delete expected income?';
+
+  @override
+  String get expectedIncomeDeleteMessage =>
+      'Only future occurrences will be removed. Any income already recorded will remain untouched.';
+
+  @override
+  String get expectedIncomeLockedMessage =>
+      'This transaction comes from Expected Income. Go to Appointments to manage it.';
+
+  @override
+  String get expectedIncomeGoToAppointments => 'Go to Appointments';
+
+  @override
+  String get expectedIncomeReceivedSectionTitle => 'Received';
+
+  @override
+  String get expectedIncomeArchiveSectionTitle => 'Year Archive';
+
+  @override
+  String get expectedIncomeSkippedBadge => 'Skipped';
+
+  @override
+  String expectedIncomeReceivedSuccess(String name) {
+    return 'Recorded receipt for $name';
+  }
+
+  @override
+  String get expectedIncomeNameRequired => 'Please enter a name';
+
+  @override
+  String get expectedIncomeAmountRequired => 'Please enter a valid amount';
+
+  @override
+  String expectedIncomeComingInMonth(String monthName) {
+    return 'Coming in $monthName';
+  }
+
+  @override
+  String get exportCategoryIncome => 'Income';
+
+  @override
+  String get exportColPersonName => 'Name';
+
+  @override
+  String get exportDebtExcludedNote => 'Not included in expenses';
+
+  @override
+  String get exportDebtNoticeTitle =>
+      'Notice: Debt Movements Section Only (Owed & Owe)';
+
+  @override
+  String get exportDebtNoticeBody =>
+      'This section shows money you lent, borrowed, repaid, or received back only, and is excluded from monthly expenses.';
+
+  @override
+  String get monthDebtSubtitleOne =>
+      '1 movement · Not included in total expenses';
+
+  @override
+  String get monthDebtSubtitleTwo =>
+      '2 movements · Not included in total expenses';
+
+  @override
+  String monthDebtSubtitleFew(String count) {
+    return '$count movements · Not included in total expenses';
+  }
+
+  @override
+  String monthDebtSubtitleMany(String count) {
+    return '$count movements · Not included in total expenses';
+  }
+
+  @override
+  String get monthDebtOpenDebtsButton => 'Open Debts Page';
 }

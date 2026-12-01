@@ -283,7 +283,7 @@ class ExcelExportService {
       final isZebra = dayIndex % 2 == 1;
       final centerStyle = isZebra ? cellZebraCenter : cellWhiteCenter;
       final dateFormatted =
-          '${local.year}/${local.month.toString().padLeft(2, '0')}/${local.day.toString().padLeft(2, '0')}';
+          '${local.year}-${local.month.toString().padLeft(2, '0')}-${local.day.toString().padLeft(2, '0')}';
 
       summarySheet.cell(CellIndex.indexByColumnRow(columnIndex: 0, rowIndex: r))
         ..value = TextCellValue(dateFormatted)
@@ -315,7 +315,7 @@ class ExcelExportService {
     );
 
     // Separate Debt Movements Section (only when the month has debt movements)
-    if (data.hasDebtMovement) {
+    if (data.hasDebtMovement || data.debtMovements.isNotEmpty) {
       r += 2;
       _writeDebtMovementsSection(
         sheet: summarySheet,
@@ -329,6 +329,7 @@ class ExcelExportService {
         cellZebraRightStyle: cellZebraRight,
         cellZebraCenterStyle: cellZebraCenter,
         totalRowStyle: totalRowStyle,
+        subtitleStyle: brandSubtitleStyle,
       );
     }
 
@@ -371,9 +372,7 @@ class ExcelExportService {
     var txIndex = 0;
     for (final tx in data.transactions) {
       opRow++;
-      final local = tx.createdAt.toLocal();
-      final dateFormatted =
-          '${local.year}/${local.month.toString().padLeft(2, '0')}/${local.day.toString().padLeft(2, '0')}';
+      final dateFormatted = tx.dateText.replaceAll('/', '-');
       final desc = tx.note != null && tx.note!.isNotEmpty
           ? '${tx.description} (${tx.note})'
           : tx.description;
@@ -392,8 +391,13 @@ class ExcelExportService {
       opsSheet.cell(CellIndex.indexByColumnRow(columnIndex: 2, rowIndex: opRow))
         ..value = TextCellValue(tx.timeText)
         ..cellStyle = centerStyle;
+      final categoryCell = tx.kind == 'income'
+          ? (labels['exportCategoryIncome'] ??
+              labels['exportTypeIncome'] ??
+              'دخل')
+          : tx.categoryName;
       opsSheet.cell(CellIndex.indexByColumnRow(columnIndex: 3, rowIndex: opRow))
-        ..value = TextCellValue(tx.categoryName)
+        ..value = TextCellValue(categoryCell)
         ..cellStyle = centerStyle;
       opsSheet.cell(CellIndex.indexByColumnRow(columnIndex: 4, rowIndex: opRow))
         ..value = TextCellValue(desc)
@@ -428,7 +432,7 @@ class ExcelExportService {
     }
 
     // Separate Debt Movements Section below the operations table (not mixed into expenses)
-    if (data.hasDebtMovement) {
+    if (data.hasDebtMovement || data.debtMovements.isNotEmpty) {
       _writeDebtMovementsSection(
         sheet: opsSheet,
         startRow: opRow + 2,
@@ -441,6 +445,7 @@ class ExcelExportService {
         cellZebraRightStyle: cellZebraRight,
         cellZebraCenterStyle: cellZebraCenter,
         totalRowStyle: totalRowStyle,
+        subtitleStyle: brandSubtitleStyle,
       );
     }
 
@@ -517,12 +522,80 @@ class ExcelExportService {
     required CellStyle cellZebraRightStyle,
     required CellStyle cellZebraCenterStyle,
     required CellStyle totalRowStyle,
+    required CellStyle subtitleStyle,
   }) {
+    String movementTypeLabel(String kind) {
+      switch (kind) {
+        case 'debt_lent':
+          return labels['debtSummaryLent'] ?? 'سلّفت';
+        case 'debt_borrowed':
+          return labels['debtSummaryBorrowed'] ?? 'استلفت';
+        case 'debt_repaid':
+          return labels['debtSummaryRepaid'] ?? 'سدّدت';
+        case 'debt_received':
+          return labels['debtSummaryReceivedBack'] ?? 'اتسدّد لي';
+        default:
+          return kind;
+      }
+    }
+
     var r = startRow;
     final currency = labels['currencyEgp'] ?? 'جنيه';
     sheet.cell(CellIndex.indexByColumnRow(columnIndex: 0, rowIndex: r))
       ..value = TextCellValue(labels['debtMovementCardTitle'] ?? 'حركة الديون')
       ..cellStyle = sectionHeaderStyle;
+
+    r++;
+    sheet.cell(CellIndex.indexByColumnRow(columnIndex: 0, rowIndex: r))
+      ..value = TextCellValue(
+        labels['exportDebtNoticeTitle'] ??
+            'تنبيه: القسم ده خاص بحركة الديون بس (ليا وعليا)',
+      )
+      ..cellStyle = subtitleStyle;
+
+    r++;
+    sheet.cell(CellIndex.indexByColumnRow(columnIndex: 0, rowIndex: r))
+      ..value = TextCellValue(
+        labels['exportDebtExcludedNote'] ?? 'مش محسوب ضمن المصاريف',
+      )
+      ..cellStyle = subtitleStyle;
+
+    // Individual movements table (Date, Type, Person Name, Amount)
+    if (data.debtMovements.isNotEmpty) {
+      r++;
+      final movementCols = [
+        labels['exportColDate'] ?? 'التاريخ',
+        labels['exportColType'] ?? 'النوع',
+        labels['exportColPersonName'] ?? 'الاسم',
+        '${labels['exportColAmount'] ?? 'المبلغ'} ($currency)',
+      ];
+      for (var c = 0; c < movementCols.length; c++) {
+        sheet.cell(CellIndex.indexByColumnRow(columnIndex: c, rowIndex: r))
+          ..value = TextCellValue(movementCols[c])
+          ..cellStyle = tableHeaderStyle;
+      }
+
+      for (var i = 0; i < data.debtMovements.length; i++) {
+        r++;
+        final m = data.debtMovements[i];
+        final centerStyle = i.isOdd ? cellZebraCenterStyle : cellCenterStyle;
+        final rightStyle = i.isOdd ? cellZebraRightStyle : cellRightStyle;
+
+        sheet.cell(CellIndex.indexByColumnRow(columnIndex: 0, rowIndex: r))
+          ..value = TextCellValue(m.dateText.replaceAll('/', '-'))
+          ..cellStyle = centerStyle;
+        sheet.cell(CellIndex.indexByColumnRow(columnIndex: 1, rowIndex: r))
+          ..value = TextCellValue(movementTypeLabel(m.kind))
+          ..cellStyle = rightStyle;
+        sheet.cell(CellIndex.indexByColumnRow(columnIndex: 2, rowIndex: r))
+          ..value = TextCellValue(m.personName)
+          ..cellStyle = rightStyle;
+        sheet.cell(CellIndex.indexByColumnRow(columnIndex: 3, rowIndex: r))
+          ..value = DoubleCellValue(m.signedAmount / 100.0)
+          ..cellStyle = centerStyle;
+      }
+      r++;
+    }
 
     r++;
     final cols = [

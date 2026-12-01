@@ -1,10 +1,13 @@
 import 'package:drift/drift.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:timezone/data/latest_all.dart' as tz_data;
+import 'package:timezone/timezone.dart' as tz;
 import '../../../../core/database/app_database.dart';
 import '../../../../core/utils/goal_icon_helper.dart';
 import '../../domain/models/category_item.dart';
 import '../../domain/models/category_total.dart';
 import '../../domain/models/day_transactions.dart';
+import '../../domain/models/month_export_data.dart';
 import '../../domain/models/month_remaining.dart';
 import '../../domain/models/transaction_item.dart';
 import '../../domain/repositories/expense_repository.dart';
@@ -622,6 +625,78 @@ class ExpenseRepositoryImpl implements ExpenseRepository {
     return combined;
   }
 
+  static bool _tzReady = false;
+  static tz.Location? _cairoLoc;
+
+  static tz.Location get _cairoLocation {
+    if (!_tzReady) {
+      tz_data.initializeTimeZones();
+      _tzReady = true;
+    }
+    return _cairoLoc ??= tz.getLocation('Africa/Cairo');
+  }
+
+  static String _formatCairoDate(DateTime dt) {
+    final cairo = tz.TZDateTime.from(dt.toUtc(), _cairoLocation);
+    return '${cairo.year}-${cairo.month.toString().padLeft(2, '0')}-${cairo.day.toString().padLeft(2, '0')}';
+  }
+
+  @override
+  Future<List<MonthExportDebtMovement>> getDebtMovementsForMonth(
+    String yearMonth,
+  ) async {
+    final (start, end) = _getMonthRange(yearMonth);
+    final movements = <MonthExportDebtMovement>[];
+
+    // 1. Debt creations (سلّفت / استلفت -> debt creation date)
+    final debtRows = await (_db.select(_db.debts)
+          ..where((d) =>
+              d.createdAt.isBiggerOrEqualValue(start) &
+              d.createdAt.isSmallerThanValue(end)))
+        .get();
+
+    for (final d in debtRows) {
+      final isOwe = d.direction == 'owe';
+      final utcDate = d.createdAt.toUtc();
+      movements.add(
+        MonthExportDebtMovement(
+          date: utcDate,
+          dateText: _formatCairoDate(utcDate),
+          kind: isOwe ? 'debt_borrowed' : 'debt_lent',
+          personName: d.personName,
+          signedAmount: isOwe ? d.totalAmount : -d.totalAmount,
+        ),
+      );
+    }
+
+    // 2. Debt payments (سدّدت / اتسدّد لي -> payment date paid_at)
+    final paymentRows = await (_db.select(_db.debtPayments).join([
+          innerJoin(_db.debts, _db.debts.id.equalsExp(_db.debtPayments.debtId)),
+        ])
+          ..where(_db.debtPayments.paidAt.isBiggerOrEqualValue(start) &
+              _db.debtPayments.paidAt.isSmallerThanValue(end)))
+        .get();
+
+    for (final row in paymentRows) {
+      final payment = row.readTable(_db.debtPayments);
+      final debt = row.readTable(_db.debts);
+      final isOwe = debt.direction == 'owe';
+      final utcPaidAt = payment.paidAt.toUtc();
+      movements.add(
+        MonthExportDebtMovement(
+          date: utcPaidAt,
+          dateText: _formatCairoDate(utcPaidAt),
+          kind: isOwe ? 'debt_repaid' : 'debt_received',
+          personName: debt.personName,
+          signedAmount: isOwe ? -payment.amount : payment.amount,
+        ),
+      );
+    }
+
+    movements.sort((a, b) => a.date.compareTo(b.date));
+    return movements;
+  }
+
   @override
   Future<List<TransactionItem>> getLast3Transactions() async {
     final now = DateTime.now();
@@ -646,7 +721,10 @@ class ExpenseRepositoryImpl implements ExpenseRepository {
         _db.transactions.createdAt.isBiggerOrEqualValue(start) &
             _db.transactions.createdAt.isSmallerThanValue(end),
       )
-      ..orderBy([OrderingTerm.desc(_db.transactions.createdAt)])
+      ..orderBy([
+        OrderingTerm.desc(_db.transactions.createdAt),
+        OrderingTerm.desc(_db.transactions.id),
+      ])
       ..limit(limit);
   }
 
@@ -668,7 +746,10 @@ class ExpenseRepositoryImpl implements ExpenseRepository {
     ])
       ..where(_db.goalSavings.savedAt.isBiggerOrEqualValue(start) &
           _db.goalSavings.savedAt.isSmallerThanValue(end))
-      ..orderBy([OrderingTerm.desc(_db.goalSavings.savedAt)])
+      ..orderBy([
+        OrderingTerm.desc(_db.goalSavings.savedAt),
+        OrderingTerm.desc(_db.goalSavings.id),
+      ])
       ..limit(limit);
 
     final savingsRows = await savingsQuery.get();
@@ -686,7 +767,7 @@ class ExpenseRepositoryImpl implements ExpenseRepository {
         kind: 'saving',
         source: 'goal',
         note: saving.amount < 0 ? 'سحب من الهدف' : null,
-        createdAt: saving.savedAt,
+        createdAt: saving.savedAt.toUtc(),
         category: CategoryItem(
           id: CategoryItem.virtualSavings.id,
           name: 'تحويش',
@@ -749,7 +830,7 @@ class ExpenseRepositoryImpl implements ExpenseRepository {
       );
     }).toList();
 
-    // 5. Merge and sort newest first
+    // 5. Merge and sort strictly newest first across all sources (expenses, income, goal savings/withdrawals, debts)
     final combined = [
       ...txList,
       ...savingsList,
@@ -758,13 +839,30 @@ class ExpenseRepositoryImpl implements ExpenseRepository {
     ]..sort((a, b) {
         final cmp = b.createdAt.compareTo(a.createdAt);
         if (cmp != 0) return cmp;
-        return a.id.compareTo(b.id);
+        return _compareSameTimestampIdsDesc(a.id, b.id);
       });
 
     if (combined.length > limit) {
       return combined.sublist(0, limit);
     }
     return combined;
+  }
+
+  static int _compareSameTimestampIdsDesc(int aId, int bId) {
+    if (aId > 0 && bId > 0) return bId.compareTo(aId);
+    if (aId < 0 && aId > -1000000 && bId < 0 && bId > -1000000) {
+      return bId.abs().compareTo(aId.abs());
+    }
+    if (aId <= -1000000 &&
+        aId > -2000000 &&
+        bId <= -1000000 &&
+        bId > -2000000) {
+      return bId.abs().compareTo(aId.abs());
+    }
+    if (aId <= -2000000 && bId <= -2000000) {
+      return bId.abs().compareTo(aId.abs());
+    }
+    return bId.compareTo(aId);
   }
 
   @override
@@ -800,7 +898,10 @@ class ExpenseRepositoryImpl implements ExpenseRepository {
     for (final row in txDates) {
       final date = row.read(_db.transactions.createdAt);
       if (date != null) {
-        years.add(date.toLocal().year);
+        final y = date.toLocal().year;
+        if (y <= nowYear) {
+          years.add(y);
+        }
       }
     }
 
@@ -812,7 +913,7 @@ class ExpenseRepositoryImpl implements ExpenseRepository {
       final ym = row.read(_db.monthBudgets.yearMonth);
       if (ym != null && _yearMonthRegex.hasMatch(ym)) {
         final y = int.tryParse(ym.split('-')[0]);
-        if (y != null) {
+        if (y != null && y <= nowYear) {
           years.add(y);
         }
       }
@@ -989,7 +1090,9 @@ class ExpenseRepositoryImpl implements ExpenseRepository {
       '(SELECT SUM(total_amount) FROM debts WHERE direction = ?7 AND created_at >= ?3 AND created_at < ?4) AS borrowed, '
       '(SELECT SUM(total_amount) FROM debts WHERE direction = ?8 AND created_at >= ?3 AND created_at < ?4) AS lent, '
       '(SELECT SUM(p.amount) FROM debt_payments p INNER JOIN debts d ON d.id = p.debt_id WHERE d.direction = ?7 AND p.paid_at >= ?3 AND p.paid_at < ?4) AS repaid_by_me, '
-      '(SELECT SUM(p.amount) FROM debt_payments p INNER JOIN debts d ON d.id = p.debt_id WHERE d.direction = ?8 AND p.paid_at >= ?3 AND p.paid_at < ?4) AS received_back',
+      '(SELECT SUM(p.amount) FROM debt_payments p INNER JOIN debts d ON d.id = p.debt_id WHERE d.direction = ?8 AND p.paid_at >= ?3 AND p.paid_at < ?4) AS received_back, '
+      '(SELECT COUNT(*) FROM debts WHERE created_at >= ?3 AND created_at < ?4) AS debt_creations_count, '
+      '(SELECT COUNT(*) FROM debt_payments WHERE paid_at >= ?3 AND paid_at < ?4) AS debt_payments_count',
       variables: [
         Variable<String>(yearMonth),
         Variable<String>('income'),
@@ -1019,6 +1122,8 @@ class ExpenseRepositoryImpl implements ExpenseRepository {
     final int lent = row.read<int?>('lent') ?? 0;
     final int repaidByMe = row.read<int?>('repaid_by_me') ?? 0;
     final int receivedBack = row.read<int?>('received_back') ?? 0;
+    final int debtCreationsCount = row.read<int?>('debt_creations_count') ?? 0;
+    final int debtPaymentsCount = row.read<int?>('debt_payments_count') ?? 0;
     final int monthMoney = budget + income;
     final int remaining =
         monthMoney - expenses - goalSavings + borrowed - repaidByMe - lent + receivedBack;
@@ -1035,6 +1140,7 @@ class ExpenseRepositoryImpl implements ExpenseRepository {
       debtBorrowed: borrowed,
       debtRepaidByMe: repaidByMe,
       debtReceivedBack: receivedBack,
+      debtMovementCount: debtCreationsCount + debtPaymentsCount,
     );
   }
 
@@ -1143,8 +1249,13 @@ class ExpenseRepositoryImpl implements ExpenseRepository {
     if (kind != 'expense' && kind != 'income') {
       throw ArgumentError('Transaction kind must be "expense" or "income".');
     }
-    if (source != 'voice' && source != 'text' && source != 'debt') {
-      throw ArgumentError('Transaction source must be "voice", "text", or "debt".');
+    if (source != 'voice' &&
+        source != 'text' &&
+        source != 'debt' &&
+        source != 'expected_income') {
+      throw ArgumentError(
+        'Transaction source must be "voice", "text", "debt", or "expected_income".',
+      );
     }
     if (description.trim().isEmpty) {
       throw ArgumentError('Transaction description cannot be empty.');
@@ -1203,8 +1314,11 @@ class ExpenseRepositoryImpl implements ExpenseRepository {
     }
 
     final existingTx = await (_db.select(_db.transactions)..where((tbl) => tbl.id.equals(id))).getSingleOrNull();
-    if (existingTx != null && (existingTx.source == 'debt' || existingTx.source == 'goal')) {
-      throw UnsupportedError('لا يمكن تعديل معاملات الديون أو الأهداف من قسم المصاريف. يرجى إدارتها من شاشتها الخاصة.');
+    if (existingTx != null &&
+        (existingTx.source == 'debt' ||
+            existingTx.source == 'goal' ||
+            existingTx.source == 'expected_income')) {
+      throw UnsupportedError('لا يمكن تعديل معاملات الديون أو الأهداف أو الدخل المتوقع من قسم المصاريف. يرجى إدارتها من شاشتها الخاصة.');
     }
 
     await (_db.update(_db.transactions)..where((tbl) => tbl.id.equals(id))).write(
@@ -1228,8 +1342,10 @@ class ExpenseRepositoryImpl implements ExpenseRepository {
       return;
     }
     final existingTx = await (_db.select(_db.transactions)..where((tbl) => tbl.id.equals(id))).getSingleOrNull();
-    if (existingTx != null && existingTx.source == 'debt') {
-      throw UnsupportedError('لا يمكن حذف معاملات الديون من قسم المصاريف. يرجى إدارتها من شاشتها الخاصة.');
+    if (existingTx != null &&
+        (existingTx.source == 'debt' ||
+            existingTx.source == 'expected_income')) {
+      throw UnsupportedError('لا يمكن حذف معاملات الديون أو الدخل المتوقع من قسم المصاريف. يرجى إدارتها من شاشتها الخاصة.');
     }
     await (_db.delete(_db.transactions)..where((tbl) => tbl.id.equals(id))).go();
   }

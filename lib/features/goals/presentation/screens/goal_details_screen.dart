@@ -111,6 +111,8 @@ class _GoalDetailsScreenState extends ConsumerState<GoalDetailsScreen> {
                 goalId: goal.id,
                 amount: amountPiastres,
               );
+          ref.invalidate(recentTransactionsProvider);
+          ref.invalidate(currentMonthRemainingProvider);
           if (context.mounted) {
             GoalTransactionSuccessDialog.show(
               context: context,
@@ -125,6 +127,8 @@ class _GoalDetailsScreenState extends ConsumerState<GoalDetailsScreen> {
                     goalId: goal.id,
                     amount: amountPiastres,
                   );
+          ref.invalidate(recentTransactionsProvider);
+          ref.invalidate(currentMonthRemainingProvider);
           if (context.mounted) {
             GoalTransactionSuccessDialog.show(
               context: context,

@@ -6,6 +6,9 @@ import 'package:drift/drift.dart' show TableUpdate;
 import '../../../../core/database/app_database.dart';
 import '../../../../core/services/notification_service.dart';
 import '../../../debts/domain/models/debt_item.dart';
+import '../../../expected_income/domain/models/expected_income_frequency.dart';
+import '../../../expected_income/domain/models/expected_income_plan.dart';
+import '../../../expected_income/domain/models/expected_income_receipt.dart';
 import '../../../reminders/domain/models/reminder_item.dart';
 import '../../domain/exceptions/backup_exceptions.dart';
 import '../../domain/models/backup_meta.dart';
@@ -103,6 +106,8 @@ class BackupRepositoryImpl implements BackupRepository {
     'reminders',
     'debts',
     'debt_payments',
+    'expected_income_plans',
+    'expected_income_receipts',
   ];
 
   BackupRepositoryImpl(this._remoteDataSource);
@@ -140,6 +145,9 @@ class BackupRepositoryImpl implements BackupRepository {
 
     final debtsRow = await db.customSelect('SELECT COUNT(*) AS c FROM debts;').getSingle();
     if ((debtsRow.data['c'] as num? ?? 0) > 0) return true;
+
+    final expectedIncomeRow = await db.customSelect('SELECT COUNT(*) AS c FROM expected_income_plans;').getSingle();
+    if ((expectedIncomeRow.data['c'] as num? ?? 0) > 0) return true;
 
     final rulesRow = await db.customSelect('SELECT COUNT(*) AS c FROM user_rules;').getSingle();
     if ((rulesRow.data['c'] as num? ?? 0) > 0) return true;
@@ -268,6 +276,8 @@ class BackupRepositoryImpl implements BackupRepository {
     // 2. Perform restore in ONE database transaction
     await db.transaction(() async {
       // Delete in topological dependency order (children first)
+      await db.customStatement('DELETE FROM expected_income_receipts;');
+      await db.customStatement('DELETE FROM expected_income_plans;');
       await db.customStatement('DELETE FROM debt_payments;');
       await db.customStatement('DELETE FROM debts;');
       await db.customStatement('DELETE FROM reminders;');
@@ -289,6 +299,8 @@ class BackupRepositoryImpl implements BackupRepository {
         'reminders',
         'debts',
         'debt_payments',
+        'expected_income_plans',
+        'expected_income_receipts',
       ];
 
       for (final tableName in insertOrder) {
@@ -360,7 +372,7 @@ class BackupRepositoryImpl implements BackupRepository {
       }
     });
 
-    // 3. Notify Drift of table updates for all 9 tables so reactive UI updates immediately
+    // 3. Notify Drift of table updates for all tables so reactive UI updates immediately
     db.notifyUpdates({
       TableUpdate.onTable(db.categories),
       TableUpdate.onTable(db.transactions),
@@ -371,6 +383,8 @@ class BackupRepositoryImpl implements BackupRepository {
       TableUpdate.onTable(db.reminders),
       TableUpdate.onTable(db.debts),
       TableUpdate.onTable(db.debtPayments),
+      TableUpdate.onTable(db.expectedIncomePlans),
+      TableUpdate.onTable(db.expectedIncomeReceipts),
     });
 
     // 4. Reschedule all reminders and debts notifications with existing notification code
@@ -447,6 +461,59 @@ class BackupRepositoryImpl implements BackupRepository {
         );
       }).toList();
       await NotificationService.instance.rescheduleDebts(debtItems);
+
+      final planRows = await db.customSelect('SELECT * FROM expected_income_plans;').get();
+      final receiptRows = await db.customSelect('SELECT * FROM expected_income_receipts;').get();
+
+      DateTime parseDbDate(dynamic raw, {DateTime? fallback}) {
+        if (raw is int) {
+          return DateTime.fromMillisecondsSinceEpoch(raw * 1000, isUtc: true);
+        }
+        if (raw is DateTime) {
+          return raw.toUtc();
+        }
+        if (raw is String) {
+          return DateTime.tryParse(raw)?.toUtc() ?? (fallback ?? DateTime.now().toUtc());
+        }
+        return fallback ?? DateTime.now().toUtc();
+      }
+
+      final planItems = planRows.map((pr) {
+        final d = pr.data;
+        final rawDeleted = d['deleted_at'];
+        return ExpectedIncomePlan(
+          id: d['id'] as int,
+          name: d['name'] as String,
+          amount: d['amount'] as int,
+          frequency: ExpectedIncomeFrequency.fromString(
+            d['frequency'] as String? ?? 'monthly',
+          ),
+          firstDueDate: parseDbDate(d['first_due_date']),
+          reminderEnabled: (d['reminder_enabled'] as num? ?? 0) == 1,
+          reminderOffsetDays: d['reminder_offset_days'] as int? ?? 0,
+          createdAt: parseDbDate(d['created_at']),
+          deletedAt: rawDeleted != null ? parseDbDate(rawDeleted) : null,
+        );
+      }).toList();
+
+      final receiptItems = receiptRows.map((rr) {
+        final d = rr.data;
+        final rawReceivedAt = d['received_at'];
+        return ExpectedIncomeReceipt(
+          id: d['id'] as int,
+          planId: d['plan_id'] as int,
+          dueDate: parseDbDate(d['due_date']),
+          status: d['status'] as String,
+          receivedAmount: d['received_amount'] as int?,
+          receivedAt: rawReceivedAt != null ? parseDbDate(rawReceivedAt) : null,
+          transactionId: d['transaction_id'] as int?,
+        );
+      }).toList();
+
+      await NotificationService.instance.rescheduleExpectedIncomes(
+        planItems,
+        receiptItems,
+      );
     } catch (_) {
       // Notification rescheduling error should not prevent restore completion
     }

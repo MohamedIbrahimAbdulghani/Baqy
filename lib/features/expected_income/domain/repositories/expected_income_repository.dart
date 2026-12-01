@@ -1,0 +1,51 @@
+import '../models/expected_income_frequency.dart';
+import '../models/expected_income_plan.dart';
+import '../models/expected_income_receipt.dart';
+import '../models/expected_income_received_entry.dart';
+
+abstract class ExpectedIncomeRepository {
+  Stream<List<ExpectedIncomePlan>> watchAllPlans({bool includeDeleted = false});
+  Stream<List<ExpectedIncomeReceipt>> watchAllReceipts();
+  Stream<List<ExpectedIncomeReceivedEntry>> watchReceiptEntries();
+
+  Future<List<ExpectedIncomePlan>> getAllPlans({bool includeDeleted = false});
+  Future<List<ExpectedIncomeReceipt>> getAllReceipts();
+  Future<ExpectedIncomePlan?> getPlanById(int id);
+
+  Future<int> addPlan({
+    required String name,
+    required int amount,
+    required ExpectedIncomeFrequency frequency,
+    required DateTime firstDueDate,
+    required bool reminderEnabled,
+    required int reminderOffsetDays,
+  });
+
+  Future<void> updatePlan({
+    required int id,
+    required String name,
+    required int amount,
+    required ExpectedIncomeFrequency frequency,
+    required DateTime firstDueDate,
+    required bool reminderEnabled,
+    required int reminderOffsetDays,
+  });
+
+  /// Soft-deletes the plan so future occurrences disappear while preserving past receipts and linked income transactions.
+  Future<void> softDeletePlan(int id);
+
+  /// Records a received occurrence and creates ONE linked income transaction (kind='income', source='expected_income')
+  /// inside a single database transaction. If any receipt already exists for (planId, dueDate), does nothing.
+  Future<int> confirmReceipt({
+    required int planId,
+    required DateTime dueDate,
+    required int amount,
+    required DateTime receivedAt,
+  });
+
+  /// Marks an occurrence as skipped without creating any income transaction.
+  Future<int> skipOccurrence({
+    required int planId,
+    required DateTime dueDate,
+  });
+}

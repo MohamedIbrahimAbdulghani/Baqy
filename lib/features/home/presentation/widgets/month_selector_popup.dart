@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/arabic_date_helper.dart';
 import '../../../../core/utils/number_formatter.dart';
+import '../../../expenses/presentation/providers/expense_providers.dart';
 
-class MonthSelectorPopup extends StatefulWidget {
+class MonthSelectorPopup extends ConsumerStatefulWidget {
   const MonthSelectorPopup({
     super.key,
     required this.selectedYear,
@@ -13,6 +15,7 @@ class MonthSelectorPopup extends StatefulWidget {
     required this.monthsWithData,
     required this.onSelectMonth,
     required this.onClose,
+    this.clock,
   });
 
   final int selectedYear;
@@ -21,12 +24,13 @@ class MonthSelectorPopup extends StatefulWidget {
   final Set<int> monthsWithData;
   final void Function(int year, int month) onSelectMonth;
   final VoidCallback onClose;
+  final DateTime Function()? clock;
 
   @override
-  State<MonthSelectorPopup> createState() => _MonthSelectorPopupState();
+  ConsumerState<MonthSelectorPopup> createState() => _MonthSelectorPopupState();
 }
 
-class _MonthSelectorPopupState extends State<MonthSelectorPopup> {
+class _MonthSelectorPopupState extends ConsumerState<MonthSelectorPopup> {
   late int _activeYear;
   bool _showingMonths = false;
 
@@ -34,6 +38,14 @@ class _MonthSelectorPopupState extends State<MonthSelectorPopup> {
   void initState() {
     super.initState();
     _activeYear = widget.selectedYear;
+  }
+
+  @override
+  void didUpdateWidget(covariant MonthSelectorPopup oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.selectedYear != widget.selectedYear && !_showingMonths) {
+      _activeYear = widget.selectedYear;
+    }
   }
 
   @override
@@ -56,12 +68,18 @@ class _MonthSelectorPopupState extends State<MonthSelectorPopup> {
     );
   }
 
-  /// View 1: Years Popup (Screenshot 2)
+  /// View 1: Years Popup (never shows years after current local year)
   Widget _buildYearsView() {
+    final nowYear = (widget.clock ?? DateTime.now)().year;
+    final visibleYears =
+        widget.availableYears.where((y) => y <= nowYear).toList();
+    final yearsToShow =
+        visibleYears.isEmpty ? <int>[nowYear] : visibleYears;
+
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: widget.availableYears.map((year) {
+      children: yearsToShow.map((year) {
         final bool isSelected = year == widget.selectedYear;
 
         return InkWell(
@@ -73,6 +91,7 @@ class _MonthSelectorPopupState extends State<MonthSelectorPopup> {
           },
           borderRadius: BorderRadius.circular(10.0),
           child: Container(
+            constraints: const BoxConstraints(minHeight: 44.0),
             padding: const EdgeInsets.symmetric(horizontal: 12.0, vertical: 10.0),
             margin: const EdgeInsets.symmetric(vertical: 2.0),
             decoration: BoxDecoration(
@@ -107,9 +126,14 @@ class _MonthSelectorPopupState extends State<MonthSelectorPopup> {
     );
   }
 
-  /// View 2: Months Popup (Screenshot 3)
+  /// View 2: Months Popup (reads data for [_activeYear], not stale [selectedYear])
   Widget _buildMonthsView() {
-    final now = DateTime.now();
+    final now = (widget.clock ?? DateTime.now)();
+    final activeMonthsAsync = ref.watch(monthsWithDataProvider(_activeYear));
+    final Set<int> monthsForActiveYear = activeMonthsAsync.value ??
+        (_activeYear == widget.selectedYear
+            ? widget.monthsWithData
+            : const <int>{});
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -123,7 +147,8 @@ class _MonthSelectorPopupState extends State<MonthSelectorPopup> {
             });
           },
           borderRadius: BorderRadius.circular(8.0),
-          child: Padding(
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 44.0),
             padding: const EdgeInsets.symmetric(horizontal: 6.0, vertical: 4.0),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -154,114 +179,128 @@ class _MonthSelectorPopupState extends State<MonthSelectorPopup> {
         ),
         const SizedBox(height: 8.0),
 
-        // 3x4 Grid of 12 months
-        GridView.builder(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          itemCount: 12,
-          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: 3,
-            childAspectRatio: 1.7,
-            crossAxisSpacing: 6.0,
-            mainAxisSpacing: 6.0,
+        // 4 rows x 3 months (single layout pass, no shrinkWrap GridView overhead)
+        for (var row = 0; row < 4; row++) ...[
+          if (row > 0) const SizedBox(height: 6.0),
+          Row(
+            children: [
+              for (var col = 0; col < 3; col++) ...[
+                if (col > 0) const SizedBox(width: 6.0),
+                Expanded(
+                  child: _buildMonthCell(
+                    monthNumber: row * 3 + col + 1,
+                    now: now,
+                    monthsForActiveYear: monthsForActiveYear,
+                  ),
+                ),
+              ],
+            ],
           ),
-          itemBuilder: (context, index) {
-            final int monthNumber = index + 1;
-            final String monthName = ArabicDateHelper.getMonthName(monthNumber);
+        ],
+      ],
+    );
+  }
 
-            final bool isSelected =
-                _activeYear == widget.selectedYear && monthNumber == widget.selectedMonth;
+  Widget _buildMonthCell({
+    required int monthNumber,
+    required DateTime now,
+    required Set<int> monthsForActiveYear,
+  }) {
+    final String monthName = ArabicDateHelper.getMonthName(monthNumber);
 
-            final bool isFuture = _activeYear > now.year ||
-                (_activeYear == now.year && monthNumber > now.month);
+    final bool isSelected =
+        _activeYear == widget.selectedYear && monthNumber == widget.selectedMonth;
+    final bool isCurrentCalendarMonth =
+        _activeYear == now.year && monthNumber == now.month;
+    final bool isFuture = _activeYear > now.year ||
+        (_activeYear == now.year && monthNumber > now.month);
+    final bool hasData = monthsForActiveYear.contains(monthNumber);
 
-            final bool hasData = widget.monthsWithData.contains(monthNumber);
+    // Future months are never tappable; current month, selected month, or past month with data is tappable.
+    final bool isTappable =
+        !isFuture && (hasData || isCurrentCalendarMonth || isSelected);
 
-            // A month is tappable if it is the current/selected month OR it has data and is not in the future
-            final bool isTappable = !isFuture && hasData;
-
-            if (isSelected) {
-              return InkWell(
-                onTap: () => widget.onSelectMonth(_activeYear, monthNumber),
-                borderRadius: BorderRadius.circular(8.0),
-                child: Container(
-                  decoration: BoxDecoration(
-                    color: AppColors.lightGreen,
-                    borderRadius: BorderRadius.circular(8.0),
-                  ),
-                  padding: const EdgeInsets.symmetric(horizontal: 2.0),
-                  alignment: Alignment.center,
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          Icons.check,
-                          color: AppColors.darkGreen,
-                          size: 14.0,
-                        ),
-                        const SizedBox(width: 3.0),
-                        Text(
-                          monthName,
-                          style: TextStyle(
-                            fontFamily: AppTheme.fontFamily,
-                            fontSize: 13.0,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.darkGreen,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
+    if (isSelected) {
+      return InkWell(
+        onTap: () => widget.onSelectMonth(_activeYear, monthNumber),
+        borderRadius: BorderRadius.circular(8.0),
+        child: Container(
+          height: 44.0,
+          decoration: BoxDecoration(
+            color: AppColors.lightGreen,
+            borderRadius: BorderRadius.circular(8.0),
+          ),
+          padding: const EdgeInsets.symmetric(horizontal: 2.0),
+          alignment: Alignment.center,
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.check,
+                  color: AppColors.darkGreen,
+                  size: 14.0,
                 ),
-              );
-            }
-
-            if (isTappable) {
-              return InkWell(
-                onTap: () => widget.onSelectMonth(_activeYear, monthNumber),
-                borderRadius: BorderRadius.circular(8.0),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 2.0),
-                  alignment: Alignment.center,
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(
-                      monthName,
-                      style: TextStyle(
-                        fontFamily: AppTheme.fontFamily,
-                        fontSize: 13.0,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.text,
-                      ),
-                    ),
-                  ),
-                ),
-              );
-            }
-
-            // Faded and not tappable (no data or future)
-            return Container(
-              padding: const EdgeInsets.symmetric(horizontal: 2.0),
-              alignment: Alignment.center,
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
+                const SizedBox(width: 3.0),
+                Text(
                   monthName,
                   style: TextStyle(
                     fontFamily: AppTheme.fontFamily,
                     fontSize: 13.0,
-                    fontWeight: FontWeight.w400,
-                    color: AppColors.secondaryText.withValues(alpha: 0.35),
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.darkGreen,
                   ),
                 ),
-              ),
-            );
-          },
+              ],
+            ),
+          ),
         ),
-      ],
+      );
+    }
+
+    if (isTappable) {
+      return InkWell(
+        onTap: () => widget.onSelectMonth(_activeYear, monthNumber),
+        borderRadius: BorderRadius.circular(8.0),
+        child: Container(
+          height: 44.0,
+          padding: const EdgeInsets.symmetric(horizontal: 2.0),
+          alignment: Alignment.center,
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              monthName,
+              style: TextStyle(
+                fontFamily: AppTheme.fontFamily,
+                fontSize: 13.0,
+                fontWeight: FontWeight.w600,
+                color: AppColors.text,
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    // Faded and not tappable (no data or future)
+    return Container(
+      height: 44.0,
+      padding: const EdgeInsets.symmetric(horizontal: 2.0),
+      alignment: Alignment.center,
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text(
+          monthName,
+          style: TextStyle(
+            fontFamily: AppTheme.fontFamily,
+            fontSize: 13.0,
+            fontWeight: FontWeight.w400,
+            color: AppColors.secondaryText.withValues(alpha: 0.35),
+          ),
+        ),
+      ),
     );
   }
 }

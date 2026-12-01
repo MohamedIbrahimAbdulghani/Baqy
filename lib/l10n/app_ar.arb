@@ -216,5 +216,141 @@
   "debtSummaryRepaid": "سدّدت",
   "debtSummaryReceivedBack": "اتسدّد لي",
   "debtSummaryNet": "الصافي",
-  "monthMoneySummaryTitle": "فلوسك الشهر ده"
+  "monthMoneySummaryTitle": "فلوسك الشهر ده",
+  "expectedIncomeSwitchSubscriptions": "اشتراكات",
+  "expectedIncomeSwitchExpectedIncome": "دخل متوقع",
+  "expectedIncomeYearExpectedTitle": "متوقع تقبضه في {year}",
+  "@expectedIncomeYearExpectedTitle": {
+    "placeholders": {
+      "year": {
+        "type": "String"
+      }
+    }
+  },
+  "expectedIncomeSourcesCount": "{count} مصادر",
+  "@expectedIncomeSourcesCount": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "expectedIncomeSourcesCountOne": "مصدر واحد",
+  "expectedIncomePlanningNote": "للتخطيط بس. المتبقي مش بيتغيّر غير لما تدوس «استلمت».",
+  "expectedIncomeComingSoon": "الجاي قريب",
+  "expectedIncomeReceivedButton": "استلمت",
+  "expectedIncomeAddButton": "+ ضيف دخل متوقع",
+  "expectedIncomeNewTitle": "دخل متوقع جديد",
+  "expectedIncomeEditTitle": "تعديل دخل متوقع",
+  "expectedIncomeNameLabel": "الاسم",
+  "expectedIncomeNameHint": "مثلاً: إيجار الشقة",
+  "expectedIncomeAmountLabel": "المبلغ",
+  "expectedIncomeFrequencyLabel": "بيجي كل",
+  "expectedIncomeFreqMonthly": "كل شهر",
+  "expectedIncomeFreqQuarterly": "كل ٣ شهور",
+  "expectedIncomeFreqSemiannual": "كل ٦ شهور",
+  "expectedIncomeFreqYearly": "كل سنة",
+  "expectedIncomeFreqOnce": "مرة واحدة",
+  "expectedIncomeFirstDueLabel": "أول ميعاد",
+  "expectedIncomeRemindMe": "ذكّرني",
+  "expectedIncomeRemindOptional": "اختياري، تقدر تقفله",
+  "expectedIncomeOffsetOnDay": "يوم الميعاد",
+  "expectedIncomeOffsetOneDay": "قبلها بيوم",
+  "expectedIncomeOffsetThreeDays": "قبلها بـ ٣ أيام",
+  "expectedIncomeMenuEdit": "تعديل",
+  "expectedIncomeMenuSkip": "تخطّي هذه المرة",
+  "expectedIncomeMenuDelete": "حذف",
+  "expectedIncomeOverdueOneDay": "متأخر يوم",
+  "expectedIncomeOverdueTwoDays": "متأخر يومين",
+  "expectedIncomeOverdueFewDays": "متأخر {days} أيام",
+  "@expectedIncomeOverdueFewDays": {
+    "placeholders": {
+      "days": {
+        "type": "String"
+      }
+    }
+  },
+  "expectedIncomeOverdueManyDays": "متأخر {days} يوم",
+  "@expectedIncomeOverdueManyDays": {
+    "placeholders": {
+      "days": {
+        "type": "String"
+      }
+    }
+  },
+  "expectedIncomeDueToday": "النهاردة",
+  "expectedIncomeDueTomorrow": "بكرة",
+  "expectedIncomeDueInDays": "بعد {days} أيام",
+  "@expectedIncomeDueInDays": {
+    "placeholders": {
+      "days": {
+        "type": "String"
+      }
+    }
+  },
+  "expectedIncomeReceiveDateLabel": "تاريخ الاستلام",
+  "expectedIncomeRemainingPreview": "المتبقي هيبقى من {fromAmount} إلى {toAmount}",
+  "@expectedIncomeRemainingPreview": {
+    "placeholders": {
+      "fromAmount": {
+        "type": "String"
+      },
+      "toAmount": {
+        "type": "String"
+      }
+    }
+  },
+  "expectedIncomeConfirmReceive": "تأكيد الاستلام",
+  "expectedIncomeNotYet": "لسه",
+  "expectedIncomeEmptyTitle": "خطّط لدخلك المتوقع",
+  "expectedIncomeEmptySubtitle": "سجّل الإيجارات أو الدفعات اللي جايالك عشان تتابعها في السنة كلها، ومن غير ما تغيّر المتبقي غير لما تستلمها.",
+  "expectedIncomeDeleteTitle": "حذف الدخل المتوقع؟",
+  "expectedIncomeDeleteMessage": "هيتشال من المواعيد الجاية بس، وأي دخل اتسجّل قبل كده هيفضل زي ما هو.",
+  "expectedIncomeLockedMessage": "المعاملة دي جاية من الدخل المتوقع، لإدارتها روح لصفحة المواعيد",
+  "expectedIncomeGoToAppointments": "الذهاب إلى صفحة المواعيد",
+  "expectedIncomeReceivedSectionTitle": "اتستلم",
+  "expectedIncomeArchiveSectionTitle": "سجل السنة",
+  "expectedIncomeSkippedBadge": "تم التخطّي",
+  "expectedIncomeReceivedSuccess": "تم تسجيل استلام {name}",
+  "@expectedIncomeReceivedSuccess": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "expectedIncomeNameRequired": "من فضلك اكتب الاسم",
+  "expectedIncomeAmountRequired": "من فضلك اكتب مبلغ صحيح",
+  "expectedIncomeComingInMonth": "جاي في {monthName}",
+  "@expectedIncomeComingInMonth": {
+    "placeholders": {
+      "monthName": {
+        "type": "String"
+      }
+    }
+  },
+  "exportCategoryIncome": "دخل",
+  "exportColPersonName": "الاسم",
+  "exportDebtExcludedNote": "مش محسوب ضمن المصاريف",
+  "exportDebtNoticeTitle": "تنبيه: القسم ده خاص بحركة الديون بس (ليا وعليا)",
+  "exportDebtNoticeBody": "البيانات دي بتوضح الفلوس اللي سلّفتها أو استلفتها أو سدّدتها أو اتسدّدت لك بس، ومش محسوبة ضمن مصاريف الشهر.",
+  "monthDebtSubtitleOne": "حركة واحدة · مش داخلة في إجمالي المصاريف",
+  "monthDebtSubtitleTwo": "حركتان · مش داخلة في إجمالي المصاريف",
+  "monthDebtSubtitleFew": "{count} حركات · مش داخلة في إجمالي المصاريف",
+  "@monthDebtSubtitleFew": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "monthDebtSubtitleMany": "{count} حركة · مش داخلة في إجمالي المصاريف",
+  "@monthDebtSubtitleMany": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "monthDebtOpenDebtsButton": "افتح صفحة الديون"
 }

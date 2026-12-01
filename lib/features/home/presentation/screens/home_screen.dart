@@ -30,12 +30,18 @@ class HomeScreen extends ConsumerStatefulWidget {
   ConsumerState<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends ConsumerState<HomeScreen> {
+class _HomeScreenState extends ConsumerState<HomeScreen>
+    with WidgetsBindingObserver {
   bool _isMonthPopupOpen = false;
+  late String _lastObservedCalendarYm;
 
   @override
   void initState() {
     super.initState();
+    final now = DateTime.now();
+    _lastObservedCalendarYm =
+        ArabicDateHelper.formatYearMonthKey(now.year, now.month);
+    WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         ref
@@ -43,6 +49,30 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             .preInitialize(onlyIfPermissionGranted: true);
       }
     });
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && mounted) {
+      final now = DateTime.now();
+      final currentYm =
+          ArabicDateHelper.formatYearMonthKey(now.year, now.month);
+      if (currentYm != _lastObservedCalendarYm) {
+        final oldYm = _lastObservedCalendarYm;
+        _lastObservedCalendarYm = currentYm;
+        if (ref.read(selectedYearMonthProvider) == oldYm) {
+          ref.read(selectedYearMonthProvider.notifier).selectYearMonth(currentYm);
+        }
+        ref.invalidate(yearsWithDataProvider);
+        ref.invalidate(monthsWithDataProvider(now.year));
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
   }
 
   bool _isCheckingMonthTransition = false;
@@ -54,9 +84,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   ) {
     if (_isCheckingMonthTransition) return;
     if (ref.read(activeUserIdProvider) == null) return;
+    if (ModalRoute.of(context)?.isCurrent != true) return;
 
     WidgetsBinding.instance.addPostFrameCallback((_) async {
-      if (!mounted || ref.read(activeUserIdProvider) == null) return;
+      if (!mounted ||
+          ref.read(activeUserIdProvider) == null ||
+          ModalRoute.of(context)?.isCurrent != true) {
+        return;
+      }
       _isCheckingMonthTransition = true;
       try {
         // If cloud backup is currently auto-restoring in background, wait

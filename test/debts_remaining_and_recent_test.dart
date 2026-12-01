@@ -13,8 +13,11 @@ import 'package:baqy/core/services/notification_service.dart';
 import 'package:baqy/core/utils/number_formatter.dart';
 import 'package:baqy/features/debts/data/repositories/debt_repository_impl.dart';
 import 'package:baqy/features/debts/domain/models/debt_item.dart';
+import 'package:baqy/features/debts/presentation/providers/debt_providers.dart';
+import 'package:baqy/features/debts/presentation/screens/add_debt_screen.dart';
 import 'package:baqy/features/expenses/data/repositories/expense_repository_impl.dart';
 import 'package:baqy/features/expenses/domain/models/transaction_item.dart';
+import 'package:baqy/features/expenses/presentation/providers/expense_providers.dart';
 import 'package:baqy/features/goals/data/repositories/goal_repository_impl.dart';
 import 'package:baqy/features/home/domain/utils/month_insights_calculator.dart';
 import 'package:baqy/features/home/presentation/controllers/budget_monitor_controller.dart';
@@ -709,6 +712,305 @@ void main() {
         expect(find.text('${NumberFormatter.formatCurrency(0)} جنيه'), findsOneWidget);
         expect(find.textContaining('حوشت'), findsNothing);
         expect(find.textContaining('حوّشت'), findsNothing);
+      },
+    );
+
+    testWidgets(
+      '11. AddDebtScreen warns when lending > remaining, offers إلغاء + سلف جزء, and partial sheet shows المتوفر معاك and validates amount',
+      (tester) async {
+        await tester.binding.setSurfaceSize(const Size(800, 1200));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+
+        await expenseRepo.setMonthBudget(
+          yearMonth: currentYm,
+          amount: 5000 * 100,
+        );
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              appDatabaseProvider.overrideWithValue(db),
+              expenseRepositoryProvider.overrideWithValue(expenseRepo),
+              debtRepositoryProvider.overrideWithValue(debtRepo),
+            ],
+            child: MaterialApp(
+              locale: const Locale('ar'),
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: const AddDebtScreen(initialDirection: 'owed'),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final fields = find.byType(TextField);
+        await tester.enterText(fields.at(0), 'طارق');
+        await tester.enterText(fields.at(1), '6000');
+        await tester.tap(find.text('حفظ'));
+        await tester.pumpAndSettle();
+
+        // Warning dialog matches pay-full UX: title + إلغاء + سلف جزء
+        expect(find.text('المبلغ أكبر من المتوفر معاك'), findsOneWidget);
+        expect(find.text('إلغاء'), findsOneWidget);
+        expect(find.text('سلف جزء'), findsOneWidget);
+
+        // Tap "إلغاء" -> nothing saved
+        await tester.tap(find.text('إلغاء'));
+        await tester.pumpAndSettle();
+        expect(await debtRepo.getDebts(), isEmpty);
+
+        // Tap "حفظ" again, then tap "سلف جزء"
+        await tester.tap(find.text('حفظ').last);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('سلف جزء'));
+        await tester.pumpAndSettle();
+
+        // Partial lend sheet opens with helperText showing total available beside input label
+        expect(find.text('المبلغ بالجنيه'), findsOneWidget);
+        expect(find.text('المتوفر معاك: ٥,٠٠٠ جنيه'), findsOneWidget);
+
+        // Entering 5500 (> 5000) shows error and refuses to save
+        final sheetField = find.byType(TextField).last;
+        await tester.enterText(sheetField, '5500');
+        await tester.tap(find.text('حفظ').last);
+        await tester.pumpAndSettle();
+        expect(
+          find.text('المبلغ أكبر من المتوفر معاك (٥,٠٠٠ جنيه)'),
+          findsOneWidget,
+        );
+        expect(await debtRepo.getDebts(), isEmpty);
+
+        // Entering 4000 (<= 5000) saves cleanly and updates remaining to 1,000 EGP
+        await tester.enterText(sheetField, '4000');
+        await tester.tap(find.text('حفظ').last);
+        await tester.pumpAndSettle();
+
+        expect(find.text('تم حفظ الدين بنجاح'), findsOneWidget);
+        final debts = await debtRepo.getDebts();
+        expect(debts.length, equals(1));
+        expect(debts.single.direction, equals('owed'));
+        expect(debts.single.totalAmount, equals(4000 * 100));
+        expect(
+          (await expenseRepo.getRemainingOfMonth(currentYm)).remaining,
+          equals(1000 * 100),
+        );
+      },
+    );
+
+    testWidgets(
+      '11b. AddDebtScreen shows only إلغاء when remaining is 0 EGP and trying to lend',
+      (tester) async {
+        await tester.binding.setSurfaceSize(const Size(800, 1200));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+
+        await expenseRepo.setMonthBudget(yearMonth: currentYm, amount: 0);
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              appDatabaseProvider.overrideWithValue(db),
+              expenseRepositoryProvider.overrideWithValue(expenseRepo),
+              debtRepositoryProvider.overrideWithValue(debtRepo),
+            ],
+            child: MaterialApp(
+              locale: const Locale('ar'),
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: const AddDebtScreen(initialDirection: 'owed'),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final fields = find.byType(TextField);
+        await tester.enterText(fields.at(0), 'طارق');
+        await tester.enterText(fields.at(1), '1000');
+        await tester.tap(find.text('حفظ'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('المبلغ أكبر من المتوفر معاك'), findsOneWidget);
+        expect(find.text('إلغاء'), findsOneWidget);
+        expect(find.text('سلف جزء'), findsNothing);
+      },
+    );
+
+    testWidgets(
+      '12. AddDebtScreen allows borrowing ("عليا") even when amount > current remaining',
+      (tester) async {
+        await tester.binding.setSurfaceSize(const Size(800, 1200));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+
+        await expenseRepo.setMonthBudget(
+          yearMonth: currentYm,
+          amount: 2000 * 100,
+        );
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              appDatabaseProvider.overrideWithValue(db),
+              expenseRepositoryProvider.overrideWithValue(expenseRepo),
+              debtRepositoryProvider.overrideWithValue(debtRepo),
+            ],
+            child: MaterialApp(
+              locale: const Locale('ar'),
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: const AddDebtScreen(initialDirection: 'owe'),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final fields = find.byType(TextField);
+        await tester.enterText(fields.at(0), 'سمير');
+        await tester.enterText(fields.at(1), '5000');
+        await tester.tap(find.text('حفظ'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('مينفعش تسلّف المبلغ ده'), findsNothing);
+        final debts = await debtRepo.getDebts();
+        expect(debts.length, equals(1));
+        expect(debts.single.direction, equals('owe'));
+        expect(debts.single.totalAmount, equals(5000 * 100));
+      },
+    );
+
+    test(
+      '13. getLastTransactionsForMonth orders newest-to-oldest across expenses, income, goals, and debts (and breaks same-second ties without debts jumping first)',
+      () async {
+        await expenseRepo.setMonthBudget(
+          yearMonth: currentYm,
+          amount: 20000 * 100,
+        );
+        final cats = await expenseRepo.getCategories();
+        final goalId = await goalRepo.addGoal(
+          name: 'موبايل',
+          targetAmount: 10000 * 100,
+        );
+
+        final now = DateTime.now().toUtc();
+        final base = DateTime.utc(now.year, now.month, 10, 12, 0, 0);
+
+        // 1) Strictly increasing timestamps across all movement types:
+        // t0: debt lent, t1: debt payment, t2: goal saving, t3: goal withdrawal,
+        // t4: expected income, t5: expense (newest)
+        final t0 = base;
+        final t1 = base.add(const Duration(seconds: 10));
+        final t2 = base.add(const Duration(seconds: 20));
+        final t3 = base.add(const Duration(seconds: 30));
+        final t4 = base.add(const Duration(seconds: 40));
+        final t5 = base.add(const Duration(seconds: 50));
+
+        final debtId = await db.into(db.debts).insert(
+              DebtsCompanion.insert(
+                personName: 'سامي',
+                direction: 'owed',
+                totalAmount: 1000 * 100,
+                createdAt: t0,
+              ),
+            );
+        await debtRepo.recordPayment(
+          debtId: debtId,
+          amount: 400 * 100,
+          paidAt: t1,
+        );
+        await goalRepo.addGoalSaving(
+          goalId: goalId,
+          amount: 1500 * 100,
+          savedAt: t2,
+        );
+        await goalRepo.addGoalWithdrawal(
+          goalId: goalId,
+          amount: 300 * 100,
+          withdrawnAt: t3,
+        );
+        await expenseRepo.addTransaction(
+          amount: 2500 * 100,
+          description: 'بونص متوقع',
+          categoryId: cats.first.id,
+          kind: 'income',
+          source: 'expected_income',
+          createdAt: t4,
+        );
+        await expenseRepo.addTransaction(
+          amount: 120 * 100,
+          description: 'قهوة',
+          categoryId: cats.first.id,
+          kind: 'expense',
+          source: 'text',
+          createdAt: t5,
+        );
+
+        // 2) Same-second tie at t6: debt creation + debt payment + newer expense at exact same second
+        final t6 = base.add(const Duration(seconds: 60));
+        final tieDebtId = await db.into(db.debts).insert(
+              DebtsCompanion.insert(
+                personName: 'رامي',
+                direction: 'owe',
+                totalAmount: 500 * 100,
+                createdAt: t6,
+              ),
+            );
+        await debtRepo.recordPayment(
+          debtId: tieDebtId,
+          amount: 200 * 100,
+          paidAt: t6,
+        );
+        await expenseRepo.addTransaction(
+          amount: 80 * 100,
+          description: 'عشاء نفس الثانية',
+          categoryId: cats.first.id,
+          kind: 'expense',
+          source: 'text',
+          createdAt: t6,
+        );
+        await expenseRepo.addTransaction(
+          amount: 900 * 100,
+          description: 'دخل نفس الثانية',
+          categoryId: cats.first.id,
+          kind: 'income',
+          source: 'expected_income',
+          createdAt: t6,
+        );
+
+        final recent = await expenseRepo.getLastTransactionsForMonth(
+          currentYm,
+          limit: 12,
+        );
+
+        expect(
+          recent.map((e) => e.description).toList(),
+          equals([
+            'دخل نفس الثانية',
+            'عشاء نفس الثانية',
+            'رامي', // debt_repaid & debt_borrowed at t6
+            'رامي',
+            'قهوة',
+            'بونص متوقع',
+            'موبايل',
+            'موبايل',
+            'سامي', // debt_received at t1
+            'سامي', // debt_lent at t0
+          ]),
+        );
+        expect(
+          recent.map((e) => e.kind).toList(),
+          equals([
+            'income',
+            'expense',
+            'debt_borrowed',
+            'debt_repaid',
+            'expense',
+            'income',
+            'saving',
+            'saving',
+            'debt_received',
+            'debt_lent',
+          ]),
+        );
+        expect(recent[6].amount, equals(-300 * 100)); // goal withdrawal at t3
+        expect(recent[7].amount, equals(1500 * 100)); // goal saving at t2
       },
     );
   });

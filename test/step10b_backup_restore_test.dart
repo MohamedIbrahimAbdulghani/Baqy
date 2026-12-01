@@ -170,7 +170,7 @@ void main() {
 
       // Export snapshot
       final snapshot = await repo.exportSnapshot(db);
-      expect(snapshot.schemaVersion, equals(9));
+      expect(snapshot.schemaVersion, equals(db.schemaVersion));
       expect(snapshot.tables['categories']!.length, equals(AppDatabase.defaultCategoryDefinitions.length + 1)); // defaults + 1 custom
       expect(snapshot.tables['month_budgets']!.length, equals(1));
       expect(snapshot.tables['user_rules']!.length, equals(1));

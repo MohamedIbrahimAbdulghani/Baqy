@@ -6,10 +6,12 @@ import '../../../../core/constants/app_colors.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/arabic_date_helper.dart';
 import '../../../../core/utils/number_formatter.dart';
+import '../../../expenses/presentation/providers/expense_providers.dart';
 import '../../domain/models/debt_item.dart';
 import '../../../../core/widgets/action_feedback_dialog.dart';
 import '../providers/debt_providers.dart';
 import '../widgets/debt_direction_switch.dart';
+import '../widgets/record_payment_sheet.dart';
 
 class AddDebtScreen extends ConsumerStatefulWidget {
   const AddDebtScreen({
@@ -90,6 +92,184 @@ class _AddDebtScreenState extends ConsumerState<AddDebtScreen> {
     }
   }
 
+  Future<void> _saveDebtToRepo({
+    required String sanitizedName,
+    required int totalAmountPiastres,
+  }) async {
+    final repo = ref.read(debtRepositoryProvider);
+    if (widget.debtToEdit != null) {
+      await repo.updateDebt(
+        id: widget.debtToEdit!.id,
+        personName: sanitizedName,
+        direction: _direction,
+        totalAmount: totalAmountPiastres,
+        dueDate: _dueDate,
+        leadDays: _leadDays,
+      );
+    } else {
+      await repo.addDebt(
+        personName: sanitizedName,
+        direction: _direction,
+        totalAmount: totalAmountPiastres,
+        dueDate: _dueDate,
+        leadDays: _leadDays,
+      );
+    }
+  }
+
+  Future<void> _showSuccessFeedbackAndPop({
+    required String sanitizedName,
+    required int amountEgp,
+  }) async {
+    if (!mounted) return;
+    final isEdit = widget.debtToEdit != null;
+    final isOwe = _direction == 'owe';
+    final formatted = '${NumberFormatter.formatCurrency(amountEgp)} جنيه';
+
+    await ActionFeedbackDialog.show(
+      context: context,
+      type: isEdit ? ActionFeedbackType.updated : ActionFeedbackType.added,
+      title: isEdit ? 'تم تعديل الدين بنجاح' : 'تم حفظ الدين بنجاح',
+      subtitle: isEdit
+          ? 'تم تحديث بيانات الدين الخاص بـ $sanitizedName'
+          : (isOwe
+              ? 'تم تسجيل دين عليك لـ $sanitizedName بمبلغ $formatted'
+              : 'تم تسجيل دين لك عند $sanitizedName بمبلغ $formatted'),
+    );
+    if (!mounted) return;
+    setState(() => _isSaving = false);
+    final router = GoRouter.maybeOf(context);
+    if (router != null && router.canPop()) {
+      router.pop();
+    } else if (Navigator.of(context).canPop()) {
+      Navigator.of(context).pop();
+    }
+  }
+
+  Future<void> _openPartialLendSheet({
+    required String sanitizedName,
+    required int availablePiastres,
+    required String availableFormatted,
+  }) async {
+    int? savedAmountPiastres;
+    await RecordPaymentSheet.show(
+      context: context,
+      title: 'سلف جزء',
+      maxRemainingPiastres: availablePiastres,
+      customMaxError: 'المبلغ أكبر من المتوفر معاك ($availableFormatted جنيه)',
+      helperText: 'المتوفر معاك: $availableFormatted جنيه',
+      onSave: (amountPiastres) async {
+        await _saveDebtToRepo(
+          sanitizedName: sanitizedName,
+          totalAmountPiastres: amountPiastres,
+        );
+        savedAmountPiastres = amountPiastres;
+      },
+    );
+
+    if (savedAmountPiastres != null && mounted) {
+      await _showSuccessFeedbackAndPop(
+        sanitizedName: sanitizedName,
+        amountEgp: savedAmountPiastres! ~/ 100,
+      );
+    }
+  }
+
+  Future<void> _showInsufficientBalanceDialog({
+    required String sanitizedName,
+    required int availablePiastres,
+    required String availableFormatted,
+    required String enteredFormatted,
+  }) async {
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: AlertDialog(
+          backgroundColor: AppColors.card,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16.0),
+          ),
+          title: Row(
+            children: [
+              Icon(
+                Icons.info_outline_rounded,
+                color: AppColors.coinBronze,
+                size: 24.0,
+              ),
+              const SizedBox(width: 8.0),
+              Expanded(
+                child: Text(
+                  'المبلغ أكبر من المتوفر معاك',
+                  style: TextStyle(
+                    fontFamily: AppTheme.fontFamily,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 18.0,
+                    color: AppColors.text,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          content: Text(
+            availablePiastres <= 0
+                ? 'المبلغ اللي بتسلفه هو $enteredFormatted جنيه، ولكن ليس لديك رصيد كافٍ في الإجمالي لتسليف هذا المبلغ.'
+                : 'المبلغ اللي بتسلفه هو $enteredFormatted جنيه، والمبلغ المتوفر معاك في الإجمالي حالياً هو $availableFormatted جنيه فقط.\n\nيمكنك تسليف جزء بالمبلغ المتوفر بدلاً من المبلغ بالكامل.',
+            style: TextStyle(
+              fontFamily: AppTheme.fontFamily,
+              fontSize: 14.0,
+              color: AppColors.secondaryText,
+              height: 1.5,
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: Text(
+                'إلغاء',
+                style: TextStyle(
+                  fontFamily: AppTheme.fontFamily,
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.secondaryText,
+                ),
+              ),
+            ),
+            if (availablePiastres > 0)
+              SizedBox(
+                height: 44.0,
+                child: ElevatedButton(
+                  onPressed: () {
+                    Navigator.of(ctx).pop();
+                    _openPartialLendSheet(
+                      sanitizedName: sanitizedName,
+                      availablePiastres: availablePiastres,
+                      availableFormatted: availableFormatted,
+                    );
+                  },
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.mainGreen,
+                    foregroundColor: Colors.white,
+                    elevation: 0,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10.0),
+                    ),
+                  ),
+                  child: const Text(
+                    'سلف جزء',
+                    style: TextStyle(
+                      fontFamily: AppTheme.fontFamily,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Future<void> _handleSave() async {
     setState(() {
       _nameError = null;
@@ -124,49 +304,57 @@ class _AddDebtScreenState extends ConsumerState<AddDebtScreen> {
       }
     }
 
-    setState(() => _isSaving = true);
+    // Lending ("ليا") validation: cannot lend more than available remaining money
+    if (_direction == 'owed') {
+      final monthRemaining = await ref.read(currentMonthRemainingProvider.future);
+      int maxAllowedPiastres = monthRemaining.remaining;
 
-    final repo = ref.read(debtRepositoryProvider);
-
-    try {
-      if (widget.debtToEdit != null) {
-        await repo.updateDebt(
-          id: widget.debtToEdit!.id,
-          personName: sanitizedName,
-          direction: _direction,
-          totalAmount: totalAmountPiastres,
-          dueDate: _dueDate,
-          leadDays: _leadDays,
+      final existing = widget.debtToEdit;
+      if (existing != null) {
+        final localCreated = existing.createdAt.toLocal();
+        final existingYm = ArabicDateHelper.formatYearMonthKey(
+          localCreated.year,
+          localCreated.month,
         );
-      } else {
-        await repo.addDebt(
-          personName: sanitizedName,
-          direction: _direction,
-          totalAmount: totalAmountPiastres,
-          dueDate: _dueDate,
-          leadDays: _leadDays,
-        );
-      }
-
-      if (mounted) {
-        final isEdit = widget.debtToEdit != null;
-        final isOwe = _direction == 'owe';
-        final formatted = '${NumberFormatter.formatCurrency(parsedAmount)} جنيه';
-
-        await ActionFeedbackDialog.show(
-          context: context,
-          type: isEdit ? ActionFeedbackType.updated : ActionFeedbackType.added,
-          title: isEdit ? 'تم تعديل الدين بنجاح' : 'تم حفظ الدين بنجاح',
-          subtitle: isEdit
-              ? 'تم تحديث بيانات الدين الخاص بـ $sanitizedName'
-              : (isOwe
-                  ? 'تم تسجيل دين عليك لـ $sanitizedName بمبلغ $formatted'
-                  : 'تم تسجيل دين لك عند $sanitizedName بمبلغ $formatted'),
-        );
-        if (mounted) {
-          context.pop();
+        if (existingYm == monthRemaining.yearMonth) {
+          if (existing.direction == 'owed') {
+            maxAllowedPiastres += existing.totalAmount;
+          } else if (existing.direction == 'owe') {
+            maxAllowedPiastres -= existing.totalAmount;
+          }
         }
       }
+
+      if (totalAmountPiastres > maxAllowedPiastres) {
+        final availableEgp =
+            maxAllowedPiastres > 0 ? (maxAllowedPiastres ~/ 100) : 0;
+        final availableFormatted = NumberFormatter.formatCurrency(availableEgp);
+        final enteredFormatted = NumberFormatter.formatCurrency(parsedAmount);
+        if (!mounted) return;
+        await _showInsufficientBalanceDialog(
+          sanitizedName: sanitizedName,
+          availablePiastres: maxAllowedPiastres,
+          availableFormatted: availableFormatted,
+          enteredFormatted: enteredFormatted,
+        );
+        return;
+      }
+    }
+
+    setState(() => _isSaving = true);
+
+    try {
+      await _saveDebtToRepo(
+        sanitizedName: sanitizedName,
+        totalAmountPiastres: totalAmountPiastres,
+      );
+      if (mounted) {
+        setState(() => _isSaving = false);
+      }
+      await _showSuccessFeedbackAndPop(
+        sanitizedName: sanitizedName,
+        amountEgp: parsedAmount,
+      );
     } catch (e) {
       if (mounted) {
         setState(() {

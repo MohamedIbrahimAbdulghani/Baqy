@@ -3755,6 +3755,1051 @@ class DebtPaymentsCompanion extends UpdateCompanion<DebtPaymentData> {
   }
 }
 
+class $ExpectedIncomePlansTable extends ExpectedIncomePlans
+    with TableInfo<$ExpectedIncomePlansTable, ExpectedIncomePlanData> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $ExpectedIncomePlansTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _amountMeta = const VerificationMeta('amount');
+  @override
+  late final GeneratedColumn<int> amount = GeneratedColumn<int>(
+    'amount',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _frequencyMeta = const VerificationMeta(
+    'frequency',
+  );
+  @override
+  late final GeneratedColumn<String> frequency = GeneratedColumn<String>(
+    'frequency',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _firstDueDateMeta = const VerificationMeta(
+    'firstDueDate',
+  );
+  @override
+  late final GeneratedColumn<DateTime> firstDueDate = GeneratedColumn<DateTime>(
+    'first_due_date',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _reminderEnabledMeta = const VerificationMeta(
+    'reminderEnabled',
+  );
+  @override
+  late final GeneratedColumn<bool> reminderEnabled = GeneratedColumn<bool>(
+    'reminder_enabled',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("reminder_enabled" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _reminderOffsetDaysMeta =
+      const VerificationMeta('reminderOffsetDays');
+  @override
+  late final GeneratedColumn<int> reminderOffsetDays = GeneratedColumn<int>(
+    'reminder_offset_days',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _deletedAtMeta = const VerificationMeta(
+    'deletedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> deletedAt = GeneratedColumn<DateTime>(
+    'deleted_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    name,
+    amount,
+    frequency,
+    firstDueDate,
+    reminderEnabled,
+    reminderOffsetDays,
+    createdAt,
+    deletedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'expected_income_plans';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<ExpectedIncomePlanData> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    if (data.containsKey('amount')) {
+      context.handle(
+        _amountMeta,
+        amount.isAcceptableOrUnknown(data['amount']!, _amountMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_amountMeta);
+    }
+    if (data.containsKey('frequency')) {
+      context.handle(
+        _frequencyMeta,
+        frequency.isAcceptableOrUnknown(data['frequency']!, _frequencyMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_frequencyMeta);
+    }
+    if (data.containsKey('first_due_date')) {
+      context.handle(
+        _firstDueDateMeta,
+        firstDueDate.isAcceptableOrUnknown(
+          data['first_due_date']!,
+          _firstDueDateMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_firstDueDateMeta);
+    }
+    if (data.containsKey('reminder_enabled')) {
+      context.handle(
+        _reminderEnabledMeta,
+        reminderEnabled.isAcceptableOrUnknown(
+          data['reminder_enabled']!,
+          _reminderEnabledMeta,
+        ),
+      );
+    }
+    if (data.containsKey('reminder_offset_days')) {
+      context.handle(
+        _reminderOffsetDaysMeta,
+        reminderOffsetDays.isAcceptableOrUnknown(
+          data['reminder_offset_days']!,
+          _reminderOffsetDaysMeta,
+        ),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('deleted_at')) {
+      context.handle(
+        _deletedAtMeta,
+        deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  ExpectedIncomePlanData map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return ExpectedIncomePlanData(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      )!,
+      amount: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}amount'],
+      )!,
+      frequency: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}frequency'],
+      )!,
+      firstDueDate: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}first_due_date'],
+      )!,
+      reminderEnabled: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}reminder_enabled'],
+      )!,
+      reminderOffsetDays: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}reminder_offset_days'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+      deletedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}deleted_at'],
+      ),
+    );
+  }
+
+  @override
+  $ExpectedIncomePlansTable createAlias(String alias) {
+    return $ExpectedIncomePlansTable(attachedDatabase, alias);
+  }
+}
+
+class ExpectedIncomePlanData extends DataClass
+    implements Insertable<ExpectedIncomePlanData> {
+  final int id;
+  final String name;
+  final int amount;
+  final String frequency;
+  final DateTime firstDueDate;
+  final bool reminderEnabled;
+  final int reminderOffsetDays;
+  final DateTime createdAt;
+  final DateTime? deletedAt;
+  const ExpectedIncomePlanData({
+    required this.id,
+    required this.name,
+    required this.amount,
+    required this.frequency,
+    required this.firstDueDate,
+    required this.reminderEnabled,
+    required this.reminderOffsetDays,
+    required this.createdAt,
+    this.deletedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['name'] = Variable<String>(name);
+    map['amount'] = Variable<int>(amount);
+    map['frequency'] = Variable<String>(frequency);
+    map['first_due_date'] = Variable<DateTime>(firstDueDate);
+    map['reminder_enabled'] = Variable<bool>(reminderEnabled);
+    map['reminder_offset_days'] = Variable<int>(reminderOffsetDays);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    if (!nullToAbsent || deletedAt != null) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt);
+    }
+    return map;
+  }
+
+  ExpectedIncomePlansCompanion toCompanion(bool nullToAbsent) {
+    return ExpectedIncomePlansCompanion(
+      id: Value(id),
+      name: Value(name),
+      amount: Value(amount),
+      frequency: Value(frequency),
+      firstDueDate: Value(firstDueDate),
+      reminderEnabled: Value(reminderEnabled),
+      reminderOffsetDays: Value(reminderOffsetDays),
+      createdAt: Value(createdAt),
+      deletedAt: deletedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(deletedAt),
+    );
+  }
+
+  factory ExpectedIncomePlanData.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return ExpectedIncomePlanData(
+      id: serializer.fromJson<int>(json['id']),
+      name: serializer.fromJson<String>(json['name']),
+      amount: serializer.fromJson<int>(json['amount']),
+      frequency: serializer.fromJson<String>(json['frequency']),
+      firstDueDate: serializer.fromJson<DateTime>(json['firstDueDate']),
+      reminderEnabled: serializer.fromJson<bool>(json['reminderEnabled']),
+      reminderOffsetDays: serializer.fromJson<int>(json['reminderOffsetDays']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'name': serializer.toJson<String>(name),
+      'amount': serializer.toJson<int>(amount),
+      'frequency': serializer.toJson<String>(frequency),
+      'firstDueDate': serializer.toJson<DateTime>(firstDueDate),
+      'reminderEnabled': serializer.toJson<bool>(reminderEnabled),
+      'reminderOffsetDays': serializer.toJson<int>(reminderOffsetDays),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+      'deletedAt': serializer.toJson<DateTime?>(deletedAt),
+    };
+  }
+
+  ExpectedIncomePlanData copyWith({
+    int? id,
+    String? name,
+    int? amount,
+    String? frequency,
+    DateTime? firstDueDate,
+    bool? reminderEnabled,
+    int? reminderOffsetDays,
+    DateTime? createdAt,
+    Value<DateTime?> deletedAt = const Value.absent(),
+  }) => ExpectedIncomePlanData(
+    id: id ?? this.id,
+    name: name ?? this.name,
+    amount: amount ?? this.amount,
+    frequency: frequency ?? this.frequency,
+    firstDueDate: firstDueDate ?? this.firstDueDate,
+    reminderEnabled: reminderEnabled ?? this.reminderEnabled,
+    reminderOffsetDays: reminderOffsetDays ?? this.reminderOffsetDays,
+    createdAt: createdAt ?? this.createdAt,
+    deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
+  );
+  ExpectedIncomePlanData copyWithCompanion(ExpectedIncomePlansCompanion data) {
+    return ExpectedIncomePlanData(
+      id: data.id.present ? data.id.value : this.id,
+      name: data.name.present ? data.name.value : this.name,
+      amount: data.amount.present ? data.amount.value : this.amount,
+      frequency: data.frequency.present ? data.frequency.value : this.frequency,
+      firstDueDate: data.firstDueDate.present
+          ? data.firstDueDate.value
+          : this.firstDueDate,
+      reminderEnabled: data.reminderEnabled.present
+          ? data.reminderEnabled.value
+          : this.reminderEnabled,
+      reminderOffsetDays: data.reminderOffsetDays.present
+          ? data.reminderOffsetDays.value
+          : this.reminderOffsetDays,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ExpectedIncomePlanData(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('amount: $amount, ')
+          ..write('frequency: $frequency, ')
+          ..write('firstDueDate: $firstDueDate, ')
+          ..write('reminderEnabled: $reminderEnabled, ')
+          ..write('reminderOffsetDays: $reminderOffsetDays, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('deletedAt: $deletedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    name,
+    amount,
+    frequency,
+    firstDueDate,
+    reminderEnabled,
+    reminderOffsetDays,
+    createdAt,
+    deletedAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is ExpectedIncomePlanData &&
+          other.id == this.id &&
+          other.name == this.name &&
+          other.amount == this.amount &&
+          other.frequency == this.frequency &&
+          other.firstDueDate == this.firstDueDate &&
+          other.reminderEnabled == this.reminderEnabled &&
+          other.reminderOffsetDays == this.reminderOffsetDays &&
+          other.createdAt == this.createdAt &&
+          other.deletedAt == this.deletedAt);
+}
+
+class ExpectedIncomePlansCompanion
+    extends UpdateCompanion<ExpectedIncomePlanData> {
+  final Value<int> id;
+  final Value<String> name;
+  final Value<int> amount;
+  final Value<String> frequency;
+  final Value<DateTime> firstDueDate;
+  final Value<bool> reminderEnabled;
+  final Value<int> reminderOffsetDays;
+  final Value<DateTime> createdAt;
+  final Value<DateTime?> deletedAt;
+  const ExpectedIncomePlansCompanion({
+    this.id = const Value.absent(),
+    this.name = const Value.absent(),
+    this.amount = const Value.absent(),
+    this.frequency = const Value.absent(),
+    this.firstDueDate = const Value.absent(),
+    this.reminderEnabled = const Value.absent(),
+    this.reminderOffsetDays = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+  });
+  ExpectedIncomePlansCompanion.insert({
+    this.id = const Value.absent(),
+    required String name,
+    required int amount,
+    required String frequency,
+    required DateTime firstDueDate,
+    this.reminderEnabled = const Value.absent(),
+    this.reminderOffsetDays = const Value.absent(),
+    required DateTime createdAt,
+    this.deletedAt = const Value.absent(),
+  }) : name = Value(name),
+       amount = Value(amount),
+       frequency = Value(frequency),
+       firstDueDate = Value(firstDueDate),
+       createdAt = Value(createdAt);
+  static Insertable<ExpectedIncomePlanData> custom({
+    Expression<int>? id,
+    Expression<String>? name,
+    Expression<int>? amount,
+    Expression<String>? frequency,
+    Expression<DateTime>? firstDueDate,
+    Expression<bool>? reminderEnabled,
+    Expression<int>? reminderOffsetDays,
+    Expression<DateTime>? createdAt,
+    Expression<DateTime>? deletedAt,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (name != null) 'name': name,
+      if (amount != null) 'amount': amount,
+      if (frequency != null) 'frequency': frequency,
+      if (firstDueDate != null) 'first_due_date': firstDueDate,
+      if (reminderEnabled != null) 'reminder_enabled': reminderEnabled,
+      if (reminderOffsetDays != null)
+        'reminder_offset_days': reminderOffsetDays,
+      if (createdAt != null) 'created_at': createdAt,
+      if (deletedAt != null) 'deleted_at': deletedAt,
+    });
+  }
+
+  ExpectedIncomePlansCompanion copyWith({
+    Value<int>? id,
+    Value<String>? name,
+    Value<int>? amount,
+    Value<String>? frequency,
+    Value<DateTime>? firstDueDate,
+    Value<bool>? reminderEnabled,
+    Value<int>? reminderOffsetDays,
+    Value<DateTime>? createdAt,
+    Value<DateTime?>? deletedAt,
+  }) {
+    return ExpectedIncomePlansCompanion(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      amount: amount ?? this.amount,
+      frequency: frequency ?? this.frequency,
+      firstDueDate: firstDueDate ?? this.firstDueDate,
+      reminderEnabled: reminderEnabled ?? this.reminderEnabled,
+      reminderOffsetDays: reminderOffsetDays ?? this.reminderOffsetDays,
+      createdAt: createdAt ?? this.createdAt,
+      deletedAt: deletedAt ?? this.deletedAt,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (amount.present) {
+      map['amount'] = Variable<int>(amount.value);
+    }
+    if (frequency.present) {
+      map['frequency'] = Variable<String>(frequency.value);
+    }
+    if (firstDueDate.present) {
+      map['first_due_date'] = Variable<DateTime>(firstDueDate.value);
+    }
+    if (reminderEnabled.present) {
+      map['reminder_enabled'] = Variable<bool>(reminderEnabled.value);
+    }
+    if (reminderOffsetDays.present) {
+      map['reminder_offset_days'] = Variable<int>(reminderOffsetDays.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (deletedAt.present) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ExpectedIncomePlansCompanion(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('amount: $amount, ')
+          ..write('frequency: $frequency, ')
+          ..write('firstDueDate: $firstDueDate, ')
+          ..write('reminderEnabled: $reminderEnabled, ')
+          ..write('reminderOffsetDays: $reminderOffsetDays, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('deletedAt: $deletedAt')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $ExpectedIncomeReceiptsTable extends ExpectedIncomeReceipts
+    with TableInfo<$ExpectedIncomeReceiptsTable, ExpectedIncomeReceiptData> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $ExpectedIncomeReceiptsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _planIdMeta = const VerificationMeta('planId');
+  @override
+  late final GeneratedColumn<int> planId = GeneratedColumn<int>(
+    'plan_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES expected_income_plans (id)',
+    ),
+  );
+  static const VerificationMeta _dueDateMeta = const VerificationMeta(
+    'dueDate',
+  );
+  @override
+  late final GeneratedColumn<DateTime> dueDate = GeneratedColumn<DateTime>(
+    'due_date',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _statusMeta = const VerificationMeta('status');
+  @override
+  late final GeneratedColumn<String> status = GeneratedColumn<String>(
+    'status',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _receivedAmountMeta = const VerificationMeta(
+    'receivedAmount',
+  );
+  @override
+  late final GeneratedColumn<int> receivedAmount = GeneratedColumn<int>(
+    'received_amount',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _receivedAtMeta = const VerificationMeta(
+    'receivedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> receivedAt = GeneratedColumn<DateTime>(
+    'received_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _transactionIdMeta = const VerificationMeta(
+    'transactionId',
+  );
+  @override
+  late final GeneratedColumn<int> transactionId = GeneratedColumn<int>(
+    'transaction_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES transactions (id)',
+    ),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    planId,
+    dueDate,
+    status,
+    receivedAmount,
+    receivedAt,
+    transactionId,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'expected_income_receipts';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<ExpectedIncomeReceiptData> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('plan_id')) {
+      context.handle(
+        _planIdMeta,
+        planId.isAcceptableOrUnknown(data['plan_id']!, _planIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_planIdMeta);
+    }
+    if (data.containsKey('due_date')) {
+      context.handle(
+        _dueDateMeta,
+        dueDate.isAcceptableOrUnknown(data['due_date']!, _dueDateMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_dueDateMeta);
+    }
+    if (data.containsKey('status')) {
+      context.handle(
+        _statusMeta,
+        status.isAcceptableOrUnknown(data['status']!, _statusMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_statusMeta);
+    }
+    if (data.containsKey('received_amount')) {
+      context.handle(
+        _receivedAmountMeta,
+        receivedAmount.isAcceptableOrUnknown(
+          data['received_amount']!,
+          _receivedAmountMeta,
+        ),
+      );
+    }
+    if (data.containsKey('received_at')) {
+      context.handle(
+        _receivedAtMeta,
+        receivedAt.isAcceptableOrUnknown(data['received_at']!, _receivedAtMeta),
+      );
+    }
+    if (data.containsKey('transaction_id')) {
+      context.handle(
+        _transactionIdMeta,
+        transactionId.isAcceptableOrUnknown(
+          data['transaction_id']!,
+          _transactionIdMeta,
+        ),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  ExpectedIncomeReceiptData map(
+    Map<String, dynamic> data, {
+    String? tablePrefix,
+  }) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return ExpectedIncomeReceiptData(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      planId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}plan_id'],
+      )!,
+      dueDate: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}due_date'],
+      )!,
+      status: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}status'],
+      )!,
+      receivedAmount: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}received_amount'],
+      ),
+      receivedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}received_at'],
+      ),
+      transactionId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}transaction_id'],
+      ),
+    );
+  }
+
+  @override
+  $ExpectedIncomeReceiptsTable createAlias(String alias) {
+    return $ExpectedIncomeReceiptsTable(attachedDatabase, alias);
+  }
+}
+
+class ExpectedIncomeReceiptData extends DataClass
+    implements Insertable<ExpectedIncomeReceiptData> {
+  final int id;
+  final int planId;
+  final DateTime dueDate;
+  final String status;
+  final int? receivedAmount;
+  final DateTime? receivedAt;
+  final int? transactionId;
+  const ExpectedIncomeReceiptData({
+    required this.id,
+    required this.planId,
+    required this.dueDate,
+    required this.status,
+    this.receivedAmount,
+    this.receivedAt,
+    this.transactionId,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['plan_id'] = Variable<int>(planId);
+    map['due_date'] = Variable<DateTime>(dueDate);
+    map['status'] = Variable<String>(status);
+    if (!nullToAbsent || receivedAmount != null) {
+      map['received_amount'] = Variable<int>(receivedAmount);
+    }
+    if (!nullToAbsent || receivedAt != null) {
+      map['received_at'] = Variable<DateTime>(receivedAt);
+    }
+    if (!nullToAbsent || transactionId != null) {
+      map['transaction_id'] = Variable<int>(transactionId);
+    }
+    return map;
+  }
+
+  ExpectedIncomeReceiptsCompanion toCompanion(bool nullToAbsent) {
+    return ExpectedIncomeReceiptsCompanion(
+      id: Value(id),
+      planId: Value(planId),
+      dueDate: Value(dueDate),
+      status: Value(status),
+      receivedAmount: receivedAmount == null && nullToAbsent
+          ? const Value.absent()
+          : Value(receivedAmount),
+      receivedAt: receivedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(receivedAt),
+      transactionId: transactionId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(transactionId),
+    );
+  }
+
+  factory ExpectedIncomeReceiptData.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return ExpectedIncomeReceiptData(
+      id: serializer.fromJson<int>(json['id']),
+      planId: serializer.fromJson<int>(json['planId']),
+      dueDate: serializer.fromJson<DateTime>(json['dueDate']),
+      status: serializer.fromJson<String>(json['status']),
+      receivedAmount: serializer.fromJson<int?>(json['receivedAmount']),
+      receivedAt: serializer.fromJson<DateTime?>(json['receivedAt']),
+      transactionId: serializer.fromJson<int?>(json['transactionId']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'planId': serializer.toJson<int>(planId),
+      'dueDate': serializer.toJson<DateTime>(dueDate),
+      'status': serializer.toJson<String>(status),
+      'receivedAmount': serializer.toJson<int?>(receivedAmount),
+      'receivedAt': serializer.toJson<DateTime?>(receivedAt),
+      'transactionId': serializer.toJson<int?>(transactionId),
+    };
+  }
+
+  ExpectedIncomeReceiptData copyWith({
+    int? id,
+    int? planId,
+    DateTime? dueDate,
+    String? status,
+    Value<int?> receivedAmount = const Value.absent(),
+    Value<DateTime?> receivedAt = const Value.absent(),
+    Value<int?> transactionId = const Value.absent(),
+  }) => ExpectedIncomeReceiptData(
+    id: id ?? this.id,
+    planId: planId ?? this.planId,
+    dueDate: dueDate ?? this.dueDate,
+    status: status ?? this.status,
+    receivedAmount: receivedAmount.present
+        ? receivedAmount.value
+        : this.receivedAmount,
+    receivedAt: receivedAt.present ? receivedAt.value : this.receivedAt,
+    transactionId: transactionId.present
+        ? transactionId.value
+        : this.transactionId,
+  );
+  ExpectedIncomeReceiptData copyWithCompanion(
+    ExpectedIncomeReceiptsCompanion data,
+  ) {
+    return ExpectedIncomeReceiptData(
+      id: data.id.present ? data.id.value : this.id,
+      planId: data.planId.present ? data.planId.value : this.planId,
+      dueDate: data.dueDate.present ? data.dueDate.value : this.dueDate,
+      status: data.status.present ? data.status.value : this.status,
+      receivedAmount: data.receivedAmount.present
+          ? data.receivedAmount.value
+          : this.receivedAmount,
+      receivedAt: data.receivedAt.present
+          ? data.receivedAt.value
+          : this.receivedAt,
+      transactionId: data.transactionId.present
+          ? data.transactionId.value
+          : this.transactionId,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ExpectedIncomeReceiptData(')
+          ..write('id: $id, ')
+          ..write('planId: $planId, ')
+          ..write('dueDate: $dueDate, ')
+          ..write('status: $status, ')
+          ..write('receivedAmount: $receivedAmount, ')
+          ..write('receivedAt: $receivedAt, ')
+          ..write('transactionId: $transactionId')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    planId,
+    dueDate,
+    status,
+    receivedAmount,
+    receivedAt,
+    transactionId,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is ExpectedIncomeReceiptData &&
+          other.id == this.id &&
+          other.planId == this.planId &&
+          other.dueDate == this.dueDate &&
+          other.status == this.status &&
+          other.receivedAmount == this.receivedAmount &&
+          other.receivedAt == this.receivedAt &&
+          other.transactionId == this.transactionId);
+}
+
+class ExpectedIncomeReceiptsCompanion
+    extends UpdateCompanion<ExpectedIncomeReceiptData> {
+  final Value<int> id;
+  final Value<int> planId;
+  final Value<DateTime> dueDate;
+  final Value<String> status;
+  final Value<int?> receivedAmount;
+  final Value<DateTime?> receivedAt;
+  final Value<int?> transactionId;
+  const ExpectedIncomeReceiptsCompanion({
+    this.id = const Value.absent(),
+    this.planId = const Value.absent(),
+    this.dueDate = const Value.absent(),
+    this.status = const Value.absent(),
+    this.receivedAmount = const Value.absent(),
+    this.receivedAt = const Value.absent(),
+    this.transactionId = const Value.absent(),
+  });
+  ExpectedIncomeReceiptsCompanion.insert({
+    this.id = const Value.absent(),
+    required int planId,
+    required DateTime dueDate,
+    required String status,
+    this.receivedAmount = const Value.absent(),
+    this.receivedAt = const Value.absent(),
+    this.transactionId = const Value.absent(),
+  }) : planId = Value(planId),
+       dueDate = Value(dueDate),
+       status = Value(status);
+  static Insertable<ExpectedIncomeReceiptData> custom({
+    Expression<int>? id,
+    Expression<int>? planId,
+    Expression<DateTime>? dueDate,
+    Expression<String>? status,
+    Expression<int>? receivedAmount,
+    Expression<DateTime>? receivedAt,
+    Expression<int>? transactionId,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (planId != null) 'plan_id': planId,
+      if (dueDate != null) 'due_date': dueDate,
+      if (status != null) 'status': status,
+      if (receivedAmount != null) 'received_amount': receivedAmount,
+      if (receivedAt != null) 'received_at': receivedAt,
+      if (transactionId != null) 'transaction_id': transactionId,
+    });
+  }
+
+  ExpectedIncomeReceiptsCompanion copyWith({
+    Value<int>? id,
+    Value<int>? planId,
+    Value<DateTime>? dueDate,
+    Value<String>? status,
+    Value<int?>? receivedAmount,
+    Value<DateTime?>? receivedAt,
+    Value<int?>? transactionId,
+  }) {
+    return ExpectedIncomeReceiptsCompanion(
+      id: id ?? this.id,
+      planId: planId ?? this.planId,
+      dueDate: dueDate ?? this.dueDate,
+      status: status ?? this.status,
+      receivedAmount: receivedAmount ?? this.receivedAmount,
+      receivedAt: receivedAt ?? this.receivedAt,
+      transactionId: transactionId ?? this.transactionId,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (planId.present) {
+      map['plan_id'] = Variable<int>(planId.value);
+    }
+    if (dueDate.present) {
+      map['due_date'] = Variable<DateTime>(dueDate.value);
+    }
+    if (status.present) {
+      map['status'] = Variable<String>(status.value);
+    }
+    if (receivedAmount.present) {
+      map['received_amount'] = Variable<int>(receivedAmount.value);
+    }
+    if (receivedAt.present) {
+      map['received_at'] = Variable<DateTime>(receivedAt.value);
+    }
+    if (transactionId.present) {
+      map['transaction_id'] = Variable<int>(transactionId.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ExpectedIncomeReceiptsCompanion(')
+          ..write('id: $id, ')
+          ..write('planId: $planId, ')
+          ..write('dueDate: $dueDate, ')
+          ..write('status: $status, ')
+          ..write('receivedAmount: $receivedAmount, ')
+          ..write('receivedAt: $receivedAt, ')
+          ..write('transactionId: $transactionId')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -3767,6 +4812,10 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $RemindersTable reminders = $RemindersTable(this);
   late final $DebtsTable debts = $DebtsTable(this);
   late final $DebtPaymentsTable debtPayments = $DebtPaymentsTable(this);
+  late final $ExpectedIncomePlansTable expectedIncomePlans =
+      $ExpectedIncomePlansTable(this);
+  late final $ExpectedIncomeReceiptsTable expectedIncomeReceipts =
+      $ExpectedIncomeReceiptsTable(this);
   late final Index idxTransactionsCreatedAt = Index(
     'idx_transactions_created_at',
     'CREATE INDEX idx_transactions_created_at ON transactions (created_at)',
@@ -3787,6 +4836,14 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     'idx_goal_savings_saved_at',
     'CREATE INDEX idx_goal_savings_saved_at ON goal_savings (saved_at)',
   );
+  late final Index idxExpectedIncomeReceiptsPlanId = Index(
+    'idx_expected_income_receipts_plan_id',
+    'CREATE INDEX idx_expected_income_receipts_plan_id ON expected_income_receipts (plan_id)',
+  );
+  late final Index idxExpectedIncomeReceiptsDueDate = Index(
+    'idx_expected_income_receipts_due_date',
+    'CREATE INDEX idx_expected_income_receipts_due_date ON expected_income_receipts (due_date)',
+  );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -3801,11 +4858,15 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     reminders,
     debts,
     debtPayments,
+    expectedIncomePlans,
+    expectedIncomeReceipts,
     idxTransactionsCreatedAt,
     idxTransactionsCategoryCreated,
     idxTransactionsKindCreated,
     idxGoalSavingsGoalId,
     idxGoalSavingsSavedAt,
+    idxExpectedIncomeReceiptsPlanId,
+    idxExpectedIncomeReceiptsDueDate,
   ];
 }
 
@@ -4342,6 +5403,31 @@ final class $$TransactionsTableReferences
       manager.$state.copyWith(prefetchedData: cache),
     );
   }
+
+  static MultiTypedResultKey<
+    $ExpectedIncomeReceiptsTable,
+    List<ExpectedIncomeReceiptData>
+  >
+  _expectedIncomeReceiptsRefsTable(_$AppDatabase db) =>
+      MultiTypedResultKey.fromTable(
+        db.expectedIncomeReceipts,
+        aliasName: 'transactions__id__expected_income_receipts__transaction_id',
+      );
+
+  $$ExpectedIncomeReceiptsTableProcessedTableManager
+  get expectedIncomeReceiptsRefs {
+    final manager = $$ExpectedIncomeReceiptsTableTableManager(
+      $_db,
+      $_db.expectedIncomeReceipts,
+    ).filter((f) => f.transactionId.id.sqlEquals($_itemColumn<int>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(
+      _expectedIncomeReceiptsRefsTable($_db),
+    );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
 }
 
 class $$TransactionsTableFilterComposer
@@ -4443,6 +5529,32 @@ class $$TransactionsTableFilterComposer
                 $removeJoinBuilderFromRootComposer,
           ),
     );
+    return f(composer);
+  }
+
+  Expression<bool> expectedIncomeReceiptsRefs(
+    Expression<bool> Function($$ExpectedIncomeReceiptsTableFilterComposer f) f,
+  ) {
+    final $$ExpectedIncomeReceiptsTableFilterComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.id,
+          referencedTable: $db.expectedIncomeReceipts,
+          getReferencedColumn: (t) => t.transactionId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$ExpectedIncomeReceiptsTableFilterComposer(
+                $db: $db,
+                $table: $db.expectedIncomeReceipts,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
     return f(composer);
   }
 }
@@ -4614,6 +5726,32 @@ class $$TransactionsTableAnnotationComposer
     );
     return f(composer);
   }
+
+  Expression<T> expectedIncomeReceiptsRefs<T extends Object>(
+    Expression<T> Function($$ExpectedIncomeReceiptsTableAnnotationComposer a) f,
+  ) {
+    final $$ExpectedIncomeReceiptsTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.id,
+          referencedTable: $db.expectedIncomeReceipts,
+          getReferencedColumn: (t) => t.transactionId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$ExpectedIncomeReceiptsTableAnnotationComposer(
+                $db: $db,
+                $table: $db.expectedIncomeReceipts,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return f(composer);
+  }
 }
 
 class $$TransactionsTableTableManager
@@ -4629,7 +5767,11 @@ class $$TransactionsTableTableManager
           $$TransactionsTableUpdateCompanionBuilder,
           (TransactionData, $$TransactionsTableReferences),
           TransactionData,
-          PrefetchHooks Function({bool categoryId, bool debtPaymentsRefs})
+          PrefetchHooks Function({
+            bool categoryId,
+            bool debtPaymentsRefs,
+            bool expectedIncomeReceiptsRefs,
+          })
         > {
   $$TransactionsTableTableManager(_$AppDatabase db, $TransactionsTable table)
     : super(
@@ -4699,11 +5841,16 @@ class $$TransactionsTableTableManager
               )
               .toList(),
           prefetchHooksCallback:
-              ({categoryId = false, debtPaymentsRefs = false}) {
+              ({
+                categoryId = false,
+                debtPaymentsRefs = false,
+                expectedIncomeReceiptsRefs = false,
+              }) {
                 return PrefetchHooks(
                   db: db,
                   explicitlyWatchedTables: [
                     if (debtPaymentsRefs) db.debtPayments,
+                    if (expectedIncomeReceiptsRefs) db.expectedIncomeReceipts,
                   ],
                   addJoins:
                       <
@@ -4761,6 +5908,26 @@ class $$TransactionsTableTableManager
                           referencedColumn: 'transaction_id',
                           typedResults: items,
                         ),
+                      if (expectedIncomeReceiptsRefs)
+                        await $_getPrefetchedDataByColumns<
+                          TransactionData,
+                          $TransactionsTable,
+                          ExpectedIncomeReceiptData,
+                          $ExpectedIncomeReceiptsTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$TransactionsTableReferences
+                              ._expectedIncomeReceiptsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$TransactionsTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).expectedIncomeReceiptsRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'transaction_id',
+                          typedResults: items,
+                        ),
                     ];
                   },
                 );
@@ -4781,7 +5948,11 @@ typedef $$TransactionsTableProcessedTableManager =
       $$TransactionsTableUpdateCompanionBuilder,
       (TransactionData, $$TransactionsTableReferences),
       TransactionData,
-      PrefetchHooks Function({bool categoryId, bool debtPaymentsRefs})
+      PrefetchHooks Function({
+        bool categoryId,
+        bool debtPaymentsRefs,
+        bool expectedIncomeReceiptsRefs,
+      })
     >;
 typedef $$UserRulesTableCreateCompanionBuilder =
     UserRulesCompanion Function({
@@ -6848,6 +8019,888 @@ typedef $$DebtPaymentsTableProcessedTableManager =
       DebtPaymentData,
       PrefetchHooks Function({bool debtId, bool transactionId})
     >;
+typedef $$ExpectedIncomePlansTableCreateCompanionBuilder =
+    ExpectedIncomePlansCompanion Function({
+      Value<int> id,
+      required String name,
+      required int amount,
+      required String frequency,
+      required DateTime firstDueDate,
+      Value<bool> reminderEnabled,
+      Value<int> reminderOffsetDays,
+      required DateTime createdAt,
+      Value<DateTime?> deletedAt,
+    });
+typedef $$ExpectedIncomePlansTableUpdateCompanionBuilder =
+    ExpectedIncomePlansCompanion Function({
+      Value<int> id,
+      Value<String> name,
+      Value<int> amount,
+      Value<String> frequency,
+      Value<DateTime> firstDueDate,
+      Value<bool> reminderEnabled,
+      Value<int> reminderOffsetDays,
+      Value<DateTime> createdAt,
+      Value<DateTime?> deletedAt,
+    });
+
+final class $$ExpectedIncomePlansTableReferences
+    extends
+        BaseReferences<
+          _$AppDatabase,
+          $ExpectedIncomePlansTable,
+          ExpectedIncomePlanData
+        > {
+  $$ExpectedIncomePlansTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static MultiTypedResultKey<
+    $ExpectedIncomeReceiptsTable,
+    List<ExpectedIncomeReceiptData>
+  >
+  _expectedIncomeReceiptsRefsTable(_$AppDatabase db) =>
+      MultiTypedResultKey.fromTable(
+        db.expectedIncomeReceipts,
+        aliasName:
+            'expected_income_plans__id__expected_income_receipts__plan_id',
+      );
+
+  $$ExpectedIncomeReceiptsTableProcessedTableManager
+  get expectedIncomeReceiptsRefs {
+    final manager = $$ExpectedIncomeReceiptsTableTableManager(
+      $_db,
+      $_db.expectedIncomeReceipts,
+    ).filter((f) => f.planId.id.sqlEquals($_itemColumn<int>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(
+      _expectedIncomeReceiptsRefsTable($_db),
+    );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+}
+
+class $$ExpectedIncomePlansTableFilterComposer
+    extends Composer<_$AppDatabase, $ExpectedIncomePlansTable> {
+  $$ExpectedIncomePlansTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get amount => $composableBuilder(
+    column: $table.amount,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get frequency => $composableBuilder(
+    column: $table.frequency,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get firstDueDate => $composableBuilder(
+    column: $table.firstDueDate,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get reminderEnabled => $composableBuilder(
+    column: $table.reminderEnabled,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get reminderOffsetDays => $composableBuilder(
+    column: $table.reminderOffsetDays,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  Expression<bool> expectedIncomeReceiptsRefs(
+    Expression<bool> Function($$ExpectedIncomeReceiptsTableFilterComposer f) f,
+  ) {
+    final $$ExpectedIncomeReceiptsTableFilterComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.id,
+          referencedTable: $db.expectedIncomeReceipts,
+          getReferencedColumn: (t) => t.planId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$ExpectedIncomeReceiptsTableFilterComposer(
+                $db: $db,
+                $table: $db.expectedIncomeReceipts,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return f(composer);
+  }
+}
+
+class $$ExpectedIncomePlansTableOrderingComposer
+    extends Composer<_$AppDatabase, $ExpectedIncomePlansTable> {
+  $$ExpectedIncomePlansTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get amount => $composableBuilder(
+    column: $table.amount,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get frequency => $composableBuilder(
+    column: $table.frequency,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get firstDueDate => $composableBuilder(
+    column: $table.firstDueDate,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get reminderEnabled => $composableBuilder(
+    column: $table.reminderEnabled,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get reminderOffsetDays => $composableBuilder(
+    column: $table.reminderOffsetDays,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$ExpectedIncomePlansTableAnnotationComposer
+    extends Composer<_$AppDatabase, $ExpectedIncomePlansTable> {
+  $$ExpectedIncomePlansTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<int> get amount =>
+      $composableBuilder(column: $table.amount, builder: (column) => column);
+
+  GeneratedColumn<String> get frequency =>
+      $composableBuilder(column: $table.frequency, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get firstDueDate => $composableBuilder(
+    column: $table.firstDueDate,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get reminderEnabled => $composableBuilder(
+    column: $table.reminderEnabled,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get reminderOffsetDays => $composableBuilder(
+    column: $table.reminderOffsetDays,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get deletedAt =>
+      $composableBuilder(column: $table.deletedAt, builder: (column) => column);
+
+  Expression<T> expectedIncomeReceiptsRefs<T extends Object>(
+    Expression<T> Function($$ExpectedIncomeReceiptsTableAnnotationComposer a) f,
+  ) {
+    final $$ExpectedIncomeReceiptsTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.id,
+          referencedTable: $db.expectedIncomeReceipts,
+          getReferencedColumn: (t) => t.planId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$ExpectedIncomeReceiptsTableAnnotationComposer(
+                $db: $db,
+                $table: $db.expectedIncomeReceipts,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return f(composer);
+  }
+}
+
+class $$ExpectedIncomePlansTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $ExpectedIncomePlansTable,
+          ExpectedIncomePlanData,
+          $$ExpectedIncomePlansTableFilterComposer,
+          $$ExpectedIncomePlansTableOrderingComposer,
+          $$ExpectedIncomePlansTableAnnotationComposer,
+          $$ExpectedIncomePlansTableCreateCompanionBuilder,
+          $$ExpectedIncomePlansTableUpdateCompanionBuilder,
+          (ExpectedIncomePlanData, $$ExpectedIncomePlansTableReferences),
+          ExpectedIncomePlanData,
+          PrefetchHooks Function({bool expectedIncomeReceiptsRefs})
+        > {
+  $$ExpectedIncomePlansTableTableManager(
+    _$AppDatabase db,
+    $ExpectedIncomePlansTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$ExpectedIncomePlansTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$ExpectedIncomePlansTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$ExpectedIncomePlansTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<String> name = const Value.absent(),
+                Value<int> amount = const Value.absent(),
+                Value<String> frequency = const Value.absent(),
+                Value<DateTime> firstDueDate = const Value.absent(),
+                Value<bool> reminderEnabled = const Value.absent(),
+                Value<int> reminderOffsetDays = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<DateTime?> deletedAt = const Value.absent(),
+              }) => ExpectedIncomePlansCompanion(
+                id: id,
+                name: name,
+                amount: amount,
+                frequency: frequency,
+                firstDueDate: firstDueDate,
+                reminderEnabled: reminderEnabled,
+                reminderOffsetDays: reminderOffsetDays,
+                createdAt: createdAt,
+                deletedAt: deletedAt,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required String name,
+                required int amount,
+                required String frequency,
+                required DateTime firstDueDate,
+                Value<bool> reminderEnabled = const Value.absent(),
+                Value<int> reminderOffsetDays = const Value.absent(),
+                required DateTime createdAt,
+                Value<DateTime?> deletedAt = const Value.absent(),
+              }) => ExpectedIncomePlansCompanion.insert(
+                id: id,
+                name: name,
+                amount: amount,
+                frequency: frequency,
+                firstDueDate: firstDueDate,
+                reminderEnabled: reminderEnabled,
+                reminderOffsetDays: reminderOffsetDays,
+                createdAt: createdAt,
+                deletedAt: deletedAt,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<
+                    $ExpectedIncomePlansTable,
+                    ExpectedIncomePlanData
+                  >(table),
+                  $$ExpectedIncomePlansTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({expectedIncomeReceiptsRefs = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [
+                if (expectedIncomeReceiptsRefs) db.expectedIncomeReceipts,
+              ],
+              addJoins: null,
+              getPrefetchedDataCallback: (items) async {
+                return [
+                  if (expectedIncomeReceiptsRefs)
+                    await $_getPrefetchedDataByColumns<
+                      ExpectedIncomePlanData,
+                      $ExpectedIncomePlansTable,
+                      ExpectedIncomeReceiptData,
+                      $ExpectedIncomeReceiptsTable
+                    >(
+                      currentTable: table,
+                      referencedTable: $$ExpectedIncomePlansTableReferences
+                          ._expectedIncomeReceiptsRefsTable(db),
+                      managerFromTypedResult: (p0) =>
+                          $$ExpectedIncomePlansTableReferences(
+                            db,
+                            table,
+                            p0,
+                          ).expectedIncomeReceiptsRefs,
+                      currentColumn: 'id',
+                      referencedColumn: 'plan_id',
+                      typedResults: items,
+                    ),
+                ];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$ExpectedIncomePlansTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $ExpectedIncomePlansTable,
+      ExpectedIncomePlanData,
+      $$ExpectedIncomePlansTableFilterComposer,
+      $$ExpectedIncomePlansTableOrderingComposer,
+      $$ExpectedIncomePlansTableAnnotationComposer,
+      $$ExpectedIncomePlansTableCreateCompanionBuilder,
+      $$ExpectedIncomePlansTableUpdateCompanionBuilder,
+      (ExpectedIncomePlanData, $$ExpectedIncomePlansTableReferences),
+      ExpectedIncomePlanData,
+      PrefetchHooks Function({bool expectedIncomeReceiptsRefs})
+    >;
+typedef $$ExpectedIncomeReceiptsTableCreateCompanionBuilder =
+    ExpectedIncomeReceiptsCompanion Function({
+      Value<int> id,
+      required int planId,
+      required DateTime dueDate,
+      required String status,
+      Value<int?> receivedAmount,
+      Value<DateTime?> receivedAt,
+      Value<int?> transactionId,
+    });
+typedef $$ExpectedIncomeReceiptsTableUpdateCompanionBuilder =
+    ExpectedIncomeReceiptsCompanion Function({
+      Value<int> id,
+      Value<int> planId,
+      Value<DateTime> dueDate,
+      Value<String> status,
+      Value<int?> receivedAmount,
+      Value<DateTime?> receivedAt,
+      Value<int?> transactionId,
+    });
+
+final class $$ExpectedIncomeReceiptsTableReferences
+    extends
+        BaseReferences<
+          _$AppDatabase,
+          $ExpectedIncomeReceiptsTable,
+          ExpectedIncomeReceiptData
+        > {
+  $$ExpectedIncomeReceiptsTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static $ExpectedIncomePlansTable _planIdTable(_$AppDatabase db) =>
+      db.expectedIncomePlans.createAlias(
+        'expected_income_receipts__plan_id__expected_income_plans__id',
+      );
+
+  $$ExpectedIncomePlansTableProcessedTableManager get planId {
+    final $_column = $_itemColumn<int>('plan_id')!;
+
+    final manager = $$ExpectedIncomePlansTableTableManager(
+      $_db,
+      $_db.expectedIncomePlans,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_planIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+
+  static $TransactionsTable _transactionIdTable(_$AppDatabase db) =>
+      db.transactions.createAlias(
+        'expected_income_receipts__transaction_id__transactions__id',
+      );
+
+  $$TransactionsTableProcessedTableManager? get transactionId {
+    final $_column = $_itemColumn<int>('transaction_id');
+    if ($_column == null) return null;
+    final manager = $$TransactionsTableTableManager(
+      $_db,
+      $_db.transactions,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_transactionIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$ExpectedIncomeReceiptsTableFilterComposer
+    extends Composer<_$AppDatabase, $ExpectedIncomeReceiptsTable> {
+  $$ExpectedIncomeReceiptsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get dueDate => $composableBuilder(
+    column: $table.dueDate,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get receivedAmount => $composableBuilder(
+    column: $table.receivedAmount,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get receivedAt => $composableBuilder(
+    column: $table.receivedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$ExpectedIncomePlansTableFilterComposer get planId {
+    final $$ExpectedIncomePlansTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.planId,
+      referencedTable: $db.expectedIncomePlans,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ExpectedIncomePlansTableFilterComposer(
+            $db: $db,
+            $table: $db.expectedIncomePlans,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$TransactionsTableFilterComposer get transactionId {
+    final $$TransactionsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.transactionId,
+      referencedTable: $db.transactions,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$TransactionsTableFilterComposer(
+            $db: $db,
+            $table: $db.transactions,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$ExpectedIncomeReceiptsTableOrderingComposer
+    extends Composer<_$AppDatabase, $ExpectedIncomeReceiptsTable> {
+  $$ExpectedIncomeReceiptsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get dueDate => $composableBuilder(
+    column: $table.dueDate,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get receivedAmount => $composableBuilder(
+    column: $table.receivedAmount,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get receivedAt => $composableBuilder(
+    column: $table.receivedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$ExpectedIncomePlansTableOrderingComposer get planId {
+    final $$ExpectedIncomePlansTableOrderingComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.planId,
+          referencedTable: $db.expectedIncomePlans,
+          getReferencedColumn: (t) => t.id,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$ExpectedIncomePlansTableOrderingComposer(
+                $db: $db,
+                $table: $db.expectedIncomePlans,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return composer;
+  }
+
+  $$TransactionsTableOrderingComposer get transactionId {
+    final $$TransactionsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.transactionId,
+      referencedTable: $db.transactions,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$TransactionsTableOrderingComposer(
+            $db: $db,
+            $table: $db.transactions,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$ExpectedIncomeReceiptsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $ExpectedIncomeReceiptsTable> {
+  $$ExpectedIncomeReceiptsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get dueDate =>
+      $composableBuilder(column: $table.dueDate, builder: (column) => column);
+
+  GeneratedColumn<String> get status =>
+      $composableBuilder(column: $table.status, builder: (column) => column);
+
+  GeneratedColumn<int> get receivedAmount => $composableBuilder(
+    column: $table.receivedAmount,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get receivedAt => $composableBuilder(
+    column: $table.receivedAt,
+    builder: (column) => column,
+  );
+
+  $$ExpectedIncomePlansTableAnnotationComposer get planId {
+    final $$ExpectedIncomePlansTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.planId,
+          referencedTable: $db.expectedIncomePlans,
+          getReferencedColumn: (t) => t.id,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$ExpectedIncomePlansTableAnnotationComposer(
+                $db: $db,
+                $table: $db.expectedIncomePlans,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return composer;
+  }
+
+  $$TransactionsTableAnnotationComposer get transactionId {
+    final $$TransactionsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.transactionId,
+      referencedTable: $db.transactions,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$TransactionsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.transactions,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$ExpectedIncomeReceiptsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $ExpectedIncomeReceiptsTable,
+          ExpectedIncomeReceiptData,
+          $$ExpectedIncomeReceiptsTableFilterComposer,
+          $$ExpectedIncomeReceiptsTableOrderingComposer,
+          $$ExpectedIncomeReceiptsTableAnnotationComposer,
+          $$ExpectedIncomeReceiptsTableCreateCompanionBuilder,
+          $$ExpectedIncomeReceiptsTableUpdateCompanionBuilder,
+          (ExpectedIncomeReceiptData, $$ExpectedIncomeReceiptsTableReferences),
+          ExpectedIncomeReceiptData,
+          PrefetchHooks Function({bool planId, bool transactionId})
+        > {
+  $$ExpectedIncomeReceiptsTableTableManager(
+    _$AppDatabase db,
+    $ExpectedIncomeReceiptsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$ExpectedIncomeReceiptsTableFilterComposer(
+                $db: db,
+                $table: table,
+              ),
+          createOrderingComposer: () =>
+              $$ExpectedIncomeReceiptsTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$ExpectedIncomeReceiptsTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<int> planId = const Value.absent(),
+                Value<DateTime> dueDate = const Value.absent(),
+                Value<String> status = const Value.absent(),
+                Value<int?> receivedAmount = const Value.absent(),
+                Value<DateTime?> receivedAt = const Value.absent(),
+                Value<int?> transactionId = const Value.absent(),
+              }) => ExpectedIncomeReceiptsCompanion(
+                id: id,
+                planId: planId,
+                dueDate: dueDate,
+                status: status,
+                receivedAmount: receivedAmount,
+                receivedAt: receivedAt,
+                transactionId: transactionId,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required int planId,
+                required DateTime dueDate,
+                required String status,
+                Value<int?> receivedAmount = const Value.absent(),
+                Value<DateTime?> receivedAt = const Value.absent(),
+                Value<int?> transactionId = const Value.absent(),
+              }) => ExpectedIncomeReceiptsCompanion.insert(
+                id: id,
+                planId: planId,
+                dueDate: dueDate,
+                status: status,
+                receivedAmount: receivedAmount,
+                receivedAt: receivedAt,
+                transactionId: transactionId,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<
+                    $ExpectedIncomeReceiptsTable,
+                    ExpectedIncomeReceiptData
+                  >(table),
+                  $$ExpectedIncomeReceiptsTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({planId = false, transactionId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (planId) {
+                      state =
+                          state.withJoin(
+                                currentTable: table,
+                                currentColumn: table.planId,
+                                referencedTable:
+                                    $$ExpectedIncomeReceiptsTableReferences
+                                        ._planIdTable(db),
+                                referencedColumn:
+                                    $$ExpectedIncomeReceiptsTableReferences
+                                        ._planIdTable(db)
+                                        .id,
+                              )
+                              as T;
+                    }
+                    if (transactionId) {
+                      state =
+                          state.withJoin(
+                                currentTable: table,
+                                currentColumn: table.transactionId,
+                                referencedTable:
+                                    $$ExpectedIncomeReceiptsTableReferences
+                                        ._transactionIdTable(db),
+                                referencedColumn:
+                                    $$ExpectedIncomeReceiptsTableReferences
+                                        ._transactionIdTable(db)
+                                        .id,
+                              )
+                              as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$ExpectedIncomeReceiptsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $ExpectedIncomeReceiptsTable,
+      ExpectedIncomeReceiptData,
+      $$ExpectedIncomeReceiptsTableFilterComposer,
+      $$ExpectedIncomeReceiptsTableOrderingComposer,
+      $$ExpectedIncomeReceiptsTableAnnotationComposer,
+      $$ExpectedIncomeReceiptsTableCreateCompanionBuilder,
+      $$ExpectedIncomeReceiptsTableUpdateCompanionBuilder,
+      (ExpectedIncomeReceiptData, $$ExpectedIncomeReceiptsTableReferences),
+      ExpectedIncomeReceiptData,
+      PrefetchHooks Function({bool planId, bool transactionId})
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -6870,4 +8923,11 @@ class $AppDatabaseManager {
       $$DebtsTableTableManager(_db, _db.debts);
   $$DebtPaymentsTableTableManager get debtPayments =>
       $$DebtPaymentsTableTableManager(_db, _db.debtPayments);
+  $$ExpectedIncomePlansTableTableManager get expectedIncomePlans =>
+      $$ExpectedIncomePlansTableTableManager(_db, _db.expectedIncomePlans);
+  $$ExpectedIncomeReceiptsTableTableManager get expectedIncomeReceipts =>
+      $$ExpectedIncomeReceiptsTableTableManager(
+        _db,
+        _db.expectedIncomeReceipts,
+      );
 }

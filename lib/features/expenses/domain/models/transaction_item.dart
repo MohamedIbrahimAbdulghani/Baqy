@@ -30,12 +30,16 @@ class TransactionItem {
   /// Whether this item represents a debt movement row (borrowed, lent, repaid, received).
   bool get isDebtMovement => kind.startsWith('debt_');
 
-  /// Whether this transaction originates from debts or goals, and therefore
+  /// Whether this item originates from Expected Income ("دخل متوقع").
+  bool get isExpectedIncome => source == 'expected_income';
+
+  /// Whether this transaction originates from debts, goals, or expected income, and therefore
   /// cannot be edited or deleted from general expense views (Home or Month/Category Details).
   bool get isLockedFromExpenses =>
       id < 0 ||
       source == 'debt' ||
       source == 'goal' ||
+      source == 'expected_income' ||
       kind == 'saving' ||
       isDebtMovement ||
       categoryId < 0 ||

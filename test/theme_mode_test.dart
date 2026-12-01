@@ -1,6 +1,7 @@
 import 'package:baqy/core/constants/app_colors.dart';
 import 'package:baqy/core/theme/theme_provider.dart';
 import 'package:baqy/features/home/presentation/widgets/home_top_bar.dart';
+import 'package:baqy/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -97,5 +98,60 @@ void main() {
     expect(HomeTopBar.resolveGreeting(DateTime(2026, 11, 17, 23, 59)), equals('مساء الخير'));
     expect(HomeTopBar.resolveGreeting(DateTime(2026, 11, 17, 0, 0)), equals('مساء الخير'));
     expect(HomeTopBar.resolveGreeting(DateTime(2026, 11, 17, 3, 59)), equals('مساء الخير'));
+  });
+
+  testWidgets('HomeTopBar renders localized morning/evening greeting and updates on resume', (tester) async {
+    var fakeNow = DateTime(2026, 12, 1, 9, 30);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          locale: const Locale('ar'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: HomeTopBar(
+              selectedMonthText: 'ديسمبر ٢٠٢٦',
+              onTapMonthSelector: () {},
+              clock: () => fakeNow,
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('صباح الخير'), findsOneWidget);
+    expect(find.text('مساء الخير'), findsNothing);
+
+    // Time crosses into evening and app resumes from background
+    fakeNow = DateTime(2026, 12, 1, 16, 26);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+
+    expect(find.text('مساء الخير'), findsOneWidget);
+    expect(find.text('صباح الخير'), findsNothing);
+  });
+
+  testWidgets('HomeTopBar respects English locale for greeting', (tester) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          locale: const Locale('en'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: HomeTopBar(
+              selectedMonthText: 'December 2026',
+              onTapMonthSelector: () {},
+              clock: () => DateTime(2026, 12, 1, 16, 26),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Good evening'), findsOneWidget);
   });
 }

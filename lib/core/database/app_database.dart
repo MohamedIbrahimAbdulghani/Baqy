@@ -15,12 +15,14 @@ part 'app_database.g.dart';
   Reminders,
   Debts,
   DebtPayments,
+  ExpectedIncomePlans,
+  ExpectedIncomeReceipts,
 ])
 class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? e]) : super(e ?? openEncryptedConnection());
 
   @override
-  int get schemaVersion => 9;
+  int get schemaVersion => 10;
 
   static const List<({String name, String icon, String color, int sortOrder})>
       defaultCategoryDefinitions = [
@@ -79,6 +81,8 @@ class AppDatabase extends _$AppDatabase {
             'CREATE INDEX IF NOT EXISTS idx_transactions_kind_created ON transactions (kind, created_at);',
             'CREATE INDEX IF NOT EXISTS idx_goal_savings_goal_id ON goal_savings (goal_id);',
             'CREATE INDEX IF NOT EXISTS idx_goal_savings_saved_at ON goal_savings (saved_at);',
+            'CREATE INDEX IF NOT EXISTS idx_expected_income_receipts_plan_id ON expected_income_receipts (plan_id);',
+            'CREATE INDEX IF NOT EXISTS idx_expected_income_receipts_due_date ON expected_income_receipts (due_date);',
           ];
           for (final sql in indices) {
             try {
@@ -347,6 +351,18 @@ class AppDatabase extends _$AppDatabase {
           }
         }
 
+        if (from < 10) {
+          if (kDebugMode) {
+            debugPrint('[DB_DEBUG] onUpgrade (v9->v10): creating expected_income tables');
+          }
+          if (!await tableExists('expected_income_plans')) {
+            await m.createTable(expectedIncomePlans);
+          }
+          if (!await tableExists('expected_income_receipts')) {
+            await m.createTable(expectedIncomeReceipts);
+          }
+        }
+
         if (kDebugMode) {
           debugPrint('[DB_DEBUG] onUpgrade: finished migration successfully in ${sw.elapsedMilliseconds}ms');
         }
@@ -401,6 +417,8 @@ class AppDatabase extends _$AppDatabase {
   /// Child tables referencing parent tables via foreign keys are deleted first.
   Future<void> clearAllData() async {
     await transaction(() async {
+      await delete(expectedIncomeReceipts).go();
+      await delete(expectedIncomePlans).go();
       await delete(debtPayments).go();
       await delete(debts).go();
       await delete(goalSavings).go();

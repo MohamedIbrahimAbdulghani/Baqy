@@ -12,6 +12,7 @@ import '../../../../core/widgets/smooth_confirm_dialog.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../backup/presentation/controllers/backup_sync_controller.dart';
 import '../../../backup/presentation/providers/backup_providers.dart';
+import '../../../expected_income/presentation/providers/expected_income_providers.dart';
 import '../../../shell/presentation/providers/tab_provider.dart';
 import '../../domain/models/transaction_item.dart';
 import '../providers/expense_providers.dart';
@@ -63,6 +64,7 @@ abstract final class TransactionActionsHelper {
         final l10n = AppLocalizations.of(sheetContext);
         final isDebt =
             transaction.source == 'debt' || transaction.isDebtMovement;
+        final isExpectedIncome = transaction.isExpectedIncome;
         final isLocked = transaction.isLockedFromExpenses;
         final isPastMonth = isTransactionFromPastMonth(transaction);
 
@@ -162,7 +164,10 @@ abstract final class TransactionActionsHelper {
                                 isDebt
                                     ? (l10n?.debtLockedMessage ??
                                           'المعاملة دي مسجّلة كدين، لإدارتها روح لصفحة الديون')
-                                    : 'هذه المعاملة مسجلة كتحويش لهدف. لإدارتها، يمكنك ذلك من شاشة «الأهداف» فقط للحفاظ على صحة الأهداف.',
+                                    : (isExpectedIncome
+                                        ? (l10n?.expectedIncomeLockedMessage ??
+                                            'المعاملة دي جاية من الدخل المتوقع، لإدارتها روح لصفحة المواعيد')
+                                        : 'هذه المعاملة مسجلة كتحويش لهدف. لإدارتها، يمكنك ذلك من شاشة «الأهداف» فقط للحفاظ على صحة الأهداف.'),
                                 style: TextStyle(
                                   fontFamily: AppTheme.fontFamily,
                                   fontSize: 13.0,
@@ -184,6 +189,11 @@ abstract final class TransactionActionsHelper {
                             Navigator.of(sheetContext).pop();
                             if (isDebt) {
                               ref.read(tabIndexProvider.notifier).selectTab(3);
+                            } else if (isExpectedIncome) {
+                              ref
+                                  .read(appointmentsSectionProvider.notifier)
+                                  .select(AppointmentsSection.expectedIncome);
+                              ref.read(tabIndexProvider.notifier).selectTab(2);
                             } else {
                               ref.read(tabIndexProvider.notifier).selectTab(1);
                             }
@@ -197,13 +207,18 @@ abstract final class TransactionActionsHelper {
                           icon: Icon(
                             isDebt
                                 ? Icons.payments_outlined
-                                : Icons.flag_outlined,
+                                : (isExpectedIncome
+                                    ? Icons.event_available_rounded
+                                    : Icons.flag_outlined),
                             size: 18.0,
                           ),
                           label: Text(
                             isDebt
                                 ? 'الذهاب إلى صفحة الديون'
-                                : 'الذهاب إلى صفحة الأهداف',
+                                : (isExpectedIncome
+                                    ? (l10n?.expectedIncomeGoToAppointments ??
+                                        'الذهاب إلى صفحة المواعيد')
+                                    : 'الذهاب إلى صفحة الأهداف'),
                             style: const TextStyle(
                               fontFamily: AppTheme.fontFamily,
                               fontSize: 14.5,

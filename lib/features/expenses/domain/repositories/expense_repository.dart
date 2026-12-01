@@ -1,6 +1,7 @@
 import '../models/category_item.dart';
 import '../models/category_total.dart';
 import '../models/day_transactions.dart';
+import '../models/month_export_data.dart';
 import '../models/month_remaining.dart';
 import '../models/transaction_item.dart';
 
@@ -50,6 +51,9 @@ abstract class ExpenseRepository {
 
   /// All transactions for a specific month (including goal savings), ordered by createdAt ASC (newest last)
   Future<List<TransactionItem>> getAllTransactionsForMonth(String yearMonth);
+
+  /// Individual debt movements (creations and payments) in [yearMonth], ordered chronologically.
+  Future<List<MonthExportDebtMovement>> getDebtMovementsForMonth(String yearMonth);
 
   /// The 3 most recent transactions ordered by createdAt DESC
   Future<List<TransactionItem>> getLast3Transactions();

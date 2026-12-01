@@ -13,6 +13,9 @@ class PdfExportService {
   static const PdfColor colorSecondaryText = PdfColor.fromInt(0xFF5F675F);
   static const PdfColor colorDividers = PdfColor.fromInt(0xFFE8E3D8);
   static const PdfColor colorCard = PdfColors.white;
+  static const PdfColor colorDebtNoticeBg = PdfColor.fromInt(0xFFFFF8E1);
+  static const PdfColor colorDebtNoticeBorder = PdfColor.fromInt(0xFFE6A23C);
+  static const PdfColor colorDebtNoticeTitle = PdfColor.fromInt(0xFF9A5B00);
 
   /// Generates the complete A4 PDF document bytes
   static Future<Uint8List> generate({
@@ -325,9 +328,16 @@ class PdfExportService {
               ),
             ],
 
-            // 5. Debt Movements Section (separate from expenses)
-            if (data.hasDebtMovement) ...[
-              if (data.transactions.isNotEmpty) pw.SizedBox(height: 16.0),
+            // 5. Debt Movements Section (starts on a dedicated page when preceded by expenses, with clear notice banner)
+            if (data.hasDebtMovement || data.debtMovements.isNotEmpty) ...[
+              if (data.categories.isNotEmpty || data.transactions.isNotEmpty)
+                pw.NewPage(),
+              _buildDebtNoticeBanner(
+                ttfBold: ttfBold,
+                ttfRegular: ttfRegular,
+                labels: labels,
+              ),
+              pw.SizedBox(height: 10.0),
               _buildSectionTitle(
                 ttfBold,
                 labels['debtMovementCardTitle'] ?? 'حركة الديون',
@@ -388,6 +398,48 @@ class PdfExportService {
         font: ttfBold,
         fontSize: 11.5,
         color: colorText,
+      ),
+    );
+  }
+
+  static pw.Widget _buildDebtNoticeBanner({
+    required pw.Font ttfBold,
+    required pw.Font ttfRegular,
+    required Map<String, String> labels,
+  }) {
+    final title = labels['exportDebtNoticeTitle'] ??
+        'تنبيه: القسم ده خاص بحركة الديون بس (ليا وعليا)';
+    final body = labels['exportDebtNoticeBody'] ??
+        'البيانات دي بتوضح الفلوس اللي سلّفتها أو استلفتها أو سدّدتها أو اتسدّدت لك بس، ومش محسوبة ضمن مصاريف الشهر.';
+
+    return pw.Container(
+      padding: const pw.EdgeInsets.symmetric(horizontal: 12.0, vertical: 10.0),
+      decoration: pw.BoxDecoration(
+        color: colorDebtNoticeBg,
+        borderRadius: const pw.BorderRadius.all(pw.Radius.circular(8.0)),
+        border: pw.Border.all(color: colorDebtNoticeBorder, width: 1.0),
+      ),
+      child: pw.Column(
+        crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+        children: [
+          pw.Text(
+            title,
+            style: pw.TextStyle(
+              font: ttfBold,
+              fontSize: 10.5,
+              color: colorDebtNoticeTitle,
+            ),
+          ),
+          pw.SizedBox(height: 3.0),
+          pw.Text(
+            body,
+            style: pw.TextStyle(
+              font: ttfRegular,
+              fontSize: 8.5,
+              color: colorText,
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -721,12 +773,17 @@ class PdfExportService {
         final desc = tx.note != null && tx.note!.isNotEmpty
             ? '${tx.description} (${tx.note})'
             : tx.description;
+        final categoryCell = tx.kind == 'income'
+            ? (labels['exportCategoryIncome'] ??
+                labels['exportTypeIncome'] ??
+                'دخل')
+            : tx.categoryName;
 
         return [
-          tx.dateText,
+          tx.dateText.replaceAll('/', '-'),
           tx.dayName,
           tx.timeText,
-          tx.categoryName,
+          categoryCell,
           desc,
           tx.typeText,
           formatMoney(tx.amount),
@@ -765,7 +822,22 @@ class PdfExportService {
     required Map<String, String> labels,
     required String Function(int, {bool forceSign}) formatSignedMoney,
   }) {
-    final rows = <List<String>>[
+    String movementTypeLabel(String kind) {
+      switch (kind) {
+        case 'debt_lent':
+          return labels['debtSummaryLent'] ?? 'سلّفت';
+        case 'debt_borrowed':
+          return labels['debtSummaryBorrowed'] ?? 'استلفت';
+        case 'debt_repaid':
+          return labels['debtSummaryRepaid'] ?? 'سدّدت';
+        case 'debt_received':
+          return labels['debtSummaryReceivedBack'] ?? 'اتسدّد لي';
+        default:
+          return kind;
+      }
+    }
+
+    final summaryRows = <List<String>>[
       if (data.debtLent > 0)
         [
           labels['debtSummaryLent'] ?? 'سلّفت',
@@ -792,31 +864,89 @@ class PdfExportService {
       ],
     ];
 
-    return pw.TableHelper.fromTextArray(
-      headerCount: 1,
-      headers: [
-        labels['exportColType'] ?? 'النوع',
-        labels['exportColAmount'] ?? 'المبلغ',
+    return pw.Column(
+      crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+      children: [
+        if (data.debtMovements.isNotEmpty) ...[
+          pw.TableHelper.fromTextArray(
+            headerCount: 1,
+            headers: [
+              labels['exportColDate'] ?? 'التاريخ',
+              labels['exportColType'] ?? 'النوع',
+              labels['exportColPersonName'] ?? 'الاسم',
+              labels['exportColAmount'] ?? 'المبلغ',
+            ],
+            data: data.debtMovements.map((m) {
+              return [
+                m.dateText.replaceAll('/', '-'),
+                movementTypeLabel(m.kind),
+                m.personName,
+                formatSignedMoney(m.signedAmount),
+              ];
+            }).toList(),
+            headerStyle: pw.TextStyle(
+              font: ttfBold,
+              fontSize: 8.5,
+              color: PdfColors.white,
+            ),
+            headerDecoration: const pw.BoxDecoration(color: colorDarkGreen),
+            headerPadding:
+                const pw.EdgeInsets.symmetric(horizontal: 6.0, vertical: 4.0),
+            cellPadding:
+                const pw.EdgeInsets.symmetric(horizontal: 6.0, vertical: 4.0),
+            cellStyle: pw.TextStyle(
+              font: ttfRegular,
+              fontSize: 8.5,
+              color: colorText,
+            ),
+            border: pw.TableBorder.all(color: colorDividers, width: 0.5),
+            cellAlignments: {
+              0: pw.Alignment.center,
+              1: pw.Alignment.centerRight,
+              2: pw.Alignment.centerRight,
+              3: pw.Alignment.center,
+            },
+          ),
+          pw.SizedBox(height: 8.0),
+        ],
+        pw.TableHelper.fromTextArray(
+          headerCount: 1,
+          headers: [
+            labels['exportColType'] ?? 'النوع',
+            labels['exportColAmount'] ?? 'المبلغ',
+          ],
+          data: summaryRows,
+          headerStyle: pw.TextStyle(
+            font: ttfBold,
+            fontSize: 8.5,
+            color: PdfColors.white,
+          ),
+          headerDecoration: const pw.BoxDecoration(color: colorDarkGreen),
+          headerPadding:
+              const pw.EdgeInsets.symmetric(horizontal: 6.0, vertical: 4.0),
+          cellPadding:
+              const pw.EdgeInsets.symmetric(horizontal: 6.0, vertical: 4.0),
+          cellStyle: pw.TextStyle(
+            font: ttfRegular,
+            fontSize: 8.5,
+            color: colorText,
+          ),
+          border: pw.TableBorder.all(color: colorDividers, width: 0.5),
+          cellAlignments: {
+            0: pw.Alignment.centerRight,
+            1: pw.Alignment.center,
+          },
+        ),
+        pw.SizedBox(height: 4.0),
+        pw.Text(
+          labels['exportDebtExcludedNote'] ?? 'مش محسوب ضمن المصاريف',
+          style: pw.TextStyle(
+            font: ttfRegular,
+            fontSize: 8.0,
+            color: colorSecondaryText,
+          ),
+        ),
       ],
-      data: rows,
-      headerStyle: pw.TextStyle(
-        font: ttfBold,
-        fontSize: 8.5,
-        color: PdfColors.white,
-      ),
-      headerDecoration: const pw.BoxDecoration(color: colorDarkGreen),
-      headerPadding: const pw.EdgeInsets.symmetric(horizontal: 6.0, vertical: 4.0),
-      cellPadding: const pw.EdgeInsets.symmetric(horizontal: 6.0, vertical: 4.0),
-      cellStyle: pw.TextStyle(
-        font: ttfRegular,
-        fontSize: 8.5,
-        color: colorText,
-      ),
-      border: pw.TableBorder.all(color: colorDividers, width: 0.5),
-      cellAlignments: {
-        0: pw.Alignment.centerRight,
-        1: pw.Alignment.center,
-      },
     );
   }
 

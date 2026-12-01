@@ -216,5 +216,141 @@
   "debtSummaryRepaid": "Repaid",
   "debtSummaryReceivedBack": "Received back",
   "debtSummaryNet": "Net",
-  "monthMoneySummaryTitle": "Your Money This Month"
+  "monthMoneySummaryTitle": "Your Money This Month",
+  "expectedIncomeSwitchSubscriptions": "Subscriptions",
+  "expectedIncomeSwitchExpectedIncome": "Expected Income",
+  "expectedIncomeYearExpectedTitle": "Expected in {year}",
+  "@expectedIncomeYearExpectedTitle": {
+    "placeholders": {
+      "year": {
+        "type": "String"
+      }
+    }
+  },
+  "expectedIncomeSourcesCount": "{count} sources",
+  "@expectedIncomeSourcesCount": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "expectedIncomeSourcesCountOne": "1 source",
+  "expectedIncomePlanningNote": "For planning only. Remaining won't change until you tap \"Received\".",
+  "expectedIncomeComingSoon": "Coming Soon",
+  "expectedIncomeReceivedButton": "Received",
+  "expectedIncomeAddButton": "+ Add Expected Income",
+  "expectedIncomeNewTitle": "New Expected Income",
+  "expectedIncomeEditTitle": "Edit Expected Income",
+  "expectedIncomeNameLabel": "Name",
+  "expectedIncomeNameHint": "e.g. Apartment rent",
+  "expectedIncomeAmountLabel": "Amount",
+  "expectedIncomeFrequencyLabel": "Repeats every",
+  "expectedIncomeFreqMonthly": "Monthly",
+  "expectedIncomeFreqQuarterly": "Every 3 months",
+  "expectedIncomeFreqSemiannual": "Every 6 months",
+  "expectedIncomeFreqYearly": "Yearly",
+  "expectedIncomeFreqOnce": "Once",
+  "expectedIncomeFirstDueLabel": "First due date",
+  "expectedIncomeRemindMe": "Remind me",
+  "expectedIncomeRemindOptional": "Optional, you can turn it off",
+  "expectedIncomeOffsetOnDay": "On due day",
+  "expectedIncomeOffsetOneDay": "1 day before",
+  "expectedIncomeOffsetThreeDays": "3 days before",
+  "expectedIncomeMenuEdit": "Edit",
+  "expectedIncomeMenuSkip": "Skip this time",
+  "expectedIncomeMenuDelete": "Delete",
+  "expectedIncomeOverdueOneDay": "1 day overdue",
+  "expectedIncomeOverdueTwoDays": "2 days overdue",
+  "expectedIncomeOverdueFewDays": "{days} days overdue",
+  "@expectedIncomeOverdueFewDays": {
+    "placeholders": {
+      "days": {
+        "type": "String"
+      }
+    }
+  },
+  "expectedIncomeOverdueManyDays": "{days} days overdue",
+  "@expectedIncomeOverdueManyDays": {
+    "placeholders": {
+      "days": {
+        "type": "String"
+      }
+    }
+  },
+  "expectedIncomeDueToday": "Today",
+  "expectedIncomeDueTomorrow": "Tomorrow",
+  "expectedIncomeDueInDays": "In {days} days",
+  "@expectedIncomeDueInDays": {
+    "placeholders": {
+      "days": {
+        "type": "String"
+      }
+    }
+  },
+  "expectedIncomeReceiveDateLabel": "Received date",
+  "expectedIncomeRemainingPreview": "Remaining will go from {fromAmount} to {toAmount}",
+  "@expectedIncomeRemainingPreview": {
+    "placeholders": {
+      "fromAmount": {
+        "type": "String"
+      },
+      "toAmount": {
+        "type": "String"
+      }
+    }
+  },
+  "expectedIncomeConfirmReceive": "Confirm Receipt",
+  "expectedIncomeNotYet": "Not yet",
+  "expectedIncomeEmptyTitle": "Plan your expected income",
+  "expectedIncomeEmptySubtitle": "Track upcoming rents or payments across the year without affecting your remaining balance until received.",
+  "expectedIncomeDeleteTitle": "Delete expected income?",
+  "expectedIncomeDeleteMessage": "Only future occurrences will be removed. Any income already recorded will remain untouched.",
+  "expectedIncomeLockedMessage": "This transaction comes from Expected Income. Go to Appointments to manage it.",
+  "expectedIncomeGoToAppointments": "Go to Appointments",
+  "expectedIncomeReceivedSectionTitle": "Received",
+  "expectedIncomeArchiveSectionTitle": "Year Archive",
+  "expectedIncomeSkippedBadge": "Skipped",
+  "expectedIncomeReceivedSuccess": "Recorded receipt for {name}",
+  "@expectedIncomeReceivedSuccess": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "expectedIncomeNameRequired": "Please enter a name",
+  "expectedIncomeAmountRequired": "Please enter a valid amount",
+  "expectedIncomeComingInMonth": "Coming in {monthName}",
+  "@expectedIncomeComingInMonth": {
+    "placeholders": {
+      "monthName": {
+        "type": "String"
+      }
+    }
+  },
+  "exportCategoryIncome": "Income",
+  "exportColPersonName": "Name",
+  "exportDebtExcludedNote": "Not included in expenses",
+  "exportDebtNoticeTitle": "Notice: Debt Movements Section Only (Owed & Owe)",
+  "exportDebtNoticeBody": "This section shows money you lent, borrowed, repaid, or received back only, and is excluded from monthly expenses.",
+  "monthDebtSubtitleOne": "1 movement · Not included in total expenses",
+  "monthDebtSubtitleTwo": "2 movements · Not included in total expenses",
+  "monthDebtSubtitleFew": "{count} movements · Not included in total expenses",
+  "@monthDebtSubtitleFew": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "monthDebtSubtitleMany": "{count} movements · Not included in total expenses",
+  "@monthDebtSubtitleMany": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "monthDebtOpenDebtsButton": "Open Debts Page"
 }

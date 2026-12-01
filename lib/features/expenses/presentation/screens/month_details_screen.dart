@@ -21,7 +21,7 @@ import '../../domain/models/category_item.dart';
 import '../../domain/models/month_export_data.dart';
 import '../../../shell/presentation/providers/tab_provider.dart';
 import '../providers/expense_providers.dart';
-import '../widgets/month_debt_summary_cards.dart';
+import '../widgets/month_debt_movements_row.dart';
 import '../widgets/month_expenses_chart.dart';
 
 class _PdfIsolateArgs {
@@ -114,7 +114,12 @@ class _MonthDetailsScreenState extends ConsumerState<MonthDetailsScreen> {
       'exportColAmount': l10n.exportColAmount,
       'exportTypeExpense': l10n.exportTypeExpense,
       'exportTypeIncome': l10n.exportTypeIncome,
+      'exportCategoryIncome': l10n.exportCategoryIncome,
       'exportTypeSaving': l10n.exportTypeSaving,
+      'exportColPersonName': l10n.exportColPersonName,
+      'exportDebtExcludedNote': l10n.exportDebtExcludedNote,
+      'exportDebtNoticeTitle': l10n.exportDebtNoticeTitle,
+      'exportDebtNoticeBody': l10n.exportDebtNoticeBody,
       'exportPageOf': l10n.exportPageOf('{current}', '{total}'),
       'daySaturday': l10n.daySaturday,
       'daySunday': l10n.daySunday,
@@ -454,6 +459,7 @@ class _MonthDetailsScreenState extends ConsumerState<MonthDetailsScreen> {
         typeIncomeLabel: l10n.exportTypeIncome,
         typeSavingLabel: l10n.exportTypeSaving,
         monthTitle: pageTitle,
+        categoryIncomeLabel: l10n.exportCategoryIncome,
       );
 
       if (!mounted) return;
@@ -884,24 +890,19 @@ class _MonthDetailsScreenState extends ConsumerState<MonthDetailsScreen> {
 
                     const SizedBox(height: 16.0),
 
-                    // Debt movements & month money summary cards (read-only)
-                    if (monthRemainingAsync.value != null) ...[
-                      if (monthRemainingAsync.value!.hasDebtMovement) ...[
-                        MonthDebtMovementsCard(
-                          remaining: monthRemainingAsync.value!,
-                          onTap: () {
-                            ref.read(tabIndexProvider.notifier).selectTab(3);
-                            if (context.canPop()) {
-                              context.pop();
-                            } else {
-                              context.go('/main');
-                            }
-                          },
-                        ),
-                        const SizedBox(height: 16.0),
-                      ],
-                      MonthMoneySummaryCard(
+                    // Debt movements expandable row-card (hidden when month has no debt movement)
+                    if (monthRemainingAsync.value != null &&
+                        monthRemainingAsync.value!.hasDebtMovement) ...[
+                      MonthDebtMovementsRow(
                         remaining: monthRemainingAsync.value!,
+                        onOpenDebts: () {
+                          ref.read(tabIndexProvider.notifier).selectTab(3);
+                          if (context.canPop()) {
+                            context.pop();
+                          } else {
+                            context.go('/main');
+                          }
+                        },
                       ),
                       const SizedBox(height: 16.0),
                     ],

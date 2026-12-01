@@ -14,6 +14,7 @@ class BuildMonthExportDataUseCase {
     required String typeIncomeLabel,
     required String typeSavingLabel,
     required String monthTitle,
+    String? categoryIncomeLabel,
   }) async {
     // 1. Fetch MonthRemaining
     final remaining = await _repository.getRemainingOfMonth(yearMonth);
@@ -26,7 +27,12 @@ class BuildMonthExportDataUseCase {
     // 3. Fetch all transactions (ordered oldest first)
     final transactions = await _repository.getAllTransactionsForMonth(yearMonth);
 
-    if (transactions.isEmpty && !remaining.hasDebtMovement) {
+    // 4. Fetch individual debt movements for the month
+    final debtMovements = await _repository.getDebtMovementsForMonth(yearMonth);
+
+    if (transactions.isEmpty &&
+        !remaining.hasDebtMovement &&
+        debtMovements.isEmpty) {
       return null;
     }
 
@@ -86,8 +92,9 @@ class BuildMonthExportDataUseCase {
         dateText: dateText,
         dayName: formatDayName(local),
         timeText: formatTime(local),
-        categoryName:
-            tx.category?.name ?? (tx.kind == 'saving' ? 'تحويش' : 'أخرى'),
+        categoryName: tx.kind == 'income'
+            ? (categoryIncomeLabel ?? typeIncomeLabel)
+            : (tx.category?.name ?? (tx.kind == 'saving' ? 'تحويش' : 'أخرى')),
         categoryColorHex: tx.category?.color ?? '#4E8B7A',
         description: tx.description,
         note: tx.note,
@@ -114,6 +121,7 @@ class BuildMonthExportDataUseCase {
       categories: categories,
       dailyExpenses: dailyExpenses,
       transactions: exportTransactions,
+      debtMovements: debtMovements,
     );
   }
 }

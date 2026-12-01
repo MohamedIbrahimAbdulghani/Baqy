@@ -60,6 +60,22 @@ class MonthExportTransaction {
   });
 }
 
+class MonthExportDebtMovement {
+  final DateTime date;
+  final String dateText;
+  final String kind; // 'debt_lent' | 'debt_borrowed' | 'debt_repaid' | 'debt_received'
+  final String personName;
+  final int signedAmount; // integer piastres (+ for borrowed/received, - for lent/repaid)
+
+  const MonthExportDebtMovement({
+    required this.date,
+    required this.dateText,
+    required this.kind,
+    required this.personName,
+    required this.signedAmount,
+  });
+}
+
 class MonthExportData {
   final String yearMonth;
   final String monthTitle;
@@ -77,6 +93,7 @@ class MonthExportData {
   final List<MonthExportCategory> categories;
   final List<MonthExportDay> dailyExpenses;
   final List<MonthExportTransaction> transactions;
+  final List<MonthExportDebtMovement> debtMovements;
 
   const MonthExportData({
     required this.yearMonth,
@@ -95,6 +112,7 @@ class MonthExportData {
     required this.categories,
     required this.dailyExpenses,
     required this.transactions,
+    this.debtMovements = const [],
   });
 
   int get effectiveMonthMoney => monthMoney > 0 ? monthMoney : (budget + income);
