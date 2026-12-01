@@ -209,5 +209,12 @@
       }
     }
   },
-  "debtLockedMessage": "المعاملة دي مسجّلة كدين، لإدارتها روح لصفحة الديون"
+  "debtLockedMessage": "المعاملة دي مسجّلة كدين، لإدارتها روح لصفحة الديون",
+  "debtMovementCardTitle": "حركة الديون",
+  "debtSummaryLent": "سلّفت",
+  "debtSummaryBorrowed": "استلفت",
+  "debtSummaryRepaid": "سدّدت",
+  "debtSummaryReceivedBack": "اتسدّد لي",
+  "debtSummaryNet": "الصافي",
+  "monthMoneySummaryTitle": "فلوسك الشهر ده"
 }

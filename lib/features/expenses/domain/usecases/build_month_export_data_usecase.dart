@@ -26,7 +26,7 @@ class BuildMonthExportDataUseCase {
     // 3. Fetch all transactions (ordered oldest first)
     final transactions = await _repository.getAllTransactionsForMonth(yearMonth);
 
-    if (transactions.isEmpty) {
+    if (transactions.isEmpty && !remaining.hasDebtMovement) {
       return null;
     }
 
@@ -102,8 +102,13 @@ class BuildMonthExportDataUseCase {
       monthTitle: monthTitle,
       budget: remaining.budget,
       income: remaining.income,
+      monthMoney: remaining.monthMoney,
       expenses: remaining.expenses,
       remaining: remaining.remaining,
+      debtLent: remaining.debtLent,
+      debtBorrowed: remaining.debtBorrowed,
+      debtRepaidByMe: remaining.debtRepaidByMe,
+      debtReceivedBack: remaining.debtReceivedBack,
       operationsCount: transactions.length,
       createdAt: DateTime.now(),
       categories: categories,

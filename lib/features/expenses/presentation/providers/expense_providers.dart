@@ -345,6 +345,16 @@ final previousMonthRemainingProvider = FutureProvider.autoDispose.family<MonthRe
   }
 });
 
+/// Fetches remaining budget, expenses, and debt cash-flow summary for a given yearMonth.
+final monthRemainingForMonthProvider = FutureProvider.autoDispose.family<MonthRemaining, String>((
+  ref,
+  yearMonth,
+) async {
+  ref.watch(databaseChangesProvider);
+  final useCase = ref.watch(getMonthRemainingUseCaseProvider);
+  return useCase(yearMonth);
+});
+
 /// Last 3 transactions for the currently selected month
 final recentTransactionsProvider = FutureProvider.autoDispose<List<TransactionItem>>((
   ref,

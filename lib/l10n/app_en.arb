@@ -209,5 +209,12 @@
       }
     }
   },
-  "debtLockedMessage": "This transaction is recorded as a debt, go to the debts page to manage it"
+  "debtLockedMessage": "This transaction is recorded as a debt, go to the debts page to manage it",
+  "debtMovementCardTitle": "Debt Movements",
+  "debtSummaryLent": "Lent",
+  "debtSummaryBorrowed": "Borrowed",
+  "debtSummaryRepaid": "Repaid",
+  "debtSummaryReceivedBack": "Received back",
+  "debtSummaryNet": "Net",
+  "monthMoneySummaryTitle": "Your Money This Month"
 }

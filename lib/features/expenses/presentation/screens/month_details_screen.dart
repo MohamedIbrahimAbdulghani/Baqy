@@ -19,7 +19,9 @@ import '../../data/services/pdf_export_service.dart';
 import '../../domain/models/category_details_args.dart';
 import '../../domain/models/category_item.dart';
 import '../../domain/models/month_export_data.dart';
+import '../../../shell/presentation/providers/tab_provider.dart';
 import '../providers/expense_providers.dart';
+import '../widgets/month_debt_summary_cards.dart';
 import '../widgets/month_expenses_chart.dart';
 
 class _PdfIsolateArgs {
@@ -121,6 +123,16 @@ class _MonthDetailsScreenState extends ConsumerState<MonthDetailsScreen> {
       'dayWednesday': l10n.dayWednesday,
       'dayThursday': l10n.dayThursday,
       'dayFriday': l10n.dayFriday,
+      'debtMovementCardTitle': l10n.debtMovementCardTitle,
+      'debtSummaryLent': l10n.debtSummaryLent,
+      'debtSummaryBorrowed': l10n.debtSummaryBorrowed,
+      'debtSummaryRepaid': l10n.debtSummaryRepaid,
+      'debtSummaryReceivedBack': l10n.debtSummaryReceivedBack,
+      'debtSummaryNet': l10n.debtSummaryNet,
+      'monthMoneySummaryTitle': l10n.monthMoneySummaryTitle,
+      'totalBudget': l10n.totalBudget,
+      'spent': l10n.spent,
+      'remaining': l10n.remaining,
     };
   }
 
@@ -446,7 +458,8 @@ class _MonthDetailsScreenState extends ConsumerState<MonthDetailsScreen> {
 
       if (!mounted) return;
 
-      if (exportData == null || exportData.transactions.isEmpty) {
+      if (exportData == null ||
+          (exportData.transactions.isEmpty && !exportData.hasDebtMovement)) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
@@ -717,6 +730,8 @@ class _MonthDetailsScreenState extends ConsumerState<MonthDetailsScreen> {
 
     final monthTotalsAsync =
         ref.watch(monthCategoryTotalsProvider(_currentYearMonth));
+    final monthRemainingAsync =
+        ref.watch(monthRemainingForMonthProvider(_currentYearMonth));
     final dayTotalsAsync =
         ref.watch(dayCategoryTotalsProvider(_selectedDay));
     final hasExpensesBeforeAsync =
@@ -794,6 +809,7 @@ class _MonthDetailsScreenState extends ConsumerState<MonthDetailsScreen> {
                   onRefresh: () async {
                     ref.invalidate(databaseChangesProvider);
                     ref.invalidate(monthCategoryTotalsProvider(_currentYearMonth));
+                    ref.invalidate(monthRemainingForMonthProvider(_currentYearMonth));
                     ref.invalidate(dayCategoryTotalsProvider(_selectedDay));
                     ref.invalidate(currentMonthRemainingProvider);
                   },
@@ -867,6 +883,28 @@ class _MonthDetailsScreenState extends ConsumerState<MonthDetailsScreen> {
                     ),
 
                     const SizedBox(height: 16.0),
+
+                    // Debt movements & month money summary cards (read-only)
+                    if (monthRemainingAsync.value != null) ...[
+                      if (monthRemainingAsync.value!.hasDebtMovement) ...[
+                        MonthDebtMovementsCard(
+                          remaining: monthRemainingAsync.value!,
+                          onTap: () {
+                            ref.read(tabIndexProvider.notifier).selectTab(3);
+                            if (context.canPop()) {
+                              context.pop();
+                            } else {
+                              context.go('/main');
+                            }
+                          },
+                        ),
+                        const SizedBox(height: 16.0),
+                      ],
+                      MonthMoneySummaryCard(
+                        remaining: monthRemainingAsync.value!,
+                      ),
+                      const SizedBox(height: 16.0),
+                    ],
 
                     // 2. Day Selector Card: Previous Arrow (right), Day in Middle, Next Arrow (left)
                     Container(

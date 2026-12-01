@@ -925,6 +925,48 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'المعاملة دي مسجّلة كدين، لإدارتها روح لصفحة الديون'**
   String get debtLockedMessage;
+
+  /// No description provided for @debtMovementCardTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'حركة الديون'**
+  String get debtMovementCardTitle;
+
+  /// No description provided for @debtSummaryLent.
+  ///
+  /// In ar, this message translates to:
+  /// **'سلّفت'**
+  String get debtSummaryLent;
+
+  /// No description provided for @debtSummaryBorrowed.
+  ///
+  /// In ar, this message translates to:
+  /// **'استلفت'**
+  String get debtSummaryBorrowed;
+
+  /// No description provided for @debtSummaryRepaid.
+  ///
+  /// In ar, this message translates to:
+  /// **'سدّدت'**
+  String get debtSummaryRepaid;
+
+  /// No description provided for @debtSummaryReceivedBack.
+  ///
+  /// In ar, this message translates to:
+  /// **'اتسدّد لي'**
+  String get debtSummaryReceivedBack;
+
+  /// No description provided for @debtSummaryNet.
+  ///
+  /// In ar, this message translates to:
+  /// **'الصافي'**
+  String get debtSummaryNet;
+
+  /// No description provided for @monthMoneySummaryTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'فلوسك الشهر ده'**
+  String get monthMoneySummaryTitle;
 }
 
 class _AppLocalizationsDelegate

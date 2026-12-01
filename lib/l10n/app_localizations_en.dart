@@ -450,4 +450,25 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get debtLockedMessage =>
       'This transaction is recorded as a debt, go to the debts page to manage it';
+
+  @override
+  String get debtMovementCardTitle => 'Debt Movements';
+
+  @override
+  String get debtSummaryLent => 'Lent';
+
+  @override
+  String get debtSummaryBorrowed => 'Borrowed';
+
+  @override
+  String get debtSummaryRepaid => 'Repaid';
+
+  @override
+  String get debtSummaryReceivedBack => 'Received back';
+
+  @override
+  String get debtSummaryNet => 'Net';
+
+  @override
+  String get monthMoneySummaryTitle => 'Your Money This Month';
 }

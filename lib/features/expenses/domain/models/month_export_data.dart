@@ -65,8 +65,13 @@ class MonthExportData {
   final String monthTitle;
   final int budget; // integer piastres
   final int income; // integer piastres
+  final int monthMoney; // integer piastres: budget + income
   final int expenses; // integer piastres
   final int remaining; // integer piastres
+  final int debtLent; // integer piastres
+  final int debtBorrowed; // integer piastres
+  final int debtRepaidByMe; // integer piastres
+  final int debtReceivedBack; // integer piastres
   final int operationsCount;
   final DateTime createdAt;
   final List<MonthExportCategory> categories;
@@ -78,12 +83,28 @@ class MonthExportData {
     required this.monthTitle,
     required this.budget,
     required this.income,
+    this.monthMoney = 0,
     required this.expenses,
     required this.remaining,
+    this.debtLent = 0,
+    this.debtBorrowed = 0,
+    this.debtRepaidByMe = 0,
+    this.debtReceivedBack = 0,
     required this.operationsCount,
     required this.createdAt,
     required this.categories,
     required this.dailyExpenses,
     required this.transactions,
   });
+
+  int get effectiveMonthMoney => monthMoney > 0 ? monthMoney : (budget + income);
+
+  int get debtNet =>
+      debtBorrowed - debtRepaidByMe - debtLent + debtReceivedBack;
+
+  bool get hasDebtMovement =>
+      debtLent > 0 ||
+      debtBorrowed > 0 ||
+      debtRepaidByMe > 0 ||
+      debtReceivedBack > 0;
 }

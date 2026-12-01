@@ -1031,6 +1031,10 @@ class ExpenseRepositoryImpl implements ExpenseRepository {
       expenses: expenses,
       remaining: remaining,
       goalSavings: goalSavings,
+      debtLent: lent,
+      debtBorrowed: borrowed,
+      debtRepaidByMe: repaidByMe,
+      debtReceivedBack: receivedBack,
     );
   }
 

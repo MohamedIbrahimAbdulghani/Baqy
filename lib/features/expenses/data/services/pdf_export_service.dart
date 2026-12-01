@@ -49,6 +49,17 @@ class PdfExportService {
       return n.toString();
     }
 
+    String formatSignedMoney(int piastres, {bool forceSign = true}) {
+      final absPounds = piastres.abs() ~/ 100;
+      final currency = labels['currencyEgp'] ?? 'جنيه';
+      final numberText =
+          isArabic ? _toArabicDigits(absPounds.toString()) : absPounds.toString();
+      final sign = piastres > 0
+          ? (forceSign ? '+' : '')
+          : (piastres < 0 ? '-' : '');
+      return '$sign$numberText $currency';
+    }
+
     pdf.addPage(
       pw.MultiPage(
         pageFormat: PdfPageFormat.a4,
@@ -147,7 +158,9 @@ class PdfExportService {
                 crossAxisAlignment: pw.CrossAxisAlignment.stretch,
                 children: [
                   pw.Text(
-                    labels['exportSummaryTitle'] ?? 'ملخص الشهر',
+                    labels['monthMoneySummaryTitle'] ??
+                        labels['exportSummaryTitle'] ??
+                        'فلوسك الشهر ده',
                     style: pw.TextStyle(
                       font: ttfBold,
                       fontSize: 13.0,
@@ -161,30 +174,33 @@ class PdfExportService {
                       _buildSummaryItem(
                         ttfBold,
                         ttfRegular,
-                        labels['exportTotalExpenses'] ?? 'إجمالي المصاريف',
-                        formatMoney(data.expenses),
+                        labels['totalBudget'] ?? 'الميزانية',
+                        formatMoney(data.effectiveMonthMoney),
                         colorText,
                       ),
-                      if (data.income > 0)
+                      _buildSummaryItem(
+                        ttfBold,
+                        ttfRegular,
+                        labels['spent'] ?? 'صرفت',
+                        data.expenses > 0
+                            ? formatSignedMoney(-data.expenses)
+                            : formatMoney(0),
+                        colorText,
+                      ),
+                      if (data.hasDebtMovement)
                         _buildSummaryItem(
                           ttfBold,
                           ttfRegular,
-                          labels['exportTotalIncome'] ?? 'إجمالي الدخل',
-                          formatMoney(data.income),
-                          colorGreen,
-                        ),
-                      if (data.budget > 0)
-                        _buildSummaryItem(
-                          ttfBold,
-                          ttfRegular,
-                          labels['exportMonthBudget'] ?? 'ميزانية الشهر',
-                          formatMoney(data.budget),
-                          colorText,
+                          labels['debtMovementCardTitle'] ?? 'حركة الديون',
+                          formatSignedMoney(data.debtNet),
+                          data.debtNet >= 0 ? colorDarkGreen : PdfColors.red800,
                         ),
                       _buildSummaryItem(
                         ttfBold,
                         ttfRegular,
-                        labels['exportRemainingAmount'] ?? 'المبلغ المتبقي',
+                        labels['remaining'] ??
+                            labels['exportRemainingAmount'] ??
+                            'المتبقي',
                         formatMoney(data.remaining),
                         data.remaining >= 0 ? colorDarkGreen : PdfColors.red800,
                       ),
@@ -294,18 +310,37 @@ class PdfExportService {
             ],
 
             // 4. Operations Table
-            _buildSectionTitle(
-              ttfBold,
-              labels['exportSheetOperations'] ?? 'العمليات',
-            ),
-            pw.SizedBox(height: 6.0),
-            _buildOperationsTable(
-              transactions: data.transactions,
-              ttfBold: ttfBold,
-              ttfRegular: ttfRegular,
-              labels: labels,
-              formatMoney: formatMoney,
-            ),
+            if (data.transactions.isNotEmpty) ...[
+              _buildSectionTitle(
+                ttfBold,
+                labels['exportSheetOperations'] ?? 'العمليات',
+              ),
+              pw.SizedBox(height: 6.0),
+              _buildOperationsTable(
+                transactions: data.transactions,
+                ttfBold: ttfBold,
+                ttfRegular: ttfRegular,
+                labels: labels,
+                formatMoney: formatMoney,
+              ),
+            ],
+
+            // 5. Debt Movements Section (separate from expenses)
+            if (data.hasDebtMovement) ...[
+              if (data.transactions.isNotEmpty) pw.SizedBox(height: 16.0),
+              _buildSectionTitle(
+                ttfBold,
+                labels['debtMovementCardTitle'] ?? 'حركة الديون',
+              ),
+              pw.SizedBox(height: 6.0),
+              _buildDebtMovementsTable(
+                data: data,
+                ttfBold: ttfBold,
+                ttfRegular: ttfRegular,
+                labels: labels,
+                formatSignedMoney: formatSignedMoney,
+              ),
+            ],
           ];
         },
       ),
@@ -719,6 +754,68 @@ class PdfExportService {
         4: pw.Alignment.centerRight,
         5: pw.Alignment.center,
         6: pw.Alignment.center,
+      },
+    );
+  }
+
+  static pw.Widget _buildDebtMovementsTable({
+    required MonthExportData data,
+    required pw.Font ttfBold,
+    required pw.Font ttfRegular,
+    required Map<String, String> labels,
+    required String Function(int, {bool forceSign}) formatSignedMoney,
+  }) {
+    final rows = <List<String>>[
+      if (data.debtLent > 0)
+        [
+          labels['debtSummaryLent'] ?? 'سلّفت',
+          formatSignedMoney(-data.debtLent),
+        ],
+      if (data.debtBorrowed > 0)
+        [
+          labels['debtSummaryBorrowed'] ?? 'استلفت',
+          formatSignedMoney(data.debtBorrowed),
+        ],
+      if (data.debtRepaidByMe > 0)
+        [
+          labels['debtSummaryRepaid'] ?? 'سدّدت',
+          formatSignedMoney(-data.debtRepaidByMe),
+        ],
+      if (data.debtReceivedBack > 0)
+        [
+          labels['debtSummaryReceivedBack'] ?? 'اتسدّد لي',
+          formatSignedMoney(data.debtReceivedBack),
+        ],
+      [
+        labels['debtSummaryNet'] ?? 'الصافي',
+        formatSignedMoney(data.debtNet),
+      ],
+    ];
+
+    return pw.TableHelper.fromTextArray(
+      headerCount: 1,
+      headers: [
+        labels['exportColType'] ?? 'النوع',
+        labels['exportColAmount'] ?? 'المبلغ',
+      ],
+      data: rows,
+      headerStyle: pw.TextStyle(
+        font: ttfBold,
+        fontSize: 8.5,
+        color: PdfColors.white,
+      ),
+      headerDecoration: const pw.BoxDecoration(color: colorDarkGreen),
+      headerPadding: const pw.EdgeInsets.symmetric(horizontal: 6.0, vertical: 4.0),
+      cellPadding: const pw.EdgeInsets.symmetric(horizontal: 6.0, vertical: 4.0),
+      cellStyle: pw.TextStyle(
+        font: ttfRegular,
+        fontSize: 8.5,
+        color: colorText,
+      ),
+      border: pw.TableBorder.all(color: colorDividers, width: 0.5),
+      cellAlignments: {
+        0: pw.Alignment.centerRight,
+        1: pw.Alignment.center,
       },
     );
   }

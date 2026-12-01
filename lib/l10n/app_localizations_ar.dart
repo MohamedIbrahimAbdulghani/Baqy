@@ -447,4 +447,25 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get debtLockedMessage =>
       'المعاملة دي مسجّلة كدين، لإدارتها روح لصفحة الديون';
+
+  @override
+  String get debtMovementCardTitle => 'حركة الديون';
+
+  @override
+  String get debtSummaryLent => 'سلّفت';
+
+  @override
+  String get debtSummaryBorrowed => 'استلفت';
+
+  @override
+  String get debtSummaryRepaid => 'سدّدت';
+
+  @override
+  String get debtSummaryReceivedBack => 'اتسدّد لي';
+
+  @override
+  String get debtSummaryNet => 'الصافي';
+
+  @override
+  String get monthMoneySummaryTitle => 'فلوسك الشهر ده';
 }
