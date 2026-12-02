@@ -17,12 +17,14 @@ part 'app_database.g.dart';
   DebtPayments,
   ExpectedIncomePlans,
   ExpectedIncomeReceipts,
+  Gamaeyas,
+  GamaeyaPayments,
 ])
 class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? e]) : super(e ?? openEncryptedConnection());
 
   @override
-  int get schemaVersion => 10;
+  int get schemaVersion => 11;
 
   static const List<({String name, String icon, String color, int sortOrder})>
       defaultCategoryDefinitions = [
@@ -49,6 +51,7 @@ class AppDatabase extends _$AppDatabase {
     (name: 'استثمار وادخار', icon: 'investment', color: '#3D7A68', sortOrder: 21),
     (name: 'ديون وأقساط', icon: 'debts', color: '#C0644B', sortOrder: 22),
     (name: 'أخرى', icon: 'other', color: '#9A9488', sortOrder: 23),
+    (name: 'جمعيات', icon: 'savings', color: '#2A9D8F', sortOrder: 24),
   ];
 
   @override
@@ -363,6 +366,18 @@ class AppDatabase extends _$AppDatabase {
           }
         }
 
+        if (from < 11) {
+          if (kDebugMode) {
+            debugPrint('[DB_DEBUG] onUpgrade (v10->v11): creating gamaeyas and gamaeya_payments tables');
+          }
+          if (!await tableExists('gamaeyas')) {
+            await m.createTable(gamaeyas);
+          }
+          if (!await tableExists('gamaeya_payments')) {
+            await m.createTable(gamaeyaPayments);
+          }
+        }
+
         if (kDebugMode) {
           debugPrint('[DB_DEBUG] onUpgrade: finished migration successfully in ${sw.elapsedMilliseconds}ms');
         }
@@ -417,6 +432,8 @@ class AppDatabase extends _$AppDatabase {
   /// Child tables referencing parent tables via foreign keys are deleted first.
   Future<void> clearAllData() async {
     await transaction(() async {
+      await delete(gamaeyaPayments).go();
+      await delete(gamaeyas).go();
       await delete(expectedIncomeReceipts).go();
       await delete(expectedIncomePlans).go();
       await delete(debtPayments).go();

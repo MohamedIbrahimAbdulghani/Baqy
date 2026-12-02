@@ -115,6 +115,8 @@ class BackupRepositoryImpl implements BackupRepository {
     'debt_payments',
     'expected_income_plans',
     'expected_income_receipts',
+    'gamaeyas',
+    'gamaeya_payments',
   ];
 
   BackupRepositoryImpl(this._remoteDataSource);
@@ -170,6 +172,16 @@ class BackupRepositoryImpl implements BackupRepository {
         .getSingle();
     if ((expectedIncomeRow.data['c'] as num? ?? 0) > 0) return true;
 
+    final gamaeyasRow = await db
+        .customSelect('SELECT COUNT(*) AS c FROM gamaeyas;')
+        .getSingle();
+    if ((gamaeyasRow.data['c'] as num? ?? 0) > 0) return true;
+
+    final gamaeyaPaymentsRow = await db
+        .customSelect('SELECT COUNT(*) AS c FROM gamaeya_payments;')
+        .getSingle();
+    if ((gamaeyaPaymentsRow.data['c'] as num? ?? 0) > 0) return true;
+
     final rulesRow = await db
         .customSelect('SELECT COUNT(*) AS c FROM user_rules;')
         .getSingle();
@@ -187,8 +199,9 @@ class BackupRepositoryImpl implements BackupRepository {
         .customSelect('SELECT COUNT(*) AS c FROM categories;')
         .getSingle();
     if ((allCats.data['c'] as num? ?? 0) !=
-        AppDatabase.defaultCategoryDefinitions.length)
+        AppDatabase.defaultCategoryDefinitions.length) {
       return true;
+    }
 
     return false;
   }
@@ -309,6 +322,8 @@ class BackupRepositoryImpl implements BackupRepository {
     // 2. Perform restore in ONE database transaction
     await db.transaction(() async {
       // Delete in topological dependency order (children first)
+      await db.customStatement('DELETE FROM gamaeya_payments;');
+      await db.customStatement('DELETE FROM gamaeyas;');
       await db.customStatement('DELETE FROM expected_income_receipts;');
       await db.customStatement('DELETE FROM expected_income_plans;');
       await db.customStatement('DELETE FROM debt_payments;');
@@ -334,6 +349,8 @@ class BackupRepositoryImpl implements BackupRepository {
         'debt_payments',
         'expected_income_plans',
         'expected_income_receipts',
+        'gamaeyas',
+        'gamaeya_payments',
       ];
 
       for (final tableName in insertOrder) {
@@ -427,6 +444,8 @@ class BackupRepositoryImpl implements BackupRepository {
       TableUpdate.onTable(db.debtPayments),
       TableUpdate.onTable(db.expectedIncomePlans),
       TableUpdate.onTable(db.expectedIncomeReceipts),
+      TableUpdate.onTable(db.gamaeyas),
+      TableUpdate.onTable(db.gamaeyaPayments),
     });
 
     // 4. Reschedule all reminders and debts notifications with existing notification code

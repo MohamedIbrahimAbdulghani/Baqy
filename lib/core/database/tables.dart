@@ -126,3 +126,29 @@ class ExpectedIncomeReceipts extends Table {
   IntColumn get transactionId => integer().nullable().references(Transactions, #id)();
 }
 
+@DataClassName('GamaeyaData')
+class Gamaeyas extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get name => text()();
+  RealColumn get monthlyAmount => real()();
+  IntColumn get totalMonths => integer()();
+  IntColumn get payoutTurn => integer()(); // 1..totalMonths
+  DateTimeColumn get startDate => dateTime()();
+  RealColumn get payoutAmount => real()();
+  DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
+}
+
+@DataClassName('GamaeyaPaymentData')
+class GamaeyaPayments extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get gamaeyaId => integer().references(Gamaeyas, #id)();
+  IntColumn get monthNumber => integer()();
+  IntColumn get transactionId => integer().nullable().references(Transactions, #id)();
+  DateTimeColumn get paidAt => dateTime()();
+
+  @override
+  List<Set<Column>> get uniqueKeys => [
+        {gamaeyaId, monthNumber},
+      ];
+}
+
