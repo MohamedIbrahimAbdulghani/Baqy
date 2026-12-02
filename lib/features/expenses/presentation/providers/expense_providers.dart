@@ -1169,8 +1169,8 @@ class VoiceRecordingNotifier extends Notifier<bool> {
 
     ref.read(voiceIsAnalyzingProvider.notifier).setVal(false);
 
-    if (result == null) {
-      // Gemini failed / timed out and no usable result: show retry dialog, never open empty sheet
+    if (result == null || result.operations.isEmpty) {
+      // Failed, timed out, or zero operations: show retry dialog, never open an empty sheet
       if (activeContext != null && activeContext.mounted) {
         final shouldRetry = await _showVoiceRetryDialog(activeContext);
         if (shouldRetry && activeContext.mounted) {
@@ -1186,45 +1186,14 @@ class VoiceRecordingNotifier extends Notifier<bool> {
       return;
     }
 
-    if (result.operations.isEmpty) {
-      if (isFromShortcut) {
-        // Unclear result from shortcut (no recognized expenses): show review screen so user can fix it
-        if (activeContext != null && activeContext.mounted) {
-          await VoiceExpenseReviewSheet.show(
-            context: activeContext,
-            initialExpenses: const [],
-            categories: categories,
-            transcript: result.transcript,
-            onSave: (reviewedExpenses) async {
-              await _saveExpenses(
-                expenses: reviewedExpenses,
-                categories: categories,
-              );
-              await _deleteAudioAfterSuccess(audioPath);
-            },
-          );
-        }
-      } else {
-        if (activeContext != null && activeContext.mounted) {
-          _showVoiceFeedbackSnackBar(
-            context: activeContext,
-            message: 'ماسمعتش مبالغ في التسجيل، جرّب تاني',
-          );
-        }
-      }
-      return;
-    }
-
-    // Determine whether the parsed result is clear:
-    // A result is clear if:
-    // 1. It has operations.
-    // 2. Every operation has an amount > 0, non-empty description, non-empty category, and does NOT need review.
-    final bool isClear = result.operations.isNotEmpty &&
-        result.operations.every((op) =>
-            op.amount != null &&
-            op.amount! > 0 &&
-            op.description.trim().isNotEmpty &&
-            !op.needsReview);
+    // Determine whether every parsed operation is completely clear and safe for auto-save.
+    final bool isClear = result.operations.every((op) =>
+        op.amount != null &&
+        op.amount! > 0 &&
+        op.description.trim().isNotEmpty &&
+        op.category.trim().isNotEmpty &&
+        !op.isCategoryUnresolved &&
+        !op.needsReview);
 
     final skipReview = ref.read(skipVoiceReviewProvider);
 
@@ -1261,11 +1230,12 @@ class VoiceRecordingNotifier extends Notifier<bool> {
           insertedIds: insertedIds,
         );
       }
-    } else if (skipReview || activeContext == null || !activeContext.mounted) {
+    } else if (isClear &&
+        (skipReview || activeContext == null || !activeContext.mounted)) {
       await _saveExpenses(expenses: result.operations, categories: categories);
       await _deleteAudioAfterSuccess(audioPath);
-    } else {
-      // Normal microphone flow or unclear shortcut result: show review screen
+    } else if (activeContext != null && activeContext.mounted) {
+      // Any operation needing review or normal microphone flow: ALWAYS show review sheet
       await VoiceExpenseReviewSheet.show(
         context: activeContext,
         initialExpenses: result.operations,
@@ -1590,8 +1560,9 @@ class VoiceRecordingNotifier extends Notifier<bool> {
 
     final undoLabel = l10n?.undo ?? 'تراجع';
 
-    messenger.hideCurrentSnackBar();
-    messenger.showSnackBar(
+    ScaffoldFeatureController<SnackBar, SnackBarClosedReason>? controller;
+    messenger.clearSnackBars();
+    controller = messenger.showSnackBar(
       SnackBar(
         behavior: SnackBarBehavior.floating,
         duration: const Duration(seconds: 5),
@@ -1600,13 +1571,15 @@ class VoiceRecordingNotifier extends Notifier<bool> {
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(12.0),
         ),
-        content: Text(
-          message,
-          style: const TextStyle(
-            fontFamily: AppTheme.fontFamily,
-            fontWeight: FontWeight.w600,
-            fontSize: 14.0,
-          ),
+        content: _AutoDismissSnackBarContent(
+          message: message,
+          duration: const Duration(seconds: 5),
+          onTimeout: () {
+            // Force close after 5s even when Android accessibleNavigation keeps action SnackBars open.
+            if (messenger.mounted) {
+              controller?.close();
+            }
+          },
         ),
         action: SnackBarAction(
           label: undoLabel,
@@ -1667,6 +1640,51 @@ final geminiExpenseParserProvider = Provider<GeminiExpenseParser>((ref) {
 });
 
 final skipVoiceReviewProvider = Provider<bool>((ref) => false);
+
+class _AutoDismissSnackBarContent extends StatefulWidget {
+  const _AutoDismissSnackBarContent({
+    required this.message,
+    required this.duration,
+    required this.onTimeout,
+  });
+
+  final String message;
+  final Duration duration;
+  final VoidCallback onTimeout;
+
+  @override
+  State<_AutoDismissSnackBarContent> createState() =>
+      _AutoDismissSnackBarContentState();
+}
+
+class _AutoDismissSnackBarContentState
+    extends State<_AutoDismissSnackBarContent> {
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer(widget.duration, widget.onTimeout);
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Text(
+      widget.message,
+      style: const TextStyle(
+        fontFamily: AppTheme.fontFamily,
+        fontWeight: FontWeight.w600,
+        fontSize: 14.0,
+      ),
+    );
+  }
+}
 
 final voiceRecordingProvider = NotifierProvider<VoiceRecordingNotifier, bool>(
   VoiceRecordingNotifier.new,

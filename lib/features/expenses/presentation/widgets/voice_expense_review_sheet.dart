@@ -62,6 +62,9 @@ class _EditableItem {
   String? foreignCurrency;
   String? quantityText;
   double confidence;
+  bool isAmountCleared;
+  bool isCategoryUnresolved;
+  bool needsReviewFlag;
   String? errorMessage;
   final String originalCategory;
 
@@ -75,15 +78,24 @@ class _EditableItem {
     this.foreignCurrency,
     this.quantityText,
     this.confidence = 1.0,
+    this.isAmountCleared = false,
+    this.isCategoryUnresolved = false,
+    this.needsReviewFlag = false,
   })  : originalCategory = category,
         descriptionController = TextEditingController(text: description),
         amountController =
             TextEditingController(text: (amount != null && amount > 0) ? '$amount' : '');
 
+  bool get hasValidAmount =>
+      (NumberFormatter.parsePositiveInteger(amountController.text.trim()) ?? 0) >
+      0;
+
   bool get needsReview =>
-      confidence < 0.6 ||
-      amountController.text.trim().isEmpty ||
-      (NumberFormatter.parsePositiveInteger(amountController.text) ?? 0) <= 0;
+      !hasValidAmount ||
+      isAmountCleared ||
+      isCategoryUnresolved ||
+      needsReviewFlag ||
+      confidence < 0.6;
 
   void dispose() {
     descriptionController.dispose();
@@ -120,12 +132,20 @@ class _VoiceExpenseReviewSheetState
         foreignCurrency: e.foreignCurrency,
         quantityText: e.quantityText,
         confidence: e.confidence,
+        isAmountCleared: e.isAmountCleared,
+        isCategoryUnresolved: e.isCategoryUnresolved,
+        needsReviewFlag: e.needsReviewFlag,
       );
     }).toList();
 
     if (_items.isEmpty) {
       _addItem();
     }
+  }
+
+  bool get _canSave {
+    if (_isSaving || _items.isEmpty) return false;
+    return _items.every((item) => item.hasValidAmount);
   }
 
   @override
@@ -741,7 +761,12 @@ class _VoiceExpenseReviewSheetState
                                         ),
                                         ThousandsSeparatorInputFormatter(),
                                       ],
-                                      onChanged: (_) => setState(() {}),
+                                      onChanged: (_) => setState(() {
+                                        item.errorMessage = null;
+                                        if (item.hasValidAmount) {
+                                          item.isAmountCleared = false;
+                                        }
+                                      }),
                                       decoration: InputDecoration(
                                         labelText: 'المبلغ بالجنيه',
                                         suffixText: 'ج.م',
@@ -844,6 +869,7 @@ class _VoiceExpenseReviewSheetState
                                     setState(() {
                                       item.category = val;
                                       item.isNewCategory = false;
+                                      item.isCategoryUnresolved = false;
                                     });
                                   }
                                 },
@@ -939,7 +965,7 @@ class _VoiceExpenseReviewSheetState
                       Expanded(
                         flex: 2,
                         child: ElevatedButton(
-                          onPressed: _isSaving ? null : _handleSave,
+                          onPressed: _canSave ? _handleSave : null,
                           style: ElevatedButton.styleFrom(
                             backgroundColor: AppColors.mainGreen,
                             padding: const EdgeInsets.symmetric(vertical: 14.0),

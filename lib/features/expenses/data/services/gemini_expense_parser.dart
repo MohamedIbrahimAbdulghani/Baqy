@@ -522,6 +522,85 @@ class GeminiExpenseParser {
     return responseBody.toLowerCase().contains('thinking');
   }
 
+  @visibleForTesting
+  static Duration attemptTimeoutForIndex(int mIndex) {
+    // 15 seconds for primary model, 10 seconds for fallback model
+    return mIndex == 0
+        ? const Duration(seconds: 15)
+        : const Duration(seconds: 10);
+  }
+
+  static bool _isMaxTokensFinishReason(dynamic firstCandidate) {
+    if (firstCandidate is! Map<String, dynamic>) return false;
+    return firstCandidate['finishReason']?.toString().toUpperCase() ==
+        'MAX_TOKENS';
+  }
+
+  Future<({http.Response response, Map<String, dynamic> payload})>
+      _sendAudioRequestWithThinkingRetry({
+    required Uri url,
+    required String systemPrompt,
+    required String base64Audio,
+    required String model,
+    required Map<String, dynamic> schema,
+    required String userText,
+    required Duration attemptTimeout,
+    bool logVoiceTimings = false,
+  }) async {
+    Future<http.Response> sendOnce(Map<String, dynamic> payload) async {
+      if (logVoiceTimings) {
+        VoiceTimingTracker.logRaw(
+          'MODEL_REQUEST_START: ${VoiceTimingTracker.elapsedMs}ms',
+        );
+      }
+      final request = http.Request('POST', url)
+        ..headers['Content-Type'] = 'application/json'
+        ..body = jsonEncode(payload);
+      final streamed = await _client.send(request).timeout(attemptTimeout);
+      if (logVoiceTimings) {
+        VoiceTimingTracker.logRaw(
+          'MODEL_FIRST_BYTE: ${VoiceTimingTracker.elapsedMs}ms',
+        );
+      }
+      final response =
+          await http.Response.fromStream(streamed).timeout(attemptTimeout);
+      if (logVoiceTimings) {
+        VoiceTimingTracker.logRaw(
+          'MODEL_DONE: ${VoiceTimingTracker.elapsedMs}ms',
+        );
+      }
+      return response;
+    }
+
+    var requestPayload = _buildAudioRequestPayload(
+      systemPrompt: systemPrompt,
+      base64Audio: base64Audio,
+      model: model,
+      schema: schema,
+      userText: userText,
+      maxTokens: 4096,
+      includeThinking: true,
+    );
+
+    var response = await sendOnce(requestPayload);
+
+    // If 400 was caused by thinkingConfig, retry the same model once without it
+    if (response.statusCode == 400 && _isThinkingConfigError(response.body)) {
+      requestPayload = _buildAudioRequestPayload(
+        systemPrompt: systemPrompt,
+        base64Audio: base64Audio,
+        model: model,
+        schema: schema,
+        userText: userText,
+        maxTokens: 4096,
+        includeThinking: false,
+      );
+      response = await sendOnce(requestPayload);
+    }
+
+    return (response: response, payload: requestPayload);
+  }
+
   /// Pre-warms the HTTP connection and DNS cache for Gemini in advance
   Future<void> warmUp() async {
     try {
@@ -651,7 +730,6 @@ class GeminiExpenseParser {
     for (int mIndex = 0; mIndex < candidateModels.length; mIndex++) {
       final currentModel = candidateModels[mIndex];
       final url = Uri.parse('$baseUrl/$currentModel:generateContent?key=$key');
-      var includeThinking = true;
       var requestPayload = _buildAudioRequestPayload(
         systemPrompt: systemPrompt,
         base64Audio: base64Audio,
@@ -659,51 +737,28 @@ class GeminiExpenseParser {
         schema: audioResponseSchema,
         userText: 'حلّل التسجيل ده.',
         maxTokens: 4096,
-        includeThinking: includeThinking,
+        includeThinking: true,
       );
 
       // Timeout: 15 seconds for primary, 10 seconds for backup
-      final attemptTimeout = (mIndex == 0)
-          ? const Duration(seconds: 15)
-          : const Duration(seconds: 10);
+      final attemptTimeout = attemptTimeoutForIndex(mIndex);
 
       final stopwatch = Stopwatch()..start();
       bool attemptLogged = false;
 
       try {
-        VoiceTimingTracker.logRaw('MODEL_REQUEST_START: ${VoiceTimingTracker.elapsedMs}ms');
-        var request = http.Request('POST', url)
-          ..headers['Content-Type'] = 'application/json'
-          ..body = jsonEncode(requestPayload);
-
-        var streamed = await _client.send(request).timeout(attemptTimeout);
-        VoiceTimingTracker.logRaw('MODEL_FIRST_BYTE: ${VoiceTimingTracker.elapsedMs}ms');
-        var response = await http.Response.fromStream(streamed).timeout(attemptTimeout);
-        VoiceTimingTracker.logRaw('MODEL_DONE: ${VoiceTimingTracker.elapsedMs}ms');
-
-        // If 400 was caused by thinkingConfig, retry the same model once without it
-        if (response.statusCode == 400 &&
-            includeThinking &&
-            _isThinkingConfigError(response.body)) {
-          includeThinking = false;
-          requestPayload = _buildAudioRequestPayload(
-            systemPrompt: systemPrompt,
-            base64Audio: base64Audio,
-            model: currentModel,
-            schema: audioResponseSchema,
-            userText: 'حلّل التسجيل ده.',
-            maxTokens: 4096,
-            includeThinking: false,
-          );
-          VoiceTimingTracker.logRaw('MODEL_REQUEST_START: ${VoiceTimingTracker.elapsedMs}ms');
-          request = http.Request('POST', url)
-            ..headers['Content-Type'] = 'application/json'
-            ..body = jsonEncode(requestPayload);
-          streamed = await _client.send(request).timeout(attemptTimeout);
-          VoiceTimingTracker.logRaw('MODEL_FIRST_BYTE: ${VoiceTimingTracker.elapsedMs}ms');
-          response = await http.Response.fromStream(streamed).timeout(attemptTimeout);
-          VoiceTimingTracker.logRaw('MODEL_DONE: ${VoiceTimingTracker.elapsedMs}ms');
-        }
+        final attemptResult = await _sendAudioRequestWithThinkingRetry(
+          url: url,
+          systemPrompt: systemPrompt,
+          base64Audio: base64Audio,
+          model: currentModel,
+          schema: audioResponseSchema,
+          userText: 'حلّل التسجيل ده.',
+          attemptTimeout: attemptTimeout,
+          logVoiceTimings: true,
+        );
+        requestPayload = attemptResult.payload;
+        final response = attemptResult.response;
 
         stopwatch.stop();
         final latencyMs = stopwatch.elapsedMilliseconds;
@@ -769,10 +824,7 @@ class GeminiExpenseParser {
         }
 
         final firstCandidate = candidates.first;
-        final finishReason = firstCandidate is Map<String, dynamic>
-            ? firstCandidate['finishReason']?.toString().toUpperCase()
-            : null;
-        if (finishReason == 'MAX_TOKENS') {
+        if (_isMaxTokensFinishReason(firstCandidate)) {
           VoiceTimingTracker.logRaw(
             'FALLBACK_STARTED (MAX_TOKENS, $currentModel): ${VoiceTimingTracker.elapsedMs}ms',
           );
@@ -973,7 +1025,7 @@ $keysList
 
     if (kDebugMode) {
       debugPrint(
-        '[GEMINI_DIAGNOSTIC] Recording chain models: [${candidateModels.join(', ')}], timeout per attempt: 25s',
+        '[GEMINI_DIAGNOSTIC] Recording chain models: [${candidateModels.join(', ')}], timeouts: 15s / 10s',
       );
     }
 
@@ -982,48 +1034,34 @@ $keysList
     for (int mIndex = 0; mIndex < candidateModels.length; mIndex++) {
       final currentModel = candidateModels[mIndex];
       final url = Uri.parse('$baseUrl/$currentModel:generateContent?key=$key');
+      final goalSystemPrompt = buildGoalSystemPrompt();
       var requestPayload = _buildAudioRequestPayload(
-        systemPrompt: buildGoalSystemPrompt(),
+        systemPrompt: goalSystemPrompt,
         base64Audio: base64Audio,
         model: currentModel,
         schema: goalAudioResponseSchema,
         userText: 'حلّل هدف التحويش ده.',
-        maxTokens: 2048,
+        maxTokens: 4096,
         includeThinking: true,
       );
 
+      final attemptTimeout = attemptTimeoutForIndex(mIndex);
       final stopwatch = Stopwatch()..start();
       bool attemptLogged = false;
 
       try {
-        var response = await _client
-            .post(
-              url,
-              headers: {'Content-Type': 'application/json'},
-              body: jsonEncode(requestPayload),
-            )
-            .timeout(const Duration(seconds: 25));
-
-        // If 400 occurred and we had thinkingConfig enabled, retry once without it
-        if (response.statusCode == 400 &&
-            (requestPayload['generationConfig'] as Map?)?['thinkingConfig'] != null) {
-          requestPayload = _buildAudioRequestPayload(
-            systemPrompt: buildGoalSystemPrompt(),
-            base64Audio: base64Audio,
-            model: currentModel,
-            schema: goalAudioResponseSchema,
-            userText: 'حلّل هدف التحويش ده.',
-            maxTokens: 2048,
-            includeThinking: false,
-          );
-          response = await _client
-              .post(
-                url,
-                headers: {'Content-Type': 'application/json'},
-                body: jsonEncode(requestPayload),
-              )
-              .timeout(const Duration(seconds: 25));
-        }
+        final attemptResult = await _sendAudioRequestWithThinkingRetry(
+          url: url,
+          systemPrompt: goalSystemPrompt,
+          base64Audio: base64Audio,
+          model: currentModel,
+          schema: goalAudioResponseSchema,
+          userText: 'حلّل هدف التحويش ده.',
+          attemptTimeout: attemptTimeout,
+          logVoiceTimings: false,
+        );
+        requestPayload = attemptResult.payload;
+        final response = attemptResult.response;
 
         stopwatch.stop();
         final latencyMs = stopwatch.elapsedMilliseconds;
@@ -1050,6 +1088,9 @@ $keysList
           } else if (response.statusCode >= 500 && response.statusCode < 600) {
             logGeminiFailure('5xx', response.statusCode);
             lastAudioError = GeminiAudioErrorType.serverError;
+          } else if (response.statusCode == 400) {
+            logGeminiFailure('badRequest', 400);
+            lastAudioError = GeminiAudioErrorType.badRequest;
           } else {
             logGeminiFailure('network', response.statusCode);
             lastAudioError = GeminiAudioErrorType.network;
@@ -1070,6 +1111,13 @@ $keysList
         final candidates = jsonBody['candidates'] as List<dynamic>?;
         if (candidates == null || candidates.isEmpty) {
           logGeminiFailure('invalid JSON', response.statusCode);
+          if (mIndex + 1 < candidateModels.length) continue;
+          break;
+        }
+
+        if (_isMaxTokensFinishReason(candidates.first)) {
+          logGeminiFailure('MAX_TOKENS', response.statusCode);
+          lastAudioError = GeminiAudioErrorType.unknown;
           if (mIndex + 1 < candidateModels.length) continue;
           break;
         }
@@ -1252,21 +1300,28 @@ $keysList
             transcript.contains(amt.toArabicDigits());
         final inNorm = normTranscript.contains(amt.toString());
 
-        final amountVerified = inExtractor || inDigits || inNorm;
+        final amountVerified =
+            amt > 0 && (inExtractor || inDigits || inNorm);
         if (!amountVerified) {
           if (kDebugMode) {
             debugPrint(
-              '[AUDIO_DEBUG] [VERIFICATION] Amount $amt for "${op.description}" NOT found in transcript regex. Keeping amount from AI model and adjusting confidence.',
+              '[AUDIO_DEBUG] [VERIFICATION] Operation #$i amount NOT verified in transcript. Clearing amount and flagging needs_review.',
             );
           }
-          op = op.copyWith(confidence: (op.confidence * 0.8));
+          op = op.copyWith(
+            clearAmount: true,
+            isAmountCleared: true,
+            needsReviewFlag: true,
+          );
         } else {
           if (kDebugMode) {
             debugPrint(
-              '[AUDIO_DEBUG] [VERIFICATION] Amount $amt for "${op.description}" verified in transcript.',
+              '[AUDIO_DEBUG] [VERIFICATION] Operation #$i amount verified in transcript.',
             );
           }
         }
+      } else {
+        op = op.copyWith(needsReviewFlag: true);
       }
 
       // 2. source_text substring verification
@@ -1276,7 +1331,7 @@ $keysList
             transcript.contains(op.sourceText!.trim());
         if (kDebugMode) {
           debugPrint(
-            '[AUDIO_DEBUG] [VERIFICATION] source_text "${op.sourceText}" substring check: $isSubstring',
+            '[AUDIO_DEBUG] [VERIFICATION] Operation #$i source_text substring check: $isSubstring',
           );
         }
       }
@@ -1287,51 +1342,58 @@ $keysList
         categoryName: currentCatName,
         categories: categories,
       );
-      final hasExactOrNormalizedMatch =
-          CategoryMatcher.normalize(matchedItem.name) ==
+      final hasExactOrNormalizedMatch = currentCatName.isNotEmpty &&
+          (CategoryMatcher.normalize(matchedItem.name) ==
                   CategoryMatcher.normalize(currentCatName) ||
               allExistingCategoryNames.any((n) =>
                   CategoryMatcher.normalize(n) ==
-                  CategoryMatcher.normalize(currentCatName));
+                  CategoryMatcher.normalize(currentCatName)));
 
       if (op.isNewCategory) {
         // AI proposed a new category
         final proposal = op.newCategoryProposal;
         final proposedName = proposal?.name.trim() ?? currentCatName;
-        final isDuplicate = allExistingCategoryNames.any((n) =>
-            CategoryMatcher.normalize(n) ==
-            CategoryMatcher.normalize(proposedName));
-
-        if (isDuplicate) {
-          // Prevent duplicate! Bind to existing category
-          final resolvedExisting = CategoryMatcher.matchItem(
-            categoryName: proposedName,
-            categories: categories,
-          );
-          if (kDebugMode) {
-            debugPrint(
-              '[AUDIO_DEBUG] [VERIFICATION] Proposed new category "$proposedName" duplicates existing "${resolvedExisting.name}". Merging to existing.',
-            );
-          }
+        if (proposedName.isEmpty) {
           op = op.copyWith(
-            category: resolvedExisting.name,
-            isNewCategory: false,
-            clearProposal: true,
+            isCategoryUnresolved: true,
+            needsReviewFlag: true,
           );
         } else {
-          // Sanitize icon to allowed whitelist
-          final rawIcon = proposal?.icon;
-          final sanitizedIcon = CategoryIconHelper.sanitizeIconName(rawIcon);
-          final safeProposal = ParsedExpenseCategoryProposal(
-            name: proposedName,
-            icon: sanitizedIcon,
-            color: proposal?.color ?? '#4E8B7A',
-          );
-          op = op.copyWith(
-            category: proposedName,
-            isNewCategory: true,
-            newCategoryProposal: safeProposal,
-          );
+          final isDuplicate = allExistingCategoryNames.any((n) =>
+              CategoryMatcher.normalize(n) ==
+              CategoryMatcher.normalize(proposedName));
+
+          if (isDuplicate) {
+            // Prevent duplicate! Bind to existing category
+            final resolvedExisting = CategoryMatcher.matchItem(
+              categoryName: proposedName,
+              categories: categories,
+            );
+            if (kDebugMode) {
+              debugPrint(
+                '[AUDIO_DEBUG] [VERIFICATION] Operation #$i new category proposal duplicates existing category; merged to existing.',
+              );
+            }
+            op = op.copyWith(
+              category: resolvedExisting.name,
+              isNewCategory: false,
+              clearProposal: true,
+            );
+          } else {
+            // Sanitize icon to allowed whitelist
+            final rawIcon = proposal?.icon;
+            final sanitizedIcon = CategoryIconHelper.sanitizeIconName(rawIcon);
+            final safeProposal = ParsedExpenseCategoryProposal(
+              name: proposedName,
+              icon: sanitizedIcon,
+              color: proposal?.color ?? '#4E8B7A',
+            );
+            op = op.copyWith(
+              category: proposedName,
+              isNewCategory: true,
+              newCategoryProposal: safeProposal,
+            );
+          }
         }
       } else {
         // Existing category expected
@@ -1339,14 +1401,16 @@ $keysList
           op = op.copyWith(category: matchedItem.name);
         } else {
           // No match and is_new_category == false: DO NOT silently convert to أخرى!
-          // Keep category name as is and mark needs_review = true.
+          // Keep category name as is and mark category unresolved / needs_review = true.
           if (kDebugMode) {
             debugPrint(
-              '[AUDIO_DEBUG] [VERIFICATION] Category "$currentCatName" not recognized and not marked new. Keeping name and setting needs_review=true without falling to أخرى.',
+              '[AUDIO_DEBUG] [VERIFICATION] Operation #$i category unresolved. Keeping name and marking needs_review without falling to default.',
             );
           }
           op = op.copyWith(
             confidence: 0.5, // marks needsReview = true
+            isCategoryUnresolved: true,
+            needsReviewFlag: true,
           );
         }
       }

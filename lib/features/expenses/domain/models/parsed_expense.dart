@@ -38,6 +38,9 @@ class ParsedExpense {
   final double? foreignAmount;
   final String? foreignCurrency;
   final String? quantityText; // Specification/weight/count info (e.g. "ربع جنيه", "2 جرام")
+  final bool isAmountCleared;
+  final bool isCategoryUnresolved;
+  final bool needsReviewFlag;
 
   const ParsedExpense({
     required this.amount,
@@ -51,10 +54,18 @@ class ParsedExpense {
     this.foreignAmount,
     this.foreignCurrency,
     this.quantityText,
+    this.isAmountCleared = false,
+    this.isCategoryUnresolved = false,
+    this.needsReviewFlag = false,
   });
 
   bool get needsReview =>
-      confidence < 0.6 || amount == null || (amount != null && amount! <= 0);
+      isAmountCleared ||
+      isCategoryUnresolved ||
+      needsReviewFlag ||
+      confidence < 0.6 ||
+      amount == null ||
+      amount! <= 0;
 
   String get name => description;
 
@@ -74,6 +85,9 @@ class ParsedExpense {
     double? foreignAmount,
     String? foreignCurrency,
     String? quantityText,
+    bool? isAmountCleared,
+    bool? isCategoryUnresolved,
+    bool? needsReviewFlag,
   }) {
     return ParsedExpense(
       amount: clearAmount ? null : (amount ?? this.amount),
@@ -88,6 +102,9 @@ class ParsedExpense {
       foreignAmount: foreignAmount ?? this.foreignAmount,
       foreignCurrency: foreignCurrency ?? this.foreignCurrency,
       quantityText: quantityText ?? this.quantityText,
+      isAmountCleared: isAmountCleared ?? this.isAmountCleared,
+      isCategoryUnresolved: isCategoryUnresolved ?? this.isCategoryUnresolved,
+      needsReviewFlag: needsReviewFlag ?? this.needsReviewFlag,
     );
   }
 
@@ -104,6 +121,9 @@ class ParsedExpense {
         if (foreignAmount != null) 'foreign_amount': foreignAmount,
         if (foreignCurrency != null) 'foreign_currency': foreignCurrency,
         if (quantityText != null) 'quantity_text': quantityText,
+        if (isAmountCleared) 'is_amount_cleared': isAmountCleared,
+        if (isCategoryUnresolved) 'is_category_unresolved': isCategoryUnresolved,
+        if (needsReview) 'needs_review': true,
       };
 
   factory ParsedExpense.fromJson(Map<String, dynamic> json) {
@@ -133,12 +153,15 @@ class ParsedExpense {
       foreignAmount: foreignAmt,
       foreignCurrency: json['foreign_currency'] as String?,
       quantityText: json['quantity_text'] as String?,
+      isAmountCleared: json['is_amount_cleared'] as bool? ?? false,
+      isCategoryUnresolved: json['is_category_unresolved'] as bool? ?? false,
+      needsReviewFlag: json['needs_review'] as bool? ?? false,
     );
   }
 
   @override
   String toString() =>
-      '$category ${amount != null ? "$amount EGP" : "No EGP"}${foreignAmount != null ? " (≈ $foreignAmount $foreignCurrency)" : ""} ("$description"${quantityText != null ? ', qty: "$quantityText"' : ''}${note != null ? ', note: "$note"' : ''}${sourceText != null ? ', source: "$sourceText"' : ''}, conf: $confidence${isNewCategory ? ", [NEW_CAT]" : ""})';
+      '$category ${amount != null ? "$amount EGP" : "No EGP"}${foreignAmount != null ? " (≈ $foreignAmount $foreignCurrency)" : ""} ("$description"${quantityText != null ? ', qty: "$quantityText"' : ''}${note != null ? ', note: "$note"' : ''}${sourceText != null ? ', source: "$sourceText"' : ''}, conf: $confidence${isNewCategory ? ", [NEW_CAT]" : ""}${needsReview ? ", [NEEDS_REVIEW]" : ""})';
 
   @override
   bool operator ==(Object other) =>
@@ -154,7 +177,10 @@ class ParsedExpense {
           isNewCategory == other.isNewCategory &&
           foreignAmount == other.foreignAmount &&
           foreignCurrency == other.foreignCurrency &&
-          quantityText == other.quantityText;
+          quantityText == other.quantityText &&
+          isAmountCleared == other.isAmountCleared &&
+          isCategoryUnresolved == other.isCategoryUnresolved &&
+          needsReviewFlag == other.needsReviewFlag;
 
   @override
   int get hashCode => Object.hash(
@@ -168,5 +194,8 @@ class ParsedExpense {
         foreignAmount,
         foreignCurrency,
         quantityText,
+        isAmountCleared,
+        isCategoryUnresolved,
+        needsReviewFlag,
       );
 }

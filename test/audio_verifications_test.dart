@@ -52,9 +52,104 @@ void main() {
       expect(verified[0].amount, 30);
       expect(verified[0].needsReview, false);
 
-      // Second operation: amount cleared, needs_review set to true
+      // Second operation: amount cleared, explicit flags set, needs_review set to true
       expect(verified[1].amount, isNull);
+      expect(verified[1].isAmountCleared, true);
       expect(verified[1].needsReview, true);
+      // First operation stayed intact
+      expect(verified[0].amount, 30);
+      expect(verified[0].description, 'توك توك');
+      expect(verified[0].isAmountCleared, false);
+    });
+
+    test('1b. Amounts spoken as Arabic words and colloquial numbers are verified and kept', () {
+      const transcript =
+          'شربت قهوة بخمسين وجبت لبس بتلتمية ودفعت صيانة ألف ومية';
+
+      final operations = [
+        const ParsedExpense(
+          amount: 50,
+          description: 'قهوة',
+          category: 'أكل',
+          sourceText: 'شربت قهوة بخمسين',
+          confidence: 0.95,
+        ),
+        const ParsedExpense(
+          amount: 300,
+          description: 'لبس',
+          category: 'ملابس',
+          sourceText: 'جبت لبس بتلتمية',
+          confidence: 0.95,
+        ),
+        const ParsedExpense(
+          amount: 1100,
+          description: 'صيانة',
+          category: 'أخرى',
+          sourceText: 'دفعت صيانة ألف ومية',
+          confidence: 0.95,
+        ),
+      ];
+
+      final verified = GeminiExpenseParser.verifyAndNormalizeAudioOperations(
+        transcript: transcript,
+        operations: operations,
+        categories: sampleCategories,
+        defaultNames: GeminiExpenseParser.defaultCategoryNames,
+      );
+
+      expect(verified.length, 3);
+      expect(verified[0].amount, 50);
+      expect(verified[0].needsReview, false);
+      expect(verified[1].amount, 300);
+      expect(verified[1].needsReview, false);
+      expect(verified[2].amount, 1100);
+      expect(verified[2].needsReview, false);
+    });
+
+    test('1c. Hallucinated amount with high confidence is cleared while verified operations stay', () {
+      const transcript = 'فطرت بخمسين جنيه وركبت مواصلات ب 25';
+
+      final operations = [
+        const ParsedExpense(
+          amount: 50,
+          description: 'فطار',
+          category: 'أكل',
+          sourceText: 'فطرت بخمسين جنيه',
+          confidence: 0.99,
+        ),
+        const ParsedExpense(
+          amount: 777, // NOT in transcript, high confidence
+          description: 'حاجة مش موجودة',
+          category: 'أخرى',
+          sourceText: 'حاجة مش موجودة',
+          confidence: 0.99,
+        ),
+        const ParsedExpense(
+          amount: 25,
+          description: 'مواصلات',
+          category: 'مواصلات',
+          sourceText: 'ركبت مواصلات ب 25',
+          confidence: 0.99,
+        ),
+      ];
+
+      final verified = GeminiExpenseParser.verifyAndNormalizeAudioOperations(
+        transcript: transcript,
+        operations: operations,
+        categories: sampleCategories,
+        defaultNames: GeminiExpenseParser.defaultCategoryNames,
+      );
+
+      expect(verified.length, 3);
+      expect(verified[0].amount, 50);
+      expect(verified[0].needsReview, false);
+
+      expect(verified[1].amount, isNull);
+      expect(verified[1].isAmountCleared, true);
+      expect(verified[1].needsReview, true);
+
+      expect(verified[2].amount, 25);
+      expect(verified[2].needsReview, false);
     });
 
     test('2. source_text is substring of transcript (with normalization)', () {
@@ -203,7 +298,8 @@ void main() {
       expect(verified.length, 1);
       // Does NOT fall to 'أخرى' silently!
       expect(verified[0].category, 'استشارات قانونية');
-      // Needs review flag is set
+      // Needs review flag and unresolved category flag are set
+      expect(verified[0].isCategoryUnresolved, true);
       expect(verified[0].needsReview, true);
     });
 
