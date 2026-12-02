@@ -688,4 +688,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get monthDebtOpenDebtsButton => 'Open Debts Page';
+
+  @override
+  String get firebaseInitError =>
+      'There was a problem connecting to the service, try again';
+
+  @override
+  String get firebaseInitRetryButton => 'Try again';
 }

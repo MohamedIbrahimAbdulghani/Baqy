@@ -1345,6 +1345,18 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'افتح صفحة الديون'**
   String get monthDebtOpenDebtsButton;
+
+  /// No description provided for @firebaseInitError.
+  ///
+  /// In ar, this message translates to:
+  /// **'في مشكلة في الاتصال بالخدمة، حاول تاني'**
+  String get firebaseInitError;
+
+  /// No description provided for @firebaseInitRetryButton.
+  ///
+  /// In ar, this message translates to:
+  /// **'حاول تاني'**
+  String get firebaseInitRetryButton;
 }
 
 class _AppLocalizationsDelegate

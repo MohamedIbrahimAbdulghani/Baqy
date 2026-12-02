@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/database/app_database.dart';
 import '../../../../core/database/connection/account_database_manager.dart';
@@ -6,6 +7,26 @@ import '../../../../core/routing/app_router.dart';
 import '../../data/repositories/auth_repository_impl.dart';
 import '../../domain/models/auth_user.dart';
 import '../../domain/repositories/auth_repository.dart';
+
+class FirebaseInitFailedNotifier extends Notifier<bool> {
+  FirebaseInitFailedNotifier({this.initialFailed});
+
+  final bool? initialFailed;
+
+  @override
+  bool build() => initialFailed ?? Firebase.apps.isEmpty;
+
+  void setFailed(bool failed) => state = failed;
+}
+
+final firebaseInitFailedProvider =
+    NotifierProvider<FirebaseInitFailedNotifier, bool>(
+  FirebaseInitFailedNotifier.new,
+);
+
+final firebaseInitializerProvider = Provider<Future<void> Function()>((ref) {
+  return () => Firebase.initializeApp();
+});
 
 final authRepositoryProvider = Provider<AuthRepository>((ref) {
   return AuthRepositoryImpl();

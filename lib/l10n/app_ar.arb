@@ -352,5 +352,7 @@
       }
     }
   },
-  "monthDebtOpenDebtsButton": "افتح صفحة الديون"
+  "monthDebtOpenDebtsButton": "افتح صفحة الديون",
+  "firebaseInitError": "في مشكلة في الاتصال بالخدمة، حاول تاني",
+  "firebaseInitRetryButton": "حاول تاني"
 }

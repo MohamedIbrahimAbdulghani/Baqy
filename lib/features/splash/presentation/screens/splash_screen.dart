@@ -1,10 +1,13 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/database/connection/account_database_manager.dart';
+import '../../../../core/routing/app_router.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/baqy_logo.dart';
+import '../../../../l10n/app_localizations.dart';
 import '../../../auth/domain/models/account_status.dart';
 import '../../../auth/presentation/providers/auth_providers.dart';
 import '../../../auth/presentation/widgets/account_status_dialog.dart';
@@ -20,16 +23,60 @@ class SplashScreen extends ConsumerStatefulWidget {
 }
 
 class _SplashScreenState extends ConsumerState<SplashScreen> {
+  bool _isRetrying = false;
+
   @override
   void initState() {
     super.initState();
     _checkAuthAndNavigate();
   }
 
-  Future<void> _checkAuthAndNavigate() async {
-    // Show splash for at least 1.5 seconds for instant branding feel
-    await Future.delayed(const Duration(milliseconds: 1500));
+  Future<void> _retryFirebaseInit() async {
+    if (_isRetrying) return;
+    setState(() {
+      _isRetrying = true;
+    });
+
+    var succeeded = false;
+    try {
+      final initFirebase = ref.read(firebaseInitializerProvider);
+      await initFirebase();
+      succeeded = true;
+    } catch (_) {
+      if (kDebugMode) {
+        debugPrint('[FIREBASE] Retry initialization failed');
+      }
+    }
+
     if (!mounted) return;
+
+    setState(() {
+      _isRetrying = false;
+    });
+
+    if (succeeded) {
+      appAuthNotifier.attachAuthListener();
+      ref.read(firebaseInitFailedProvider.notifier).setFailed(false);
+      await _checkAuthAndNavigate(skipDelay: true);
+    } else {
+      ref.read(firebaseInitFailedProvider.notifier).setFailed(true);
+    }
+  }
+
+  Future<void> _checkAuthAndNavigate({bool skipDelay = false}) async {
+    if (ref.read(firebaseInitFailedProvider)) {
+      return;
+    }
+
+    if (!skipDelay) {
+      // Show splash for at least 1.5 seconds for instant branding feel
+      await Future.delayed(const Duration(milliseconds: 1500));
+      if (!mounted) return;
+    }
+
+    if (ref.read(firebaseInitFailedProvider)) {
+      return;
+    }
 
     final repo = ref.read(authRepositoryProvider);
     final user = repo.currentUser;
@@ -117,39 +164,92 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return const Scaffold(
+    final firebaseInitFailed = ref.watch(firebaseInitFailedProvider);
+    final l10n = AppLocalizations.of(context);
+
+    return Scaffold(
       backgroundColor: AppColors.lightDarkGreen,
       body: Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            BaqyLogo(
-              size: 100,
-              isSplash: true,
-            ),
-            SizedBox(height: 28),
-            Text(
-              'باقي',
-              style: TextStyle(
-                fontFamily: AppTheme.fontFamily,
-                fontWeight: FontWeight.w700,
-                fontSize: 44,
-                color: AppColors.lightBackground,
-                height: 1.2,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 32),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const BaqyLogo(
+                size: 100,
+                isSplash: true,
               ),
-            ),
-            SizedBox(height: 12),
-            Text(
-              'BAQY',
-              style: TextStyle(
-                fontFamily: AppTheme.fontFamily,
-                fontWeight: FontWeight.w600,
-                fontSize: 16,
-                color: AppColors.categoryTransport,
-                letterSpacing: 6,
+              const SizedBox(height: 28),
+              const Text(
+                'باقي',
+                style: TextStyle(
+                  fontFamily: AppTheme.fontFamily,
+                  fontWeight: FontWeight.w700,
+                  fontSize: 44,
+                  color: AppColors.lightBackground,
+                  height: 1.2,
+                ),
               ),
-            ),
-          ],
+              const SizedBox(height: 12),
+              const Text(
+                'BAQY',
+                style: TextStyle(
+                  fontFamily: AppTheme.fontFamily,
+                  fontWeight: FontWeight.w600,
+                  fontSize: 16,
+                  color: AppColors.categoryTransport,
+                  letterSpacing: 6,
+                ),
+              ),
+              if (firebaseInitFailed) ...[
+                const SizedBox(height: 32),
+                Text(
+                  l10n?.firebaseInitError ??
+                      'في مشكلة في الاتصال بالخدمة، حاول تاني',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontFamily: AppTheme.fontFamily,
+                    fontWeight: FontWeight.w600,
+                    fontSize: 16,
+                    color: AppColors.lightBackground,
+                    height: 1.5,
+                  ),
+                ),
+                const SizedBox(height: 20),
+                ElevatedButton(
+                  onPressed: _isRetrying ? null : _retryFirebaseInit,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.lightBackground,
+                    foregroundColor: AppColors.lightDarkGreen,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 28,
+                      vertical: 14,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                  child: _isRetrying
+                      ? const SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2.2,
+                            color: AppColors.lightDarkGreen,
+                          ),
+                        )
+                      : Text(
+                          l10n?.firebaseInitRetryButton ?? 'حاول تاني',
+                          style: const TextStyle(
+                            fontFamily: AppTheme.fontFamily,
+                            fontWeight: FontWeight.w700,
+                            fontSize: 16,
+                          ),
+                        ),
+                ),
+              ],
+            ],
+          ),
         ),
       ),
     );

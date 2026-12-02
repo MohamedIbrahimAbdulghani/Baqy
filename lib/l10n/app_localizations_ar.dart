@@ -683,4 +683,10 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get monthDebtOpenDebtsButton => 'افتح صفحة الديون';
+
+  @override
+  String get firebaseInitError => 'في مشكلة في الاتصال بالخدمة، حاول تاني';
+
+  @override
+  String get firebaseInitRetryButton => 'حاول تاني';
 }

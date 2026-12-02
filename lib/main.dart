@@ -10,6 +10,7 @@ import 'core/routing/app_router.dart';
 import 'core/services/notification_service.dart';
 import 'core/theme/app_theme.dart';
 import 'core/theme/theme_provider.dart';
+import 'features/auth/presentation/providers/auth_providers.dart';
 import 'features/security/data/repositories/security_repository_impl.dart';
 import 'features/security/presentation/providers/security_providers.dart';
 import 'features/security/presentation/widgets/app_lock_gate.dart';
@@ -18,11 +19,16 @@ import 'l10n/app_localizations.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
+  bool firebaseInitFailed = false;
   try {
     await Firebase.initializeApp();
-  } catch (e) {
+    if (Firebase.apps.isEmpty) {
+      firebaseInitFailed = true;
+    }
+  } catch (_) {
+    firebaseInitFailed = true;
     if (kDebugMode) {
-      debugPrint('[FIREBASE] Initialization warning: $e');
+      debugPrint('[FIREBASE] Initialization failed');
     }
   }
 
@@ -56,6 +62,9 @@ Future<void> main() async {
   runApp(
     ProviderScope(
       overrides: [
+        firebaseInitFailedProvider.overrideWith(
+          () => FirebaseInitFailedNotifier(initialFailed: firebaseInitFailed),
+        ),
         localeProvider.overrideWith(() => LocaleNotifier(initialLocale: initialLocale)),
         if (sharedPrefs != null)
           securityRepositoryProvider.overrideWithValue(

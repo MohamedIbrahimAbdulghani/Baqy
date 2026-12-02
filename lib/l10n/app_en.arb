@@ -352,5 +352,7 @@
       }
     }
   },
-  "monthDebtOpenDebtsButton": "Open Debts Page"
+  "monthDebtOpenDebtsButton": "Open Debts Page",
+  "firebaseInitError": "There was a problem connecting to the service, try again",
+  "firebaseInitRetryButton": "Try again"
 }

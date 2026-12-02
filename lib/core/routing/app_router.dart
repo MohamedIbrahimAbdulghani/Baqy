@@ -51,12 +51,16 @@ class AppAuthNotifier extends ChangeNotifier {
 
   void _init() {
     try {
-      if (Firebase.apps.isNotEmpty) {
+      if (_sub == null && Firebase.apps.isNotEmpty) {
         _sub = FirebaseAuth.instance.authStateChanges().listen((_) {
           notifyListeners();
         });
       }
     } catch (_) {}
+  }
+
+  void attachAuthListener() {
+    _init();
   }
 
   void notifyAuthChanged() {
@@ -80,12 +84,16 @@ bool isUserAuthenticated() {
   if (authCheckOverride != null) {
     return authCheckOverride!();
   }
-  // If Firebase is not yet initialized or in pure test env, allow routing
-  if (Firebase.apps.isEmpty) {
-    return true;
+  try {
+    // Fail closed: if Firebase is not initialized, no user can be authenticated
+    if (Firebase.apps.isEmpty) {
+      return false;
+    }
+    final user = FirebaseAuth.instance.currentUser;
+    return user != null;
+  } catch (_) {
+    return false;
   }
-  final user = FirebaseAuth.instance.currentUser;
-  return user != null;
 }
 
 /// Transition styles for custom smooth page animations
