@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -5,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:baqy/core/database/app_database.dart';
 import 'package:baqy/core/database/connection/account_database_manager.dart';
@@ -20,7 +22,10 @@ import 'package:baqy/features/backup/data/datasources/backup_remote_data_source.
 import 'package:baqy/features/backup/data/repositories/backup_repository_impl.dart';
 import 'package:baqy/features/backup/domain/exceptions/backup_exceptions.dart';
 import 'package:baqy/features/backup/domain/models/backup_meta.dart';
+import 'package:baqy/features/backup/domain/repositories/backup_repository.dart';
+import 'package:baqy/features/backup/presentation/providers/backup_providers.dart';
 import 'package:baqy/features/expenses/presentation/providers/expense_providers.dart';
+import 'package:baqy/features/splash/presentation/screens/splash_screen.dart';
 import 'package:baqy/l10n/app_localizations.dart';
 
 class FakeSecureStorage extends Fake implements FlutterSecureStorage {
@@ -98,9 +103,15 @@ class FakeTrackingRemoteDataSource implements BackupRemoteDataSource {
   BackupMeta? storedMeta;
   final Map<int, Uint8List> storedChunks = {};
   Map<String, dynamic> rawFirestoreDoc = {};
+  bool throwOnGetMeta = false;
 
   @override
-  Future<BackupMeta?> getMeta(String uid) async => storedMeta;
+  Future<BackupMeta?> getMeta(String uid) async {
+    if (throwOnGetMeta) {
+      throw Exception('Network error while fetching backup meta');
+    }
+    return storedMeta;
+  }
 
   @override
   Future<List<Uint8List>> getChunks(String uid, int chunkCount) async {
@@ -143,6 +154,91 @@ class FakeTrackingRemoteDataSource implements BackupRemoteDataSource {
     rawFirestoreDoc.remove('userInfo');
     rawFirestoreDoc.remove('financialSummary');
     rawFirestoreDoc.remove('transactions');
+  }
+}
+
+class InMemoryAccountDatabaseManager extends AccountDatabaseManager {
+  InMemoryAccountDatabaseManager({
+    required this.tempDir,
+    required this.fakeStorage,
+    required super.sharedPreferences,
+  }) : super(
+          secureStorage: fakeStorage,
+          documentsDirectoryProvider: () async => tempDir,
+        );
+
+  final Directory tempDir;
+  final FakeSecureStorage fakeStorage;
+  final List<AppDatabase> openedDbs = [];
+
+  @override
+  Future<AppDatabase> openDatabaseForAccount(String accountId) async {
+    final shortId = AccountHashHelper.deriveIdentifier(accountId);
+    final accountFile = File('${tempDir.path}/baqy_encrypted_$shortId.sqlite');
+    final keyName = 'baqy_db_encryption_key_$shortId';
+
+    if (accountFile.existsSync()) {
+      final existingKey = fakeStorage.values[keyName];
+      if (fakeStorage.throwOnRead || existingKey == null || existingKey.isEmpty) {
+        throw DatabaseKeyRecoveryException(
+          accountId: accountId,
+          databaseFile: accountFile,
+        );
+      }
+    }
+
+    final db = AppDatabase(NativeDatabase.memory());
+    openedDbs.add(db);
+    return db;
+  }
+
+  @override
+  Future<AppDatabase> restoreDatabaseAfterConfirmation(String accountId) async {
+    final shortId = AccountHashHelper.deriveIdentifier(accountId);
+    final accountFile = File('${tempDir.path}/baqy_encrypted_$shortId.sqlite');
+    final keyName = 'baqy_db_encryption_key_$shortId';
+
+    if (accountFile.existsSync()) {
+      final preservedName =
+          'baqy_encrypted_${shortId}_preserved_${DateTime.now().millisecondsSinceEpoch}.sqlite';
+      accountFile.renameSync('${tempDir.path}/$preservedName');
+    }
+
+    fakeStorage.values[keyName] = 'fake_recovered_key_$shortId';
+    final memDb = AppDatabase(NativeDatabase.memory());
+    openedDbs.add(memDb);
+    return memDb;
+  }
+}
+
+class FakeRecoveryBackupRepository extends Fake implements BackupRepository {
+  bool shouldFail = true;
+  int restoreCalls = 0;
+
+  @override
+  Future<BackupMeta?> getCloudBackupMeta(String uid) async {
+    if (shouldFail) {
+      throw Exception('Network error while fetching backup meta');
+    }
+    return BackupMeta(
+      schemaVersion: 9,
+      chunkCount: 1,
+      updatedAt: DateTime.now().toUtc(),
+      tableCounts: const {'transactions': 1},
+      contentHash: 'fake_hash',
+    );
+  }
+
+  @override
+  Future<void> restoreBackup({
+    required String uid,
+    required AppDatabase db,
+    BackupMeta? remoteMeta,
+  }) async {
+    restoreCalls++;
+    if (shouldFail) {
+      throw Exception('Network error while restoring backup');
+    }
   }
 }
 
@@ -453,6 +549,9 @@ void main() {
         'dbKeyErrorDialogBody',
         'dbKeyErrorRestoreButton',
         'dbKeyErrorLaterButton',
+        'dbKeyErrorRestoreFailed',
+        'dbKeyErrorRetryButton',
+        'dbKeyErrorBackToSignInButton',
       ];
       for (final k in newKeys) {
         expect(arKeys, contains(k), reason: 'Arabic ARB must contain $k');
@@ -466,5 +565,230 @@ void main() {
       expect(missingInEn, isEmpty, reason: 'Keys in Arabic but missing in English: $missingInEn');
       expect(missingInAr, isEmpty, reason: 'Keys in English but missing in Arabic: $missingInAr');
     });
+
+    testWidgets(
+      '8. KeyRecoveryDialog stays open with loader and disabled buttons during recovery, then shows error and retry on failure',
+      (tester) async {
+        final firstAttemptCompleter = Completer<void>();
+        final secondAttemptCompleter = Completer<void>();
+        int attempts = 0;
+        bool dialogResult = false;
+
+        await tester.pumpWidget(
+          MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            locale: const Locale('ar'),
+            home: Scaffold(
+              body: Builder(
+                builder: (ctx) => ElevatedButton(
+                  onPressed: () async {
+                    dialogResult = await KeyRecoveryDialog.show(
+                      context: ctx,
+                      onRestoreConfirmed: () async {
+                        attempts++;
+                        if (attempts == 1) {
+                          await firstAttemptCompleter.future;
+                        } else {
+                          await secondAttemptCompleter.future;
+                        }
+                      },
+                      onLater: () {},
+                    );
+                  },
+                  child: const Text('Show Dialog'),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        await tester.tap(find.text('Show Dialog'));
+        await tester.pumpAndSettle();
+
+        // Tap restore: dialog must stay open, show loader, and disable buttons
+        await tester.tap(find.text('استرجاع من النسخة الاحتياطية'));
+        await tester.pump();
+
+        expect(find.byType(KeyRecoveryDialog), findsOneWidget);
+        expect(find.byType(CircularProgressIndicator), findsOneWidget);
+        expect(find.text('بنسترجع بياناتك...'), findsOneWidget);
+
+        final elevatedWhileLoading =
+            tester.widget<ElevatedButton>(find.byType(ElevatedButton).last);
+        final textBtnWhileLoading =
+            tester.widget<TextButton>(find.byType(TextButton));
+        expect(elevatedWhileLoading.onPressed, isNull);
+        expect(textBtnWhileLoading.onPressed, isNull);
+
+        // Fail first attempt -> dialog stays open with error, retry, and back to sign-in
+        firstAttemptCompleter.completeError(Exception('Network error'));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(KeyRecoveryDialog), findsOneWidget);
+        expect(find.byType(CircularProgressIndicator), findsNothing);
+        expect(
+          find.text('مقدرتش أسترجع بياناتك دلوقتي. تأكد من الاتصال بالإنترنت وحاول تاني.'),
+          findsOneWidget,
+        );
+        expect(find.text('حاول تاني'), findsOneWidget);
+        expect(find.text('الرجوع لتسجيل الدخول'), findsOneWidget);
+
+        // Tap retry -> loader shows again and buttons disabled while running
+        await tester.tap(find.text('حاول تاني'));
+        await tester.pump();
+
+        expect(find.byType(KeyRecoveryDialog), findsOneWidget);
+        expect(find.byType(CircularProgressIndicator), findsOneWidget);
+        expect(
+          tester.widget<ElevatedButton>(find.byType(ElevatedButton).last).onPressed,
+          isNull,
+        );
+        expect(
+          tester.widget<TextButton>(find.byType(TextButton)).onPressed,
+          isNull,
+        );
+
+        // Complete retry successfully -> dialog closes and returns true
+        secondAttemptCompleter.complete();
+        await tester.pumpAndSettle();
+
+        expect(find.byType(KeyRecoveryDialog), findsNothing);
+        expect(dialogResult, isTrue);
+        expect(attempts, equals(2));
+      },
+    );
+
+    testWidgets(
+      '9. SplashScreen recovery preserves old DB file after both failure and success, and supports retry and back to sign-in',
+      (tester) async {
+        const accountId = 'splash_recovery_user';
+        final shortId = AccountHashHelper.deriveIdentifier(accountId);
+        final accountFile = File('${tempDir.path}/baqy_encrypted_$shortId.sqlite');
+        const oldDbPayload = 'OLD_ENCRYPTED_USER_DATA_MUST_SURVIVE';
+        accountFile.writeAsStringSync(oldDbPayload);
+
+        final fakeBackupRepo = FakeRecoveryBackupRepository()..shouldFail = true;
+        final manager = InMemoryAccountDatabaseManager(
+          tempDir: tempDir,
+          fakeStorage: fakeStorage,
+          sharedPreferences: prefs,
+        );
+        final fakeAuth = FakeAuthRepository(
+          userToReturn: const AuthUser(
+            uid: accountId,
+            displayName: 'Test',
+            email: 'test@example.com',
+          ),
+        );
+
+        Future<void> pumpSplashWithRouter({required bool retrySuccess}) async {
+          final router = GoRouter(
+            initialLocation: '/',
+            routes: [
+              GoRoute(path: '/', builder: (_, _) => const SplashScreen()),
+              GoRoute(
+                path: '/main',
+                builder: (_, _) => const Scaffold(body: Text('MAIN_SCREEN')),
+              ),
+              GoRoute(
+                path: '/sign-in',
+                builder: (_, _) => const Scaffold(body: Text('SIGN_IN_SCREEN')),
+              ),
+            ],
+          );
+
+          await tester.pumpWidget(
+            ProviderScope(
+              overrides: [
+                firebaseInitFailedProvider.overrideWith(
+                  () => FirebaseInitFailedNotifier(initialFailed: false),
+                ),
+                authRepositoryProvider.overrideWithValue(fakeAuth),
+                accountDatabaseManagerProvider.overrideWithValue(manager),
+                backupRepositoryProvider.overrideWithValue(fakeBackupRepo),
+              ],
+              child: MaterialApp.router(
+                routerConfig: router,
+                localizationsDelegates: AppLocalizations.localizationsDelegates,
+                supportedLocales: AppLocalizations.supportedLocales,
+                locale: const Locale('ar'),
+              ),
+            ),
+          );
+
+          // Advance past splash 1.5s delay
+          await tester.pump(const Duration(milliseconds: 1600));
+          await tester.pumpAndSettle();
+
+          // KeyRecoveryDialog is displayed
+          expect(find.byType(KeyRecoveryDialog), findsOneWidget);
+
+          // Tap restore -> fails on getCloudBackupMeta
+          await tester.tap(find.text('استرجاع من النسخة الاحتياطية'));
+          await tester.pumpAndSettle();
+
+          // Not stuck on Splash: error, retry, and back to sign-in are visible
+          expect(
+            find.text('مقدرتش أسترجع بياناتك دلوقتي. تأكد من الاتصال بالإنترنت وحاول تاني.'),
+            findsOneWidget,
+          );
+          expect(find.text('حاول تاني'), findsOneWidget);
+          expect(find.text('الرجوع لتسجيل الدخول'), findsOneWidget);
+
+          // Old DB file MUST be preserved (renamed) and never deleted/overwritten after failure
+          final preservedAfterFailure = tempDir
+              .listSync()
+              .where((f) => f.path.contains('baqy_encrypted_${shortId}_preserved_'))
+              .toList();
+          expect(preservedAfterFailure, isNotEmpty);
+          expect(
+            File(preservedAfterFailure.first.path).readAsStringSync(),
+            equals(oldDbPayload),
+          );
+
+          if (retrySuccess) {
+            fakeBackupRepo.shouldFail = false;
+            await tester.tap(find.text('حاول تاني'));
+            await tester.pumpAndSettle();
+
+            expect(find.text('MAIN_SCREEN'), findsOneWidget);
+            expect(find.byType(KeyRecoveryDialog), findsNothing);
+            expect(fakeBackupRepo.restoreCalls, equals(1));
+            // Old DB file MUST still be preserved after success
+            expect(File(preservedAfterFailure.first.path).existsSync(), isTrue);
+            expect(
+              File(preservedAfterFailure.first.path).readAsStringSync(),
+              equals(oldDbPayload),
+            );
+          } else {
+            await tester.tap(find.text('الرجوع لتسجيل الدخول'));
+            await tester.pumpAndSettle();
+
+            expect(find.text('SIGN_IN_SCREEN'), findsOneWidget);
+            expect(find.byType(KeyRecoveryDialog), findsNothing);
+            expect(File(preservedAfterFailure.first.path).existsSync(), isTrue);
+          }
+        }
+
+        // Sub-case A: failure -> retry -> success -> /main
+        await pumpSplashWithRouter(retrySuccess: true);
+
+        // Sub-case B: reset accountFile with old payload and test failure -> back to /sign-in
+        for (final db in manager.openedDbs) {
+          await db.close();
+        }
+        manager.openedDbs.clear();
+        fakeStorage.values.clear();
+        accountFile.writeAsStringSync(oldDbPayload);
+        fakeBackupRepo.shouldFail = true;
+
+        await pumpSplashWithRouter(retrySuccess: false);
+
+        for (final db in manager.openedDbs) {
+          await db.close();
+        }
+      },
+    );
   });
 }

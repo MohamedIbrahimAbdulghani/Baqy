@@ -147,6 +147,16 @@ class AppLocalizationsAr extends AppLocalizations {
   String get dbKeyErrorLaterButton => 'لاحقاً';
 
   @override
+  String get dbKeyErrorRestoreFailed =>
+      'مقدرتش أسترجع بياناتك دلوقتي. تأكد من الاتصال بالإنترنت وحاول تاني.';
+
+  @override
+  String get dbKeyErrorRetryButton => 'حاول تاني';
+
+  @override
+  String get dbKeyErrorBackToSignInButton => 'الرجوع لتسجيل الدخول';
+
+  @override
   String get feedbackTitle => 'ابعتلنا رأيك';
 
   @override

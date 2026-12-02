@@ -115,8 +115,6 @@ class MonthExportData {
     this.debtMovements = const [],
   });
 
-  int get effectiveMonthMoney => monthMoney > 0 ? monthMoney : (budget + income);
-
   int get debtNet =>
       debtBorrowed - debtRepaidByMe - debtLent + debtReceivedBack;
 

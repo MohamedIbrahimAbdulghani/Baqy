@@ -356,6 +356,24 @@ abstract class AppLocalizations {
   /// **'لاحقاً'**
   String get dbKeyErrorLaterButton;
 
+  /// No description provided for @dbKeyErrorRestoreFailed.
+  ///
+  /// In ar, this message translates to:
+  /// **'مقدرتش أسترجع بياناتك دلوقتي. تأكد من الاتصال بالإنترنت وحاول تاني.'**
+  String get dbKeyErrorRestoreFailed;
+
+  /// No description provided for @dbKeyErrorRetryButton.
+  ///
+  /// In ar, this message translates to:
+  /// **'حاول تاني'**
+  String get dbKeyErrorRetryButton;
+
+  /// No description provided for @dbKeyErrorBackToSignInButton.
+  ///
+  /// In ar, this message translates to:
+  /// **'الرجوع لتسجيل الدخول'**
+  String get dbKeyErrorBackToSignInButton;
+
   /// No description provided for @feedbackTitle.
   ///
   /// In ar, this message translates to:

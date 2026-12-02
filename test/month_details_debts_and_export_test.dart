@@ -542,42 +542,55 @@ void main() {
           : (opsTotalVal as IntCellValue).value.toDouble();
       expect(opsTotalNum, equals(2000.0));
 
-      // Separate "حركة الديون" section exists AFTER operations table on opsSheet & summarySheet
-      bool foundOpsDebtSection = false;
+      // Separate "حركة الديون" section exists ONCE on opsSheet only (NOT on summarySheet),
+      // and "فلوسك الشهر ده" does NOT appear anywhere in Excel.
+      int opsDebtSectionCount = 0;
       bool foundOpsNet100 = false;
-      for (var r = 4; r < opsSheet.rows.length; r++) {
-        final col0 = opsSheet.rows[r][0]?.value;
-        final col1 = opsSheet.rows[r][1]?.value;
-        if (col0 is TextCellValue && col0.value.text == 'حركة الديون') {
-          foundOpsDebtSection = true;
+      bool foundOpsMoneySummary = false;
+      for (var r = 0; r < opsSheet.rows.length; r++) {
+        for (final cell in opsSheet.rows[r]) {
+          final val = cell?.value;
+          if (val is TextCellValue && val.value.text == 'فلوسك الشهر ده') {
+            foundOpsMoneySummary = true;
+          }
+          if (val is TextCellValue && val.value.text == 'حركة الديون') {
+            opsDebtSectionCount++;
+          }
         }
-        final col1Num = col1 is DoubleCellValue
-            ? col1.value
-            : (col1 is IntCellValue ? col1.value.toDouble() : null);
-        if (col0 is TextCellValue &&
-            col0.value.text == 'الصافي' &&
-            col1Num == 100.0) {
-          foundOpsNet100 = true;
+        if (r >= 4) {
+          final col0 = opsSheet.rows[r][0]?.value;
+          final col1 = opsSheet.rows[r][1]?.value;
+          final col1Num = col1 is DoubleCellValue
+              ? col1.value
+              : (col1 is IntCellValue ? col1.value.toDouble() : null);
+          if (col0 is TextCellValue &&
+              col0.value.text == 'الصافي' &&
+              col1Num == 100.0) {
+            foundOpsNet100 = true;
+          }
         }
       }
-      expect(foundOpsDebtSection, isTrue);
+      expect(foundOpsMoneySummary, isFalse);
+      expect(opsDebtSectionCount, equals(1));
       expect(foundOpsNet100, isTrue);
 
       bool foundSummaryMoneySection = false;
       bool foundSummaryDebtSection = false;
       for (final row in summarySheet.rows) {
-        final col0 = row.isNotEmpty ? row[0]?.value : null;
-        if (col0 is TextCellValue && col0.value.text == 'فلوسك الشهر ده') {
-          foundSummaryMoneySection = true;
-        }
-        if (col0 is TextCellValue && col0.value.text == 'حركة الديون') {
-          foundSummaryDebtSection = true;
+        for (final cell in row) {
+          final val = cell?.value;
+          if (val is TextCellValue && val.value.text == 'فلوسك الشهر ده') {
+            foundSummaryMoneySection = true;
+          }
+          if (val is TextCellValue && val.value.text == 'حركة الديون') {
+            foundSummaryDebtSection = true;
+          }
         }
       }
-      expect(foundSummaryMoneySection, isTrue);
-      expect(foundSummaryDebtSection, isTrue);
+      expect(foundSummaryMoneySection, isFalse);
+      expect(foundSummaryDebtSection, isFalse);
 
-      // Verify PDF generation succeeds cleanly with valid PDF header
+      // Verify Arabic PDF generation succeeds cleanly with valid PDF header
       final pdfBytes = await PdfExportService.generate(
         data: data,
         fontRegularBytes: cairoRegularBytes,
@@ -587,6 +600,26 @@ void main() {
       );
       expect(pdfBytes, isNotEmpty);
       expect(String.fromCharCodes(pdfBytes.sublist(0, 5)), equals('%PDF-'));
+
+      // Verify PDF content markers (with ASCII labels so ToUnicode maps 1:1):
+      // 1) "فلوسك الشهر ده" (monthMoneySummaryTitle) is NOT rendered in PDF
+      // 2) "ملخص الشهر" (exportSummaryTitle) IS rendered in PDF
+      // 3) "حركة الديون" (debtMovementCardTitle) is rendered ONCE only (after expenses)
+      final markerLabels = Map<String, String>.from(testLabels)
+        ..['exportSummaryTitle'] = 'EXPORT_SUMMARY_MARKER'
+        ..['monthMoneySummaryTitle'] = 'MONEY_SUMMARY_MARKER'
+        ..['debtMovementCardTitle'] = 'DEBT_MOVEMENTS_MARKER';
+      final markerPdfBytes = await PdfExportService.generate(
+        data: data,
+        fontRegularBytes: cairoRegularBytes,
+        fontBoldBytes: cairoBoldBytes,
+        labels: markerLabels,
+        isArabic: false,
+      );
+      final extractedPdfText = _extractPdfText(markerPdfBytes);
+      expect(extractedPdfText.contains('MONEY_SUMMARY_MARKER'), isFalse);
+      expect('EXPORT_SUMMARY_MARKER'.allMatches(extractedPdfText).length, equals(1));
+      expect('DEBT_MOVEMENTS_MARKER'.allMatches(extractedPdfText).length, equals(1));
     });
 
     test('6. ARB files app_ar.arb and app_en.arb contain identical keys', () {
@@ -600,4 +633,106 @@ void main() {
       expect(arKeys, equals(enKeys));
     });
   });
+}
+
+String _extractPdfText(Uint8List pdfBytes) {
+  final raw = latin1.decode(pdfBytes);
+
+  // Map each PDF object number -> decompressed stream (if any) and header
+  final objRegex = RegExp(
+    r'(\d+)\s+0\s+obj\b([\s\S]*?)endobj',
+  );
+  final streamInObjRegex = RegExp(r'stream\r?\n([\s\S]*?)\r?\nendstream');
+
+  final objHeaders = <int, String>{};
+  final objStreams = <int, String>{};
+
+  for (final m in objRegex.allMatches(raw)) {
+    final objId = int.parse(m.group(1)!);
+    final body = m.group(2)!;
+    objHeaders[objId] = body;
+    final sm = streamInObjRegex.firstMatch(body);
+    if (sm != null) {
+      final bytes = latin1.encode(sm.group(1)!);
+      try {
+        final inflated = zlib.decode(bytes);
+        objStreams[objId] = utf8.decode(inflated, allowMalformed: true);
+      } catch (_) {
+        objStreams[objId] = utf8.decode(bytes, allowMalformed: true);
+      }
+    }
+  }
+
+  // Parse ToUnicode CMaps keyed by CMap object id
+  final cmapsByObjId = <int, Map<int, String>>{};
+  final bfCharRegex = RegExp(r'<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>');
+  for (final entry in objStreams.entries) {
+    final s = entry.value;
+    if (!s.contains('beginbfchar')) continue;
+    final map = <int, String>{};
+    for (final m in bfCharRegex.allMatches(s)) {
+      final gid = int.parse(m.group(1)!, radix: 16);
+      final uniHex = m.group(2)!;
+      final codeUnits = <int>[];
+      for (var i = 0; i + 4 <= uniHex.length; i += 4) {
+        codeUnits.add(int.parse(uniHex.substring(i, i + 4), radix: 16));
+      }
+      if (codeUnits.isNotEmpty) {
+        map[gid] = String.fromCharCodes(codeUnits);
+      }
+    }
+    cmapsByObjId[entry.key] = map;
+  }
+
+  // Map font object id -> ToUnicode CMap
+  final cmapsByFontObjId = <int, Map<int, String>>{};
+  final toUniRefRegex = RegExp(r'/ToUnicode\s+(\d+)\s+0\s+R');
+  for (final entry in objHeaders.entries) {
+    final tm = toUniRefRegex.firstMatch(entry.value);
+    if (tm != null) {
+      final cmapObjId = int.parse(tm.group(1)!);
+      final cmap = cmapsByObjId[cmapObjId];
+      if (cmap != null) {
+        cmapsByFontObjId[entry.key] = cmap;
+      }
+    }
+  }
+
+  // Map resource font names (e.g. /F1 -> cmap)
+  final cmapsByFontName = <String, Map<int, String>>{};
+  final fontNameRefRegex = RegExp(r'/(F\d+)\s+(\d+)\s+0\s+R');
+  for (final header in objHeaders.values) {
+    for (final fm in fontNameRefRegex.allMatches(header)) {
+      final fontName = fm.group(1)!;
+      final fontObjId = int.parse(fm.group(2)!);
+      final cmap = cmapsByFontObjId[fontObjId];
+      if (cmap != null) {
+        cmapsByFontName[fontName] = cmap;
+      }
+    }
+  }
+
+  final buf = StringBuffer();
+  final tokenRegex = RegExp(r'/([A-Za-z0-9]+)\s+[-+\d.]+\s+Tf|<([0-9A-Fa-f]+)>');
+  for (final s in objStreams.values) {
+    if (!s.contains('BT') || s.contains('beginbfchar')) continue;
+    Map<int, String>? activeCmap;
+    for (final m in tokenRegex.allMatches(s)) {
+      final fontName = m.group(1);
+      if (fontName != null) {
+        activeCmap = cmapsByFontName[fontName];
+        continue;
+      }
+      final hex = m.group(2);
+      if (hex != null && activeCmap != null) {
+        final lineChars = <String>[];
+        for (var i = 0; i + 4 <= hex.length; i += 4) {
+          final gid = int.parse(hex.substring(i, i + 4), radix: 16);
+          lineChars.add(activeCmap[gid] ?? '');
+        }
+        buf.writeln(lineChars.join());
+      }
+    }
+  }
+  return buf.toString();
 }

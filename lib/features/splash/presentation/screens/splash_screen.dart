@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/database/app_database.dart';
 import '../../../../core/database/connection/account_database_manager.dart';
 import '../../../../core/routing/app_router.dart';
 import '../../../../core/theme/app_theme.dart';
@@ -113,14 +114,15 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
         ref.read(activeUserIdProvider.notifier).setUserId(user.uid);
       } on DatabaseKeyRecoveryException catch (e) {
         if (mounted) {
-          await KeyRecoveryDialog.show(
+          final restored = await KeyRecoveryDialog.show(
             context: context,
             onRestoreConfirmed: () async {
+              AppDatabase? newDb;
               try {
                 final dbManager = ref.read(accountDatabaseManagerProvider);
-                final newDb = await dbManager.restoreDatabaseAfterConfirmation(e.accountId);
-                ref.read(activeDatabaseProvider.notifier).setDatabase(newDb);
-                ref.read(activeUserIdProvider.notifier).setUserId(e.accountId);
+                newDb = await dbManager.restoreDatabaseAfterConfirmation(
+                  e.accountId,
+                );
 
                 final backupRepo = ref.read(backupRepositoryProvider);
                 final meta = await backupRepo.getCloudBackupMeta(e.accountId);
@@ -132,20 +134,26 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
                   );
                 }
 
-                if (mounted) {
-                  context.go('/main');
-                }
-              } catch (err) {
-                debugPrint('[KEY_RECOVERY_ERROR] Restore failed: $err');
+                ref.read(activeDatabaseProvider.notifier).setDatabase(newDb);
+                ref.read(activeUserIdProvider.notifier).setUserId(e.accountId);
+              } catch (_) {
+                await newDb?.close();
+                debugPrint('[KEY_RECOVERY_ERROR] Restore failed');
+                rethrow;
               }
             },
             onLater: () async {
-              await ref.read(authControllerProvider.notifier).signOut();
-              if (mounted) {
-                context.go('/sign-in');
-              }
+              try {
+                await ref.read(authControllerProvider.notifier).signOut();
+              } catch (_) {}
             },
           );
+          if (!mounted) return;
+          if (restored) {
+            context.go('/main');
+          } else {
+            context.go('/sign-in');
+          }
         }
         return;
       } catch (e, stack) {

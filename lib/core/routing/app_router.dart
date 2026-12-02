@@ -25,6 +25,7 @@ import '../../features/shell/presentation/screens/main_shell_screen.dart';
 import '../../features/splash/presentation/screens/splash_screen.dart';
 import '../../features/auth/presentation/screens/sign_in_screen.dart';
 import '../../features/auth/presentation/widgets/account_status_dialog.dart';
+import '../../features/auth/presentation/widgets/key_recovery_dialog.dart';
 
 final GlobalKey<NavigatorState> rootNavigatorKey = GlobalKey<NavigatorState>();
 
@@ -173,7 +174,11 @@ final GoRouter appRouter = GoRouter(
   redirect: (BuildContext context, GoRouterState state) {
     // If the account is suspended/disabled or the status dialog is active or security is being verified,
     // or if the user is in the middle of signing in, DO NOT redirect away automatically!
-    if (isAccountSuspended || AccountStatusDialog.isShowing || isCheckingAccountSecurity || isSigningIn) {
+    if (isAccountSuspended ||
+        AccountStatusDialog.isShowing ||
+        KeyRecoveryDialog.isShowing ||
+        isCheckingAccountSecurity ||
+        isSigningIn) {
       return null;
     }
 

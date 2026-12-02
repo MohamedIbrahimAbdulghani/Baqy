@@ -132,7 +132,6 @@ class ExcelExportService {
     summarySheet.setColumnWidth(2, 18.0); // Total / Amount
     summarySheet.setColumnWidth(3, 16.0); // Percentage
     summarySheet.setColumnWidth(4, 16.0); // Extra / Spacing
-    summarySheet.setColumnWidth(5, 16.0); // Debt Net KPI if present
 
     final appName = labels['appName'] ?? 'باقي';
     final createdAtText =
@@ -156,7 +155,6 @@ class ExcelExportService {
       labels['exportMonthBudget'] ?? 'ميزانية الشهر',
       labels['exportTotalIncome'] ?? 'إجمالي الدخل',
       labels['exportOperationsCount'] ?? 'عدد العمليات',
-      if (data.hasDebtMovement) labels['debtMovementCardTitle'] ?? 'حركة الديون',
     ];
 
     final kpiValues = [
@@ -165,7 +163,6 @@ class ExcelExportService {
       DoubleCellValue(data.budget / 100.0),
       DoubleCellValue(data.income / 100.0),
       IntCellValue(data.operationsCount),
-      if (data.hasDebtMovement) DoubleCellValue(data.debtNet / 100.0),
     ];
 
     for (var i = 0; i < kpiHeaders.length; i++) {
@@ -298,41 +295,6 @@ class ExcelExportService {
       dayIndex++;
     }
 
-    // "Your Money This Month" Summary Section
-    r += 2;
-    r = _writeSummaryMoneySection(
-      sheet: summarySheet,
-      startRow: r,
-      data: data,
-      labels: labels,
-      sectionHeaderStyle: sectionHeaderStyle,
-      tableHeaderStyle: tableHeaderPrimary,
-      cellRightStyle: cellWhiteRight,
-      cellCenterStyle: cellWhiteCenter,
-      cellZebraRightStyle: cellZebraRight,
-      cellZebraCenterStyle: cellZebraCenter,
-      totalRowStyle: totalRowStyle,
-    );
-
-    // Separate Debt Movements Section (only when the month has debt movements)
-    if (data.hasDebtMovement || data.debtMovements.isNotEmpty) {
-      r += 2;
-      _writeDebtMovementsSection(
-        sheet: summarySheet,
-        startRow: r,
-        data: data,
-        labels: labels,
-        sectionHeaderStyle: sectionHeaderStyle,
-        tableHeaderStyle: tableHeaderSecondary,
-        cellRightStyle: cellWhiteRight,
-        cellCenterStyle: cellWhiteCenter,
-        cellZebraRightStyle: cellZebraRight,
-        cellZebraCenterStyle: cellZebraCenter,
-        totalRowStyle: totalRowStyle,
-        subtitleStyle: brandSubtitleStyle,
-      );
-    }
-
     // ==========================================
     // 3. BUILD OPERATIONS SHEET ("العمليات")
     // ==========================================
@@ -451,63 +413,6 @@ class ExcelExportService {
 
     final bytes = excel.save();
     return Uint8List.fromList(bytes ?? []);
-  }
-
-  static int _writeSummaryMoneySection({
-    required Sheet sheet,
-    required int startRow,
-    required MonthExportData data,
-    required Map<String, String> labels,
-    required CellStyle sectionHeaderStyle,
-    required CellStyle tableHeaderStyle,
-    required CellStyle cellRightStyle,
-    required CellStyle cellCenterStyle,
-    required CellStyle cellZebraRightStyle,
-    required CellStyle cellZebraCenterStyle,
-    required CellStyle totalRowStyle,
-  }) {
-    var r = startRow;
-    final currency = labels['currencyEgp'] ?? 'جنيه';
-    sheet.cell(CellIndex.indexByColumnRow(columnIndex: 0, rowIndex: r))
-      ..value = TextCellValue(labels['monthMoneySummaryTitle'] ?? 'فلوسك الشهر ده')
-      ..cellStyle = sectionHeaderStyle;
-
-    r++;
-    final cols = [
-      labels['exportColDescription'] ?? 'البند',
-      '${labels['exportColAmount'] ?? 'المبلغ'} ($currency)',
-    ];
-    for (var c = 0; c < cols.length; c++) {
-      sheet.cell(CellIndex.indexByColumnRow(columnIndex: c, rowIndex: r))
-        ..value = TextCellValue(cols[c])
-        ..cellStyle = tableHeaderStyle;
-    }
-
-    final rows = <(String, double, bool)>[
-      (labels['totalBudget'] ?? 'الميزانية', data.effectiveMonthMoney / 100.0, false),
-      (labels['spent'] ?? 'صرفت', -(data.expenses / 100.0), false),
-      if (data.hasDebtMovement)
-        (labels['debtMovementCardTitle'] ?? 'حركة الديون', data.debtNet / 100.0, false),
-      (labels['remaining'] ?? 'المتبقي', data.remaining / 100.0, true),
-    ];
-
-    for (var i = 0; i < rows.length; i++) {
-      r++;
-      final (label, amount, isTotal) = rows[i];
-      final rightStyle = isTotal
-          ? totalRowStyle
-          : (i.isOdd ? cellZebraRightStyle : cellRightStyle);
-      final valueStyle = isTotal
-          ? totalRowStyle
-          : (i.isOdd ? cellZebraCenterStyle : cellCenterStyle);
-      sheet.cell(CellIndex.indexByColumnRow(columnIndex: 0, rowIndex: r))
-        ..value = TextCellValue(label)
-        ..cellStyle = rightStyle;
-      sheet.cell(CellIndex.indexByColumnRow(columnIndex: 1, rowIndex: r))
-        ..value = DoubleCellValue(amount)
-        ..cellStyle = valueStyle;
-    }
-    return r;
   }
 
   static int _writeDebtMovementsSection({

@@ -149,6 +149,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get dbKeyErrorLaterButton => 'Later';
 
   @override
+  String get dbKeyErrorRestoreFailed =>
+      'Couldn\'t restore your data right now. Check your connection and try again.';
+
+  @override
+  String get dbKeyErrorRetryButton => 'Try again';
+
+  @override
+  String get dbKeyErrorBackToSignInButton => 'Back to sign in';
+
+  @override
   String get feedbackTitle => 'Send Us Feedback';
 
   @override

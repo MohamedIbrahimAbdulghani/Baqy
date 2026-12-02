@@ -1,8 +1,7 @@
 import 'package:drift/drift.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:timezone/data/latest_all.dart' as tz_data;
-import 'package:timezone/timezone.dart' as tz;
 import '../../../../core/database/app_database.dart';
+import '../../../../core/utils/cairo_time_helper.dart';
 import '../../../../core/utils/goal_icon_helper.dart';
 import '../../domain/models/category_item.dart';
 import '../../domain/models/category_total.dart';
@@ -20,17 +19,7 @@ class ExpenseRepositoryImpl implements ExpenseRepository {
   static final RegExp _yearMonthRegex = RegExp(r'^\d{4}-(0[1-9]|1[0-2])$');
 
   (DateTime, DateTime) _getMonthRange(String yearMonth) {
-    if (!_yearMonthRegex.hasMatch(yearMonth)) {
-      throw ArgumentError('Invalid yearMonth format. Expected YYYY-MM (e.g. 2026-11).');
-    }
-    final parts = yearMonth.split('-');
-    final year = int.parse(parts[0]);
-    final month = int.parse(parts[1]);
-
-    // Consistent local calendar month boundaries in UTC
-    final localStart = DateTime(year, month, 1);
-    final localEnd = month == 12 ? DateTime(year + 1, 1, 1) : DateTime(year, month + 1, 1);
-    return (localStart.toUtc(), localEnd.toUtc());
+    return CairoTimeHelper.monthRangeUtc(yearMonth);
   }
 
   (DateTime, DateTime) _getDayRange(DateTime day) {
@@ -537,8 +526,8 @@ class ExpenseRepositoryImpl implements ExpenseRepository {
     if (rows.isEmpty) return null;
     final dt = rows.first.read(_db.transactions.createdAt);
     if (dt == null) return null;
-    final local = dt.toLocal();
-    return DateTime(local.year, local.month, local.day);
+    final cairo = CairoTimeHelper.toCairo(dt);
+    return DateTime(cairo.year, cairo.month, cairo.day);
   }
 
   @override
@@ -559,8 +548,8 @@ class ExpenseRepositoryImpl implements ExpenseRepository {
       if (row == null) return null;
       final dt = row.read(_db.transactions.createdAt);
       if (dt == null) return null;
-      final local = dt.toLocal();
-      return DateTime(local.year, local.month, local.day);
+      final cairo = CairoTimeHelper.toCairo(dt);
+      return DateTime(cairo.year, cairo.month, cairo.day);
     });
   }
 
@@ -625,22 +614,6 @@ class ExpenseRepositoryImpl implements ExpenseRepository {
     return combined;
   }
 
-  static bool _tzReady = false;
-  static tz.Location? _cairoLoc;
-
-  static tz.Location get _cairoLocation {
-    if (!_tzReady) {
-      tz_data.initializeTimeZones();
-      _tzReady = true;
-    }
-    return _cairoLoc ??= tz.getLocation('Africa/Cairo');
-  }
-
-  static String _formatCairoDate(DateTime dt) {
-    final cairo = tz.TZDateTime.from(dt.toUtc(), _cairoLocation);
-    return '${cairo.year}-${cairo.month.toString().padLeft(2, '0')}-${cairo.day.toString().padLeft(2, '0')}';
-  }
-
   @override
   Future<List<MonthExportDebtMovement>> getDebtMovementsForMonth(
     String yearMonth,
@@ -661,7 +634,7 @@ class ExpenseRepositoryImpl implements ExpenseRepository {
       movements.add(
         MonthExportDebtMovement(
           date: utcDate,
-          dateText: _formatCairoDate(utcDate),
+          dateText: CairoTimeHelper.formatCairoDate(utcDate),
           kind: isOwe ? 'debt_borrowed' : 'debt_lent',
           personName: d.personName,
           signedAmount: isOwe ? d.totalAmount : -d.totalAmount,
@@ -685,7 +658,7 @@ class ExpenseRepositoryImpl implements ExpenseRepository {
       movements.add(
         MonthExportDebtMovement(
           date: utcPaidAt,
-          dateText: _formatCairoDate(utcPaidAt),
+          dateText: CairoTimeHelper.formatCairoDate(utcPaidAt),
           kind: isOwe ? 'debt_repaid' : 'debt_received',
           personName: debt.personName,
           signedAmount: isOwe ? -payment.amount : payment.amount,
@@ -699,7 +672,7 @@ class ExpenseRepositoryImpl implements ExpenseRepository {
 
   @override
   Future<List<TransactionItem>> getLast3Transactions() async {
-    final now = DateTime.now();
+    final now = CairoTimeHelper.nowInCairo();
     final ym =
         '${now.year}-${now.month.toString().padLeft(2, '0')}';
     return getLastTransactionsForMonth(ym, limit: 3);
@@ -888,7 +861,7 @@ class ExpenseRepositoryImpl implements ExpenseRepository {
 
   @override
   Future<List<int>> getYearsWithData({int? currentYear}) async {
-    final nowYear = currentYear ?? DateTime.now().year;
+    final nowYear = currentYear ?? CairoTimeHelper.nowInCairo().year;
     final Set<int> years = {nowYear};
 
     // 1. Years from transactions
@@ -898,7 +871,7 @@ class ExpenseRepositoryImpl implements ExpenseRepository {
     for (final row in txDates) {
       final date = row.read(_db.transactions.createdAt);
       if (date != null) {
-        final y = date.toLocal().year;
+        final y = CairoTimeHelper.toCairo(date).year;
         if (y <= nowYear) {
           years.add(y);
         }
@@ -938,10 +911,7 @@ class ExpenseRepositoryImpl implements ExpenseRepository {
   Future<Set<int>> getMonthsWithData(int year) async {
     final Set<int> months = {};
 
-    final localStart = DateTime(year, 1, 1);
-    final localEnd = DateTime(year + 1, 1, 1);
-    final start = localStart.toUtc();
-    final end = localEnd.toUtc();
+    final (start, end) = CairoTimeHelper.yearRangeUtc(year);
 
     // 1. Months from transactions
     final txRows = await (_db.selectOnly(_db.transactions, distinct: true)
@@ -954,7 +924,7 @@ class ExpenseRepositoryImpl implements ExpenseRepository {
     for (final row in txRows) {
       final date = row.read(_db.transactions.createdAt);
       if (date != null) {
-        months.add(date.toLocal().month);
+        months.add(CairoTimeHelper.toCairo(date).month);
       }
     }
 
@@ -1014,8 +984,8 @@ class ExpenseRepositoryImpl implements ExpenseRepository {
 
     for (final row in rows) {
       final txItem = _mapTransactionRow(row);
-      final local = txItem.createdAt.toLocal();
-      final dateKey = DateTime.utc(local.year, local.month, local.day);
+      final cairo = CairoTimeHelper.toCairo(txItem.createdAt);
+      final dateKey = DateTime.utc(cairo.year, cairo.month, cairo.day);
       grouped.putIfAbsent(dateKey, () => []).add(txItem);
     }
 

@@ -1,3 +1,4 @@
+import '../../../../core/utils/cairo_time_helper.dart';
 import '../models/month_export_data.dart';
 import '../repositories/expense_repository.dart';
 
@@ -60,9 +61,9 @@ class BuildMonthExportDataUseCase {
 
     for (final tx in transactions) {
       if (tx.kind == 'expense') {
-        final local = tx.createdAt.toLocal();
-        daySums[local.day] = (daySums[local.day] ?? 0) + tx.amount;
-        dayDates[local.day] = DateTime(local.year, local.month, local.day);
+        final cairo = CairoTimeHelper.toCairo(tx.createdAt);
+        daySums[cairo.day] = (daySums[cairo.day] ?? 0) + tx.amount;
+        dayDates[cairo.day] = DateTime(cairo.year, cairo.month, cairo.day);
       }
     }
 
@@ -79,9 +80,17 @@ class BuildMonthExportDataUseCase {
 
     // Map transactions
     final exportTransactions = transactions.map((tx) {
-      final local = tx.createdAt.toLocal();
+      final cairo = CairoTimeHelper.toCairo(tx.createdAt);
+      final cairoWall = DateTime(
+        cairo.year,
+        cairo.month,
+        cairo.day,
+        cairo.hour,
+        cairo.minute,
+        cairo.second,
+      );
       final dateText =
-          '${local.year}-${local.month.toString().padLeft(2, '0')}-${local.day.toString().padLeft(2, '0')}';
+          '${cairo.year}-${cairo.month.toString().padLeft(2, '0')}-${cairo.day.toString().padLeft(2, '0')}';
       final typeText = tx.kind == 'income'
           ? typeIncomeLabel
           : (tx.kind == 'saving' ? typeSavingLabel : typeExpenseLabel);
@@ -90,8 +99,8 @@ class BuildMonthExportDataUseCase {
         id: tx.id,
         createdAt: tx.createdAt,
         dateText: dateText,
-        dayName: formatDayName(local),
-        timeText: formatTime(local),
+        dayName: formatDayName(cairoWall),
+        timeText: formatTime(cairoWall),
         categoryName: tx.kind == 'income'
             ? (categoryIncomeLabel ?? typeIncomeLabel)
             : (tx.category?.name ?? (tx.kind == 'saving' ? 'تحويش' : 'أخرى')),

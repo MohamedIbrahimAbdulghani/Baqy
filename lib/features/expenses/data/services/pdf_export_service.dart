@@ -161,9 +161,7 @@ class PdfExportService {
                 crossAxisAlignment: pw.CrossAxisAlignment.stretch,
                 children: [
                   pw.Text(
-                    labels['monthMoneySummaryTitle'] ??
-                        labels['exportSummaryTitle'] ??
-                        'فلوسك الشهر ده',
+                    labels['exportSummaryTitle'] ?? 'ملخص الشهر',
                     style: pw.TextStyle(
                       font: ttfBold,
                       fontSize: 13.0,
@@ -177,35 +175,30 @@ class PdfExportService {
                       _buildSummaryItem(
                         ttfBold,
                         ttfRegular,
-                        labels['totalBudget'] ?? 'الميزانية',
-                        formatMoney(data.effectiveMonthMoney),
+                        labels['exportTotalExpenses'] ?? 'إجمالي المصاريف',
+                        formatMoney(data.expenses),
                         colorText,
                       ),
                       _buildSummaryItem(
                         ttfBold,
                         ttfRegular,
-                        labels['spent'] ?? 'صرفت',
-                        data.expenses > 0
-                            ? formatSignedMoney(-data.expenses)
-                            : formatMoney(0),
-                        colorText,
-                      ),
-                      if (data.hasDebtMovement)
-                        _buildSummaryItem(
-                          ttfBold,
-                          ttfRegular,
-                          labels['debtMovementCardTitle'] ?? 'حركة الديون',
-                          formatSignedMoney(data.debtNet),
-                          data.debtNet >= 0 ? colorDarkGreen : PdfColors.red800,
-                        ),
-                      _buildSummaryItem(
-                        ttfBold,
-                        ttfRegular,
-                        labels['remaining'] ??
-                            labels['exportRemainingAmount'] ??
-                            'المتبقي',
+                        labels['exportRemainingAmount'] ?? 'المبلغ المتبقي',
                         formatMoney(data.remaining),
                         data.remaining >= 0 ? colorDarkGreen : PdfColors.red800,
+                      ),
+                      _buildSummaryItem(
+                        ttfBold,
+                        ttfRegular,
+                        labels['exportMonthBudget'] ?? 'ميزانية الشهر',
+                        formatMoney(data.budget),
+                        colorText,
+                      ),
+                      _buildSummaryItem(
+                        ttfBold,
+                        ttfRegular,
+                        labels['exportTotalIncome'] ?? 'إجمالي الدخل',
+                        formatMoney(data.income),
+                        colorText,
                       ),
                       _buildSummaryItem(
                         ttfBold,
