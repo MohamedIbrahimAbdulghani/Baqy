@@ -16,14 +16,14 @@ abstract class BackupRemoteDataSource {
     required String uid,
     required BackupMeta meta,
     required List<Uint8List> chunks,
-    Map<String, dynamic>? readableSummary,
   });
 
   /// Deletes backup metadata and chunks from cloud storage for [uid].
   Future<void> deleteBackup(String uid);
 
-  /// One-time cleanup: Deletes ONLY 'userInfo', 'financialSummary', and 'transactions'
-  /// from the existing meta document using FieldValue.delete(), never touching chunks,
-  /// with an 8-second timeout, silent on failure.
-  Future<void> cleanupLegacyMeta(String uid);
+  /// One-time cleanup: Deletes ONLY non-agreed legacy fields (e.g. 'userInfo',
+  /// 'financialSummary', 'transactions') from the existing meta document using
+  /// FieldValue.delete(), never touching the 5 agreed fields or chunks.
+  /// Returns true only if confirmed clean / update succeeded on the server.
+  Future<bool> cleanupLegacyMeta(String uid);
 }

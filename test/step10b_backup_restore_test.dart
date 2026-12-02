@@ -48,7 +48,6 @@ class FakeBackupRemoteDataSource implements BackupRemoteDataSource {
     required String uid,
     required BackupMeta meta,
     required List<Uint8List> chunks,
-    Map<String, dynamic>? readableSummary,
   }) async {
     uploadCalls++;
     storedMeta = meta;
@@ -72,7 +71,7 @@ class FakeBackupRemoteDataSource implements BackupRemoteDataSource {
   }
 
   @override
-  Future<void> cleanupLegacyMeta(String uid) async {}
+  Future<bool> cleanupLegacyMeta(String uid) async => true;
 }
 
 class FakeNotificationService extends NotificationService {

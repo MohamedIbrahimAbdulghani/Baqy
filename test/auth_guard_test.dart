@@ -48,7 +48,7 @@ class _FakeAuthRepository implements AuthRepository {
 
 class _FakeBackupRemoteDataSource implements BackupRemoteDataSource {
   @override
-  Future<void> cleanupLegacyMeta(String uid) async {}
+  Future<bool> cleanupLegacyMeta(String uid) async => true;
 
   @override
   Future<void> deleteBackup(String uid) async {}
@@ -64,7 +64,6 @@ class _FakeBackupRemoteDataSource implements BackupRemoteDataSource {
     required String uid,
     required BackupMeta meta,
     required List<Uint8List> chunks,
-    Map<String, dynamic>? readableSummary,
   }) async {}
 
   @override

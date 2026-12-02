@@ -32,12 +32,15 @@ class ProcessedBackupData {
 
 /// Top-level function for background isolate compression & chunking
 ProcessedBackupData isolateCompressAndChunk(Map<String, dynamic> rawJson) {
-  final jsonString = jsonEncode(rawJson, toEncodable: (nonEncodable) {
-    if (nonEncodable is DateTime) {
-      return nonEncodable.toUtc().toIso8601String();
-    }
-    return nonEncodable.toString();
-  });
+  final jsonString = jsonEncode(
+    rawJson,
+    toEncodable: (nonEncodable) {
+      if (nonEncodable is DateTime) {
+        return nonEncodable.toUtc().toIso8601String();
+      }
+      return nonEncodable.toString();
+    },
+  );
   final uncompressedBytes = utf8.encode(jsonString);
   final contentHash = sha256.convert(uncompressedBytes).toString();
 
@@ -71,7 +74,9 @@ ProcessedBackupData isolateCompressAndChunk(Map<String, dynamic> rawJson) {
 }
 
 /// Top-level function for background isolate reassembly, decompression & verification
-BackupSnapshot _isolateReassembleAndDecompress(({List<Uint8List> chunks, String expectedHash}) args) {
+BackupSnapshot _isolateReassembleAndDecompress(
+  ({List<Uint8List> chunks, String expectedHash}) args,
+) {
   final totalLength = args.chunks.fold<int>(0, (sum, c) => sum + c.length);
   final combined = Uint8List(totalLength);
   int offset = 0;
@@ -85,7 +90,9 @@ BackupSnapshot _isolateReassembleAndDecompress(({List<Uint8List> chunks, String 
 
   final calculatedHash = sha256.convert(utf8.encode(jsonString)).toString();
   if (calculatedHash != args.expectedHash) {
-    throw const CorruptedBackupException('Content hash mismatch between chunks and meta');
+    throw const CorruptedBackupException(
+      'Content hash mismatch between chunks and meta',
+    );
   }
 
   final json = jsonDecode(jsonString) as Map<String, dynamic>;
@@ -118,7 +125,9 @@ class BackupRepositoryImpl implements BackupRepository {
 
     for (final table in userTableNames) {
       final rows = await db.customSelect('SELECT * FROM $table;').get();
-      tables[table] = rows.map((r) => Map<String, dynamic>.from(r.data)).toList();
+      tables[table] = rows
+          .map((r) => Map<String, dynamic>.from(r.data))
+          .toList();
     }
 
     return BackupSnapshot(
@@ -131,33 +140,55 @@ class BackupRepositoryImpl implements BackupRepository {
   @override
   Future<bool> hasUserData(AppDatabase db) async {
     // Check if any non-default data exists
-    final txRow = await db.customSelect('SELECT COUNT(*) AS c FROM transactions;').getSingle();
+    final txRow = await db
+        .customSelect('SELECT COUNT(*) AS c FROM transactions;')
+        .getSingle();
     if ((txRow.data['c'] as num? ?? 0) > 0) return true;
 
-    final goalsRow = await db.customSelect('SELECT COUNT(*) AS c FROM goals;').getSingle();
+    final goalsRow = await db
+        .customSelect('SELECT COUNT(*) AS c FROM goals;')
+        .getSingle();
     if ((goalsRow.data['c'] as num? ?? 0) > 0) return true;
 
-    final budgetsRow = await db.customSelect('SELECT COUNT(*) AS c FROM month_budgets;').getSingle();
+    final budgetsRow = await db
+        .customSelect('SELECT COUNT(*) AS c FROM month_budgets;')
+        .getSingle();
     if ((budgetsRow.data['c'] as num? ?? 0) > 0) return true;
 
-    final remindersRow = await db.customSelect('SELECT COUNT(*) AS c FROM reminders;').getSingle();
+    final remindersRow = await db
+        .customSelect('SELECT COUNT(*) AS c FROM reminders;')
+        .getSingle();
     if ((remindersRow.data['c'] as num? ?? 0) > 0) return true;
 
-    final debtsRow = await db.customSelect('SELECT COUNT(*) AS c FROM debts;').getSingle();
+    final debtsRow = await db
+        .customSelect('SELECT COUNT(*) AS c FROM debts;')
+        .getSingle();
     if ((debtsRow.data['c'] as num? ?? 0) > 0) return true;
 
-    final expectedIncomeRow = await db.customSelect('SELECT COUNT(*) AS c FROM expected_income_plans;').getSingle();
+    final expectedIncomeRow = await db
+        .customSelect('SELECT COUNT(*) AS c FROM expected_income_plans;')
+        .getSingle();
     if ((expectedIncomeRow.data['c'] as num? ?? 0) > 0) return true;
 
-    final rulesRow = await db.customSelect('SELECT COUNT(*) AS c FROM user_rules;').getSingle();
+    final rulesRow = await db
+        .customSelect('SELECT COUNT(*) AS c FROM user_rules;')
+        .getSingle();
     if ((rulesRow.data['c'] as num? ?? 0) > 0) return true;
 
     // Check custom categories or changed category counts
-    final customCats = await db.customSelect('SELECT COUNT(*) AS c FROM categories WHERE is_default = 0;').getSingle();
+    final customCats = await db
+        .customSelect(
+          'SELECT COUNT(*) AS c FROM categories WHERE is_default = 0;',
+        )
+        .getSingle();
     if ((customCats.data['c'] as num? ?? 0) > 0) return true;
 
-    final allCats = await db.customSelect('SELECT COUNT(*) AS c FROM categories;').getSingle();
-    if ((allCats.data['c'] as num? ?? 0) != AppDatabase.defaultCategoryDefinitions.length) return true;
+    final allCats = await db
+        .customSelect('SELECT COUNT(*) AS c FROM categories;')
+        .getSingle();
+    if ((allCats.data['c'] as num? ?? 0) !=
+        AppDatabase.defaultCategoryDefinitions.length)
+      return true;
 
     return false;
   }
@@ -230,7 +261,9 @@ class BackupRepositoryImpl implements BackupRepository {
     BackupMeta? remoteMeta,
   }) async {
     if (_isRestoring) {
-      debugPrint('[BACKUP_REPO] restoreBackup already in progress, skipping duplicate call.');
+      debugPrint(
+        '[BACKUP_REPO] restoreBackup already in progress, skipping duplicate call.',
+      );
       return;
     }
     _isRestoring = true;
@@ -246,10 +279,10 @@ class BackupRepositoryImpl implements BackupRepository {
       }
 
       // Reassemble, decompress, and verify SHA-256 in isolate via compute
-      final snapshot = await compute(
-        _isolateReassembleAndDecompress,
-        (chunks: chunks, expectedHash: meta.contentHash),
-      );
+      final snapshot = await compute(_isolateReassembleAndDecompress, (
+        chunks: chunks,
+        expectedHash: meta.contentHash,
+      ));
 
       await restoreFromSnapshot(snapshot: snapshot, db: db);
     } catch (e, st) {
@@ -308,14 +341,21 @@ class BackupRepositoryImpl implements BackupRepository {
         if (rows.isEmpty) continue;
 
         // Inspect existing schema columns for this table
-        final colInfo = await db.customSelect("PRAGMA table_info('$tableName');").get();
-        final existingCols = <String, ({bool notNull, String? dfltValue, bool isPk})>{};
+        final colInfo = await db
+            .customSelect("PRAGMA table_info('$tableName');")
+            .get();
+        final existingCols =
+            <String, ({bool notNull, String? dfltValue, bool isPk})>{};
         for (final row in colInfo) {
           final colName = row.data['name'] as String;
           final notNull = (row.data['notnull'] as num? ?? 0) == 1;
           final dflt = row.data['dflt_value'] as String?;
           final isPk = (row.data['pk'] as num? ?? 0) == 1;
-          existingCols[colName] = (notNull: notNull, dfltValue: dflt, isPk: isPk);
+          existingCols[colName] = (
+            notNull: notNull,
+            dfltValue: dflt,
+            isPk: isPk,
+          );
         }
 
         for (final row in rows) {
@@ -356,7 +396,9 @@ class BackupRepositoryImpl implements BackupRepository {
         // Update sqlite_sequence so auto-generated ids continue after highest id
         final hasIdCol = existingCols.containsKey('id');
         if (hasIdCol) {
-          final maxRow = await db.customSelect('SELECT MAX(id) AS m FROM $tableName;').getSingle();
+          final maxRow = await db
+              .customSelect('SELECT MAX(id) AS m FROM $tableName;')
+              .getSingle();
           final maxId = maxRow.data['m'] as int?;
           if (maxId != null) {
             try {
@@ -389,13 +431,18 @@ class BackupRepositoryImpl implements BackupRepository {
 
     // 4. Reschedule all reminders and debts notifications with existing notification code
     try {
-      final reminderRows = await db.customSelect('SELECT * FROM reminders;').get();
+      final reminderRows = await db
+          .customSelect('SELECT * FROM reminders;')
+          .get();
       final reminderItems = reminderRows.map((r) {
         final d = r.data;
         DateTime dueDate;
         final rawDue = d['due_date'];
         if (rawDue is int) {
-          dueDate = DateTime.fromMillisecondsSinceEpoch(rawDue * 1000, isUtc: true);
+          dueDate = DateTime.fromMillisecondsSinceEpoch(
+            rawDue * 1000,
+            isUtc: true,
+          );
         } else if (rawDue is DateTime) {
           dueDate = rawDue;
         } else {
@@ -414,7 +461,9 @@ class BackupRepositoryImpl implements BackupRepository {
       await NotificationService.instance.rescheduleReminders(reminderItems);
 
       final debtRows = await db.customSelect('SELECT * FROM debts;').get();
-      final paymentRows = await db.customSelect('SELECT * FROM debt_payments;').get();
+      final paymentRows = await db
+          .customSelect('SELECT * FROM debt_payments;')
+          .get();
 
       final paymentsByDebt = <int, List<Map<String, dynamic>>>{};
       for (final p in paymentRows) {
@@ -426,12 +475,18 @@ class BackupRepositoryImpl implements BackupRepository {
         final d = dr.data;
         final dId = d['id'] as int;
         final payments = paymentsByDebt[dId] ?? [];
-        final paidAmount = payments.fold<int>(0, (sum, p) => sum + (p['amount'] as int? ?? 0));
+        final paidAmount = payments.fold<int>(
+          0,
+          (sum, p) => sum + (p['amount'] as int? ?? 0),
+        );
 
         DateTime? dueDate;
         final rawDue = d['due_date'];
         if (rawDue is int) {
-          dueDate = DateTime.fromMillisecondsSinceEpoch(rawDue * 1000, isUtc: true);
+          dueDate = DateTime.fromMillisecondsSinceEpoch(
+            rawDue * 1000,
+            isUtc: true,
+          );
         } else if (rawDue is DateTime) {
           dueDate = rawDue;
         }
@@ -439,7 +494,10 @@ class BackupRepositoryImpl implements BackupRepository {
         DateTime createdAt;
         final rawCreated = d['created_at'];
         if (rawCreated is int) {
-          createdAt = DateTime.fromMillisecondsSinceEpoch(rawCreated * 1000, isUtc: true);
+          createdAt = DateTime.fromMillisecondsSinceEpoch(
+            rawCreated * 1000,
+            isUtc: true,
+          );
         } else if (rawCreated is DateTime) {
           createdAt = rawCreated;
         } else {
@@ -462,8 +520,12 @@ class BackupRepositoryImpl implements BackupRepository {
       }).toList();
       await NotificationService.instance.rescheduleDebts(debtItems);
 
-      final planRows = await db.customSelect('SELECT * FROM expected_income_plans;').get();
-      final receiptRows = await db.customSelect('SELECT * FROM expected_income_receipts;').get();
+      final planRows = await db
+          .customSelect('SELECT * FROM expected_income_plans;')
+          .get();
+      final receiptRows = await db
+          .customSelect('SELECT * FROM expected_income_receipts;')
+          .get();
 
       DateTime parseDbDate(dynamic raw, {DateTime? fallback}) {
         if (raw is int) {
@@ -473,7 +535,8 @@ class BackupRepositoryImpl implements BackupRepository {
           return raw.toUtc();
         }
         if (raw is String) {
-          return DateTime.tryParse(raw)?.toUtc() ?? (fallback ?? DateTime.now().toUtc());
+          return DateTime.tryParse(raw)?.toUtc() ??
+              (fallback ?? DateTime.now().toUtc());
         }
         return fallback ?? DateTime.now().toUtc();
       }
@@ -525,14 +588,14 @@ class BackupRepositoryImpl implements BackupRepository {
   }
 
   @override
-  Future<void> cleanupLegacyMeta(String uid) async {
+  Future<bool> cleanupLegacyMeta(String uid) async {
     try {
-      await _remoteDataSource.cleanupLegacyMeta(uid).timeout(
-        const Duration(seconds: 8),
-        onTimeout: () {},
-      );
+      return await _remoteDataSource
+          .cleanupLegacyMeta(uid)
+          .timeout(const Duration(seconds: 8), onTimeout: () => false);
     } catch (_) {
       // Silent on failure
+      return false;
     }
   }
 }

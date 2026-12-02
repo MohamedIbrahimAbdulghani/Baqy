@@ -23,6 +23,7 @@ import 'package:baqy/features/backup/data/repositories/backup_repository_impl.da
 import 'package:baqy/features/backup/domain/exceptions/backup_exceptions.dart';
 import 'package:baqy/features/backup/domain/models/backup_meta.dart';
 import 'package:baqy/features/backup/domain/repositories/backup_repository.dart';
+import 'package:baqy/features/backup/presentation/controllers/backup_sync_controller.dart';
 import 'package:baqy/features/backup/presentation/providers/backup_providers.dart';
 import 'package:baqy/features/expenses/presentation/providers/expense_providers.dart';
 import 'package:baqy/features/splash/presentation/screens/splash_screen.dart';
@@ -104,6 +105,16 @@ class FakeTrackingRemoteDataSource implements BackupRemoteDataSource {
   final Map<int, Uint8List> storedChunks = {};
   Map<String, dynamic> rawFirestoreDoc = {};
   bool throwOnGetMeta = false;
+  bool failCleanup = false;
+  int cleanupCalls = 0;
+
+  static const Set<String> _agreedFields = {
+    'schemaVersion',
+    'chunkCount',
+    'updatedAt',
+    'tableCounts',
+    'contentHash',
+  };
 
   @override
   Future<BackupMeta?> getMeta(String uid) async {
@@ -126,7 +137,6 @@ class FakeTrackingRemoteDataSource implements BackupRemoteDataSource {
     required String uid,
     required BackupMeta meta,
     required List<Uint8List> chunks,
-    Map<String, dynamic>? readableSummary,
   }) async {
     storedMeta = meta;
     lastUploadedMetaData = <String, dynamic>{
@@ -150,10 +160,13 @@ class FakeTrackingRemoteDataSource implements BackupRemoteDataSource {
   }
 
   @override
-  Future<void> cleanupLegacyMeta(String uid) async {
-    rawFirestoreDoc.remove('userInfo');
-    rawFirestoreDoc.remove('financialSummary');
-    rawFirestoreDoc.remove('transactions');
+  Future<bool> cleanupLegacyMeta(String uid) async {
+    cleanupCalls++;
+    if (failCleanup) {
+      throw Exception('Offline / server update failed');
+    }
+    rawFirestoreDoc.removeWhere((key, _) => !_agreedFields.contains(key));
+    return true;
   }
 }
 
@@ -462,10 +475,10 @@ void main() {
       expect(uploadedMeta.containsKey('transactions'), isFalse);
     });
 
-    test('5. cleanup removes only the three fields and leaves chunks untouched', () async {
+    test('5. cleanup removes only the legacy/non-agreed fields and leaves chunks untouched', () async {
       final fakeRemote = FakeTrackingRemoteDataSource();
 
-      // Seed meta with 5 required fields plus the 3 legacy fields
+      // Seed meta with 5 required fields plus the 3 legacy fields and an extra non-agreed field
       fakeRemote.rawFirestoreDoc = {
         'schemaVersion': 9,
         'chunkCount': 2,
@@ -475,32 +488,109 @@ void main() {
         'userInfo': {'email': 'test@example.com'},
         'financialSummary': {'budget': 5000},
         'transactions': [{'desc': 'coffee'}],
+        'extraNonAgreed': 'should_be_removed',
       };
       fakeRemote.storedChunks[0] = Uint8List.fromList([10, 20]);
       fakeRemote.storedChunks[1] = Uint8List.fromList([30, 40]);
 
       final repo = BackupRepositoryImpl(fakeRemote);
-      await repo.cleanupLegacyMeta('user123');
+      final cleaned = await repo.cleanupLegacyMeta('user123');
+      expect(cleaned, isTrue);
 
       // Chunks are completely untouched
       expect(fakeRemote.storedChunks.length, equals(2));
       expect(fakeRemote.storedChunks[0], equals(Uint8List.fromList([10, 20])));
       expect(fakeRemote.storedChunks[1], equals(Uint8List.fromList([30, 40])));
 
-      // The 3 legacy fields were deleted
+      // Legacy and non-agreed fields were deleted
       expect(fakeRemote.rawFirestoreDoc.containsKey('userInfo'), isFalse);
       expect(fakeRemote.rawFirestoreDoc.containsKey('financialSummary'), isFalse);
       expect(fakeRemote.rawFirestoreDoc.containsKey('transactions'), isFalse);
+      expect(fakeRemote.rawFirestoreDoc.containsKey('extraNonAgreed'), isFalse);
 
-      // Exactly the 5 valid fields remain
+      // Exactly the 5 valid fields remain untouched
       expect(fakeRemote.rawFirestoreDoc.length, equals(5));
-      expect(fakeRemote.rawFirestoreDoc.keys, containsAll([
+      expect(fakeRemote.rawFirestoreDoc['schemaVersion'], equals(9));
+      expect(fakeRemote.rawFirestoreDoc['chunkCount'], equals(2));
+      expect(fakeRemote.rawFirestoreDoc['updatedAt'], equals('2026-11-20T00:00:00Z'));
+      expect(fakeRemote.rawFirestoreDoc['tableCounts'], equals({'categories': 22}));
+      expect(fakeRemote.rawFirestoreDoc['contentHash'], equals('hash_123'));
+    });
+
+    test('5b. cleanup failure does not set flag and retries on next init; success sets flag and leaves 5 fields + chunks intact', () async {
+      const uid = 'user_retry_test';
+      final fakeRemote = FakeTrackingRemoteDataSource()..failCleanup = true;
+      fakeRemote.rawFirestoreDoc = {
+        'schemaVersion': 9,
+        'chunkCount': 2,
+        'updatedAt': '2026-11-20T00:00:00Z',
+        'tableCounts': {'categories': 22},
+        'contentHash': 'hash_retry',
+        'userInfo': {'displayName': 'Ahmed'},
+        'financialSummary': {'remainingBalanceEgp': 1000},
+        'transactions': [
+          {'amountEgp': 50, 'description': 'قهوة'}
+        ],
+        'customExtra': true,
+      };
+      fakeRemote.storedChunks[0] = Uint8List.fromList([1, 2, 3]);
+      fakeRemote.storedChunks[1] = Uint8List.fromList([4, 5, 6]);
+
+      final repo = BackupRepositoryImpl(fakeRemote);
+      final db = AppDatabase(NativeDatabase.memory());
+
+      // First attempt fails (e.g. offline): flag must NOT be set, legacy fields still there
+      final controller1 = BackupSyncController(
+        repository: repo,
+        db: db,
+        uid: uid,
+        enablePolling: false,
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      controller1.dispose();
+
+      expect(fakeRemote.cleanupCalls, equals(1));
+      expect(prefs.getBool('meta_cleaned_legacy_fields_$uid'), isNot(true));
+      expect(fakeRemote.rawFirestoreDoc.containsKey('userInfo'), isTrue);
+
+      // Second attempt succeeds (back online): retries, cleans legacy fields, sets flag
+      fakeRemote.failCleanup = false;
+      final controller2 = BackupSyncController(
+        repository: repo,
+        db: db,
+        uid: uid,
+        enablePolling: false,
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      controller2.dispose();
+
+      expect(fakeRemote.cleanupCalls, equals(2));
+      expect(prefs.getBool('meta_cleaned_legacy_fields_$uid'), isTrue);
+      expect(fakeRemote.rawFirestoreDoc.keys.toSet(), equals({
         'schemaVersion',
         'chunkCount',
         'updatedAt',
         'tableCounts',
         'contentHash',
-      ]));
+      }));
+      expect(fakeRemote.rawFirestoreDoc['schemaVersion'], equals(9));
+      expect(fakeRemote.rawFirestoreDoc['chunkCount'], equals(2));
+      expect(fakeRemote.rawFirestoreDoc['contentHash'], equals('hash_retry'));
+      expect(fakeRemote.storedChunks[0], equals(Uint8List.fromList([1, 2, 3])));
+      expect(fakeRemote.storedChunks[1], equals(Uint8List.fromList([4, 5, 6])));
+
+      // Third attempt: flag is already true, so cleanup is not called again
+      final controller3 = BackupSyncController(
+        repository: repo,
+        db: db,
+        uid: uid,
+        enablePolling: false,
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      controller3.dispose();
+
+      expect(fakeRemote.cleanupCalls, equals(2));
+      await db.close();
     });
 
     test('6. the empty-database upload rule still holds', () async {

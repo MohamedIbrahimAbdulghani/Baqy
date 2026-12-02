@@ -94,7 +94,6 @@ class _FakeBackupRemoteDataSource implements BackupRemoteDataSource {
     required String uid,
     required BackupMeta meta,
     required List<Uint8List> chunks,
-    Map<String, dynamic>? readableSummary,
   }) async {
     storedMeta = meta;
     storedChunks.clear();
@@ -115,7 +114,7 @@ class _FakeBackupRemoteDataSource implements BackupRemoteDataSource {
   }
 
   @override
-  Future<void> cleanupLegacyMeta(String uid) async {}
+  Future<bool> cleanupLegacyMeta(String uid) async => true;
 }
 
 void main() {

@@ -136,7 +136,6 @@ class FirestoreBackupRemoteDataSource implements BackupRemoteDataSource {
     required String uid,
     required BackupMeta meta,
     required List<Uint8List> chunks,
-    Map<String, dynamic>? readableSummary,
   }) async {
     final batch = _firestore.batch();
     final backupCol =
@@ -194,8 +193,16 @@ class FirestoreBackupRemoteDataSource implements BackupRemoteDataSource {
     }
   }
 
+  static const Set<String> _agreedMetaFields = {
+    'schemaVersion',
+    'chunkCount',
+    'updatedAt',
+    'tableCounts',
+    'contentHash',
+  };
+
   @override
-  Future<void> cleanupLegacyMeta(String uid) async {
+  Future<bool> cleanupLegacyMeta(String uid) async {
     try {
       final docRef = _firestore
           .collection('users')
@@ -203,15 +210,35 @@ class FirestoreBackupRemoteDataSource implements BackupRemoteDataSource {
           .collection('backup')
           .doc('meta');
 
-      await docRef.update({
-        'userInfo': FieldValue.delete(),
-        'financialSummary': FieldValue.delete(),
-        'transactions': FieldValue.delete(),
-      }).timeout(const Duration(seconds: 8));
+      final snap = await docRef
+          .get(const GetOptions(source: Source.server))
+          .timeout(const Duration(seconds: 8));
+
+      if (!snap.exists || snap.data() == null) {
+        return true;
+      }
+
+      final extraKeys = snap
+          .data()!
+          .keys
+          .where((key) => !_agreedMetaFields.contains(key))
+          .toList();
+
+      if (extraKeys.isEmpty) {
+        return true;
+      }
+
+      final deleteUpdates = <String, dynamic>{
+        for (final key in extraKeys) key: FieldValue.delete(),
+      };
+
+      await docRef.update(deleteUpdates).timeout(const Duration(seconds: 8));
       debugPrint('[FIRESTORE_REMOTE] Cleaned up legacy meta fields for uid: $uid');
+      return true;
     } catch (e) {
       // Silent on failure, never touching chunks
       debugPrint('[FIRESTORE_REMOTE] Silent error during cleanupLegacyMeta: $e');
+      return false;
     }
   }
 }

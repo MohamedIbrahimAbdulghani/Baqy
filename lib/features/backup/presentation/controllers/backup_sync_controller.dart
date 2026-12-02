@@ -100,11 +100,13 @@ class BackupSyncController with WidgetsBindingObserver {
       final key = 'meta_cleaned_legacy_fields_$uid';
       if (prefs.getBool(key) == true) return;
 
-      await repository.cleanupLegacyMeta(uid!).timeout(
+      final cleaned = await repository.cleanupLegacyMeta(uid!).timeout(
         const Duration(seconds: 8),
-        onTimeout: () {},
+        onTimeout: () => false,
       );
-      await prefs.setBool(key, true);
+      if (cleaned) {
+        await prefs.setBool(key, true);
+      }
     } catch (_) {
       // Silent on failure
     }

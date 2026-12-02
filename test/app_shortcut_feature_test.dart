@@ -76,14 +76,13 @@ class FakeBackupRemoteDataSource implements BackupRemoteDataSource {
     required String uid,
     required BackupMeta meta,
     required List<Uint8List> chunks,
-    Map<String, dynamic>? readableSummary,
   }) async {}
 
   @override
   Future<void> deleteBackup(String uid) async {}
 
   @override
-  Future<void> cleanupLegacyMeta(String uid) async {}
+  Future<bool> cleanupLegacyMeta(String uid) async => true;
 
   @override
   Stream<BackupMeta?> watchMeta(String uid) => Stream.value(storedMeta);
@@ -110,10 +109,12 @@ class FakeSpeechRecognitionService implements SpeechRecognitionService {
   }) async {
     _isListening = true;
   }
+
   @override
   Future<void> stop() async {
     _isListening = false;
   }
+
   @override
   Future<void> cancel() async {
     _isListening = false;
@@ -208,7 +209,8 @@ class FakeGeminiExpenseParser extends Fake implements GeminiExpenseParser {
     File audioFile, {
     List<CategoryItem> categories = const [],
     List<({int id, String keyword, String categoryName, int categoryId})>
-        userRules = const [],
+        userRules =
+        const [],
   }) async {
     return resultToReturn;
   }
@@ -278,8 +280,10 @@ void main() {
       expect(arFile.existsSync(), isTrue);
       expect(enFile.existsSync(), isTrue);
 
-      final arMap = json.decode(arFile.readAsStringSync()) as Map<String, dynamic>;
-      final enMap = json.decode(enFile.readAsStringSync()) as Map<String, dynamic>;
+      final arMap =
+          json.decode(arFile.readAsStringSync()) as Map<String, dynamic>;
+      final enMap =
+          json.decode(enFile.readAsStringSync()) as Map<String, dynamic>;
 
       final arKeys = arMap.keys.toSet();
       final enKeys = enMap.keys.toSet();
@@ -287,8 +291,16 @@ void main() {
       final missingInEn = arKeys.difference(enKeys);
       final missingInAr = enKeys.difference(arKeys);
 
-      expect(missingInEn, isEmpty, reason: 'Keys in ar but missing in en: $missingInEn');
-      expect(missingInAr, isEmpty, reason: 'Keys in en but missing in ar: $missingInAr');
+      expect(
+        missingInEn,
+        isEmpty,
+        reason: 'Keys in ar but missing in en: $missingInEn',
+      );
+      expect(
+        missingInAr,
+        isEmpty,
+        reason: 'Keys in en but missing in ar: $missingInAr',
+      );
 
       expect(arKeys.contains('shortcutExpenseRecordedSingle'), isTrue);
       expect(arKeys.contains('shortcutExpenseRecordedMultiple'), isTrue);
@@ -298,43 +310,48 @@ void main() {
   });
 
   group('2. Android Manifest Permissions Verification', () {
-    test('merged manifest contains no new permissions beyond existing baseline', () {
-      final manifestFile = File('android/app/src/main/AndroidManifest.xml');
-      expect(manifestFile.existsSync(), isTrue);
+    test(
+      'merged manifest contains no new permissions beyond existing baseline',
+      () {
+        final manifestFile = File('android/app/src/main/AndroidManifest.xml');
+        expect(manifestFile.existsSync(), isTrue);
 
-      final content = manifestFile.readAsStringSync();
-      final regex = RegExp(r'<uses-permission\s+android:name="([^"]+)"(?:\s+tools:node="remove")?');
-      final matches = regex.allMatches(content);
-
-      final permissions = <String>[];
-      for (final m in matches) {
-        final line = m.group(0)!;
-        if (!line.contains('tools:node="remove"')) {
-          permissions.add(m.group(1)!);
-        }
-      }
-
-      const expectedAllowedPermissions = [
-        'android.permission.RECORD_AUDIO',
-        'android.permission.INTERNET',
-        'android.permission.ACCESS_NETWORK_STATE',
-        'android.permission.POST_NOTIFICATIONS',
-        'android.permission.RECEIVE_BOOT_COMPLETED',
-        'android.permission.USE_BIOMETRIC',
-        'android.permission.USE_FINGERPRINT',
-        'android.permission.FOREGROUND_SERVICE',
-        'android.permission.FOREGROUND_SERVICE_MICROPHONE',
-      ];
-
-      for (final p in permissions) {
-        expect(
-          expectedAllowedPermissions.contains(p),
-          isTrue,
-          reason: 'Unexpected permission found in manifest: $p',
+        final content = manifestFile.readAsStringSync();
+        final regex = RegExp(
+          r'<uses-permission\s+android:name="([^"]+)"(?:\s+tools:node="remove")?',
         );
-      }
-      expect(permissions.length, expectedAllowedPermissions.length);
-    });
+        final matches = regex.allMatches(content);
+
+        final permissions = <String>[];
+        for (final m in matches) {
+          final line = m.group(0)!;
+          if (!line.contains('tools:node="remove"')) {
+            permissions.add(m.group(1)!);
+          }
+        }
+
+        const expectedAllowedPermissions = [
+          'android.permission.RECORD_AUDIO',
+          'android.permission.INTERNET',
+          'android.permission.ACCESS_NETWORK_STATE',
+          'android.permission.POST_NOTIFICATIONS',
+          'android.permission.RECEIVE_BOOT_COMPLETED',
+          'android.permission.USE_BIOMETRIC',
+          'android.permission.USE_FINGERPRINT',
+          'android.permission.FOREGROUND_SERVICE',
+          'android.permission.FOREGROUND_SERVICE_MICROPHONE',
+        ];
+
+        for (final p in permissions) {
+          expect(
+            expectedAllowedPermissions.contains(p),
+            isTrue,
+            reason: 'Unexpected permission found in manifest: $p',
+          );
+        }
+        expect(permissions.length, expectedAllowedPermissions.length);
+      },
+    );
   });
 
   group('3. AppShortcutService Unit Tests', () {
@@ -346,11 +363,11 @@ void main() {
       const channel = MethodChannel(AppShortcutService.channelName);
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(channel, (call) async {
-        if (call.method == 'getInitialShortcut') {
-          return 'malicious_payload_action';
-        }
-        return null;
-      });
+            if (call.method == 'getInitialShortcut') {
+              return 'malicious_payload_action';
+            }
+            return null;
+          });
 
       service.initialize();
       final initial = await service.checkInitialShortcut();
@@ -359,12 +376,12 @@ void main() {
       // Send unknown action via channel mock
       await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .handlePlatformMessage(
-        AppShortcutService.channelName,
-        const StandardMethodCodec().encodeMethodCall(
-          const MethodCall('onShortcutTriggered', 'unknown_action_name'),
-        ),
-        (data) {},
-      );
+            AppShortcutService.channelName,
+            const StandardMethodCodec().encodeMethodCall(
+              const MethodCall('onShortcutTriggered', 'unknown_action_name'),
+            ),
+            (data) {},
+          );
 
       await Future<void>.delayed(const Duration(milliseconds: 20));
       expect(receivedActions, isEmpty);
@@ -372,12 +389,12 @@ void main() {
       // Null argument
       await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .handlePlatformMessage(
-        AppShortcutService.channelName,
-        const StandardMethodCodec().encodeMethodCall(
-          const MethodCall('onShortcutTriggered', null),
-        ),
-        (data) {},
-      );
+            AppShortcutService.channelName,
+            const StandardMethodCodec().encodeMethodCall(
+              const MethodCall('onShortcutTriggered', null),
+            ),
+            (data) {},
+          );
 
       await Future<void>.delayed(const Duration(milliseconds: 20));
       expect(receivedActions, isEmpty);
@@ -386,40 +403,46 @@ void main() {
       service.dispose();
     });
 
-    test('valid action "record_voice" is emitted and initial action is consumed', () async {
-      final service = AppShortcutService.test();
-      final receivedActions = <String>[];
-      final sub = service.actionStream.listen(receivedActions.add);
+    test(
+      'valid action "record_voice" is emitted and initial action is consumed',
+      () async {
+        final service = AppShortcutService.test();
+        final receivedActions = <String>[];
+        final sub = service.actionStream.listen(receivedActions.add);
 
-      const channel = MethodChannel(AppShortcutService.channelName);
-      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .setMockMethodCallHandler(channel, (call) async {
-        if (call.method == 'getInitialShortcut') {
-          return AppShortcutService.actionRecordVoice;
-        }
-        return null;
-      });
+        const channel = MethodChannel(AppShortcutService.channelName);
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(channel, (call) async {
+              if (call.method == 'getInitialShortcut') {
+                return AppShortcutService.actionRecordVoice;
+              }
+              return null;
+            });
 
-      service.initialize();
-      final initial = await service.checkInitialShortcut();
-      expect(initial, equals(AppShortcutService.actionRecordVoice));
+        service.initialize();
+        final initial = await service.checkInitialShortcut();
+        expect(initial, equals(AppShortcutService.actionRecordVoice));
 
-      // Trigger warm start action
-      await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .handlePlatformMessage(
-        AppShortcutService.channelName,
-        const StandardMethodCodec().encodeMethodCall(
-          const MethodCall('onShortcutTriggered', AppShortcutService.actionRecordVoice),
-        ),
-        (data) {},
-      );
+        // Trigger warm start action
+        await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .handlePlatformMessage(
+              AppShortcutService.channelName,
+              const StandardMethodCodec().encodeMethodCall(
+                const MethodCall(
+                  'onShortcutTriggered',
+                  AppShortcutService.actionRecordVoice,
+                ),
+              ),
+              (data) {},
+            );
 
-      await Future<void>.delayed(const Duration(milliseconds: 20));
-      expect(receivedActions, equals([AppShortcutService.actionRecordVoice]));
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+        expect(receivedActions, equals([AppShortcutService.actionRecordVoice]));
 
-      await sub.cancel();
-      service.dispose();
-    });
+        await sub.cancel();
+        service.dispose();
+      },
+    );
   });
 
   group('4. Shortcut Voice Flow & Behavior Integration Tests', () {
@@ -446,7 +469,9 @@ void main() {
         ),
       );
       fakeAudio = FakeAudioRecordingService();
-      final defaultAudioFile = File('${tempDir.path}${Platform.pathSeparator}audio.m4a');
+      final defaultAudioFile = File(
+        '${tempDir.path}${Platform.pathSeparator}audio.m4a',
+      );
       defaultAudioFile.writeAsBytesSync(List.filled(100, 0));
       fakeAudio.recordPath = defaultAudioFile.path;
       fakeSpeech = FakeSpeechRecognitionService();
@@ -461,23 +486,22 @@ void main() {
       // Default mock handler for channel
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(
-        const MethodChannel(AppShortcutService.channelName),
-        (call) async {
-          if (call.method == 'getInitialShortcut') return null;
-          return null;
-        },
-      );
+            const MethodChannel(AppShortcutService.channelName),
+            (call) async {
+              if (call.method == 'getInitialShortcut') return null;
+              return null;
+            },
+          );
 
       // Seed current month budget and default category
       final now = DateTime.now();
       final ym = '${now.year}-${now.month.toString().padLeft(2, '0')}';
-      await db.into(db.monthBudgets).insert(
-            MonthBudgetsCompanion.insert(
-              yearMonth: ym,
-              amount: 500000,
-            ),
-          );
-      await db.into(db.categories).insert(
+      await db
+          .into(db.monthBudgets)
+          .insert(MonthBudgetsCompanion.insert(yearMonth: ym, amount: 500000));
+      await db
+          .into(db.categories)
+          .insert(
             CategoriesCompanion.insert(
               name: 'أكل ومشروبات',
               icon: 'restaurant',
@@ -506,13 +530,17 @@ void main() {
         geminiExpenseParserProvider.overrideWithValue(fakeParser),
         backupRemoteDataSourceProvider.overrideWithValue(fakeBackupSource),
         backupSyncControllerProvider.overrideWithValue(null),
-        activeUserIdProvider.overrideWith(() => FakeActiveUserIdNotifier(userId)),
+        activeUserIdProvider.overrideWith(
+          () => FakeActiveUserIdNotifier(userId),
+        ),
         securityRepositoryProvider.overrideWithValue(fakeSecurity),
         isAppLockedProvider.overrideWith(() => FakeAppLockStateNotifier(false)),
       ];
     }
 
-    testWidgets('not signed in starts no recording when shortcut triggers', (tester) async {
+    testWidgets('not signed in starts no recording when shortcut triggers', (
+      tester,
+    ) async {
       fakeAuth.user = null; // Unauthenticated
 
       final container = ProviderContainer(
@@ -520,79 +548,87 @@ void main() {
       );
       addTearDown(container.dispose);
 
-      await tester.pumpWidget(createTestApp(
-        container: container,
-        child: const MainShellScreen(),
-      ));
+      await tester.pumpWidget(
+        createTestApp(container: container, child: const MainShellScreen()),
+      );
       await tester.pump(const Duration(milliseconds: 100));
 
       // Trigger shortcut
       await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .handlePlatformMessage(
-        AppShortcutService.channelName,
-        const StandardMethodCodec().encodeMethodCall(
-          const MethodCall('onShortcutTriggered', AppShortcutService.actionRecordVoice),
-        ),
-        (data) {},
-      );
+            AppShortcutService.channelName,
+            const StandardMethodCodec().encodeMethodCall(
+              const MethodCall(
+                'onShortcutTriggered',
+                AppShortcutService.actionRecordVoice,
+              ),
+            ),
+            (data) {},
+          );
       await tester.pump(const Duration(milliseconds: 100));
 
       expect(container.read(voiceRecordingProvider), isFalse);
       await tester.pumpWidget(const SizedBox());
     });
 
-    testWidgets('permission refused starts no recording and shows feedback', (tester) async {
+    testWidgets('permission refused starts no recording and shows feedback', (
+      tester,
+    ) async {
       fakeAudio.fakeHasPermission = false; // Denied permission
 
-      final container = ProviderContainer(
-        overrides: createOverrides(),
-      );
+      final container = ProviderContainer(overrides: createOverrides());
       addTearDown(container.dispose);
 
-      await tester.pumpWidget(createTestApp(
-        container: container,
-        child: const MainShellScreen(),
-      ));
+      await tester.pumpWidget(
+        createTestApp(container: container, child: const MainShellScreen()),
+      );
       await tester.pump(const Duration(milliseconds: 100));
 
       // Trigger shortcut
       await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .handlePlatformMessage(
-        AppShortcutService.channelName,
-        const StandardMethodCodec().encodeMethodCall(
-          const MethodCall('onShortcutTriggered', AppShortcutService.actionRecordVoice),
-        ),
-        (data) {},
-      );
+            AppShortcutService.channelName,
+            const StandardMethodCodec().encodeMethodCall(
+              const MethodCall(
+                'onShortcutTriggered',
+                AppShortcutService.actionRecordVoice,
+              ),
+            ),
+            (data) {},
+          );
       await tester.pump(const Duration(milliseconds: 100));
 
       expect(container.read(voiceRecordingProvider), isFalse);
-      expect(find.text('يرجى تفعيل إذن الميكروفون من الإعدادات لتسجيل المصاريف'), findsOneWidget);
-      tester.state<ScaffoldMessengerState>(find.byType(ScaffoldMessenger)).clearSnackBars();
+      expect(
+        find.text('يرجى تفعيل إذن الميكروفون من الإعدادات لتسجيل المصاريف'),
+        findsOneWidget,
+      );
+      tester
+          .state<ScaffoldMessengerState>(find.byType(ScaffoldMessenger))
+          .clearSnackBars();
       await tester.pumpWidget(const SizedBox());
     });
 
-    testWidgets('cold start shortcut starts recording once on app launch', (tester) async {
+    testWidgets('cold start shortcut starts recording once on app launch', (
+      tester,
+    ) async {
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(
-        const MethodChannel(AppShortcutService.channelName),
-        (call) async {
-          if (call.method == 'getInitialShortcut') {
-            return AppShortcutService.actionRecordVoice;
-          }
-          return null;
-        },
-      );
+            const MethodChannel(AppShortcutService.channelName),
+            (call) async {
+              if (call.method == 'getInitialShortcut') {
+                return AppShortcutService.actionRecordVoice;
+              }
+              return null;
+            },
+          );
 
-      final container = ProviderContainer(
-        overrides: createOverrides(),
-      );
+      final container = ProviderContainer(overrides: createOverrides());
       addTearDown(container.dispose);
 
-      await tester.pumpWidget(createTestApp(
-        container: container,
-        child: const MainShellScreen(),
-      ));
+      await tester.pumpWidget(
+        createTestApp(container: container, child: const MainShellScreen()),
+      );
       await tester.pump(const Duration(milliseconds: 150));
       expect(container.read(voiceRecordingProvider), isTrue);
 
@@ -600,121 +636,139 @@ void main() {
       await tester.pumpWidget(const SizedBox());
     });
 
-    testWidgets('valid shortcut starts recording once on warm start; second trigger does nothing', (tester) async {
-      final container = ProviderContainer(
-        overrides: createOverrides(),
+    testWidgets(
+      'valid shortcut starts recording once on warm start; second trigger does nothing',
+      (tester) async {
+        final container = ProviderContainer(overrides: createOverrides());
+        addTearDown(container.dispose);
+
+        await tester.pumpWidget(
+          createTestApp(container: container, child: const MainShellScreen()),
+        );
+        await tester.pump(const Duration(milliseconds: 100));
+
+        // Trigger warm start shortcut
+        await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .handlePlatformMessage(
+              AppShortcutService.channelName,
+              const StandardMethodCodec().encodeMethodCall(
+                const MethodCall(
+                  'onShortcutTriggered',
+                  AppShortcutService.actionRecordVoice,
+                ),
+              ),
+              (data) {},
+            );
+        await tester.pump(const Duration(milliseconds: 150));
+
+        expect(container.read(voiceRecordingProvider), isTrue);
+
+        // Trigger second time while recording
+        await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .handlePlatformMessage(
+              AppShortcutService.channelName,
+              const StandardMethodCodec().encodeMethodCall(
+                const MethodCall(
+                  'onShortcutTriggered',
+                  AppShortcutService.actionRecordVoice,
+                ),
+              ),
+              (data) {},
+            );
+        await tester.pump(const Duration(milliseconds: 150));
+
+        // Still recording normally, not restarted or duplicated
+        expect(container.read(voiceRecordingProvider), isTrue);
+
+        // Cancel to clean up
+        await container.read(voiceRecordingProvider.notifier).cancelRecording();
+        tester
+            .state<ScaffoldMessengerState>(find.byType(ScaffoldMessenger))
+            .clearSnackBars();
+        await tester.pumpWidget(const SizedBox());
+        expect(container.read(voiceRecordingProvider), isFalse);
+      },
+    );
+
+    testWidgets(
+      'clear parse result from shortcut is auto-saved and "تراجع" removes it',
+      (tester) async {
+        final audioFile = File('${tempDir.path}/test_clear.m4a');
+        audioFile.writeAsBytesSync(List.filled(200, 1));
+        fakeAudio.recordPath = audioFile.path;
+
+        // Provide clear result with amount, description, and high confidence
+        fakeParser.resultToReturn = const AudioParseResult(
+          transcript: 'اشتريت قهوة بخمسين',
+          operations: [
+            ParsedExpense(
+              amount: 50,
+              description: 'قهوة',
+              category: 'أكل ومشروبات',
+              confidence: 0.95,
+            ),
+          ],
+        );
+
+        final container = ProviderContainer(overrides: createOverrides());
+        addTearDown(container.dispose);
+
+        await tester.pumpWidget(
+          createTestApp(container: container, child: const MainShellScreen()),
+        );
+        await tester.pump(const Duration(milliseconds: 100));
+
+        // 1. Start recording via shortcut
+        final notifier = container.read(voiceRecordingProvider.notifier);
+        await notifier.startRecording(
+          context: tester.element(find.byType(MainShellScreen)),
+          isFromShortcut: true,
+        );
+        expect(container.read(voiceRecordingProvider), isTrue);
+        expect(notifier.isFromShortcut, isTrue);
+
+        // 2. Stop recording and let it process
+        await notifier.stopRecording(
+          context: tester.element(find.byType(MainShellScreen)),
+        );
+        // Pump enough time for SnackBar animation to settle
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 750));
+
+        // 3. Verify auto-save: Expense is saved in database directly!
+        final txs = await (db.select(db.transactions)).get();
+        expect(txs.length, 1);
+        expect(txs.first.description, 'قهوة');
+        expect(txs.first.amount, 5000); // 50 EGP in piastres
+
+        // 4. Verify Undo snackbar with "تراجع" button is showing
+        expect(find.text('تم تسجيل 50 جنيه في أكل ومشروبات'), findsOneWidget);
+        expect(find.text('تراجع'), findsOneWidget);
+
+        // 5. Tap "تراجع"
+        final undoAction = tester.widget<SnackBarAction>(
+          find.byType(SnackBarAction),
+        );
+        undoAction.onPressed();
+        await tester.pump(const Duration(milliseconds: 100));
+
+        // 6. Verify expense is removed from database
+        final txsAfterUndo = await (db.select(db.transactions)).get();
+        expect(txsAfterUndo, isEmpty);
+
+        tester
+            .state<ScaffoldMessengerState>(find.byType(ScaffoldMessenger))
+            .clearSnackBars();
+        await tester.pumpWidget(const SizedBox());
+      },
+    );
+
+    testWidgets('unclear parse result saves nothing and opens review sheet', (
+      tester,
+    ) async {
+      final audioFile = File(
+        '${tempDir.path}${Platform.pathSeparator}test_unclear.m4a',
       );
-      addTearDown(container.dispose);
-
-      await tester.pumpWidget(createTestApp(
-        container: container,
-        child: const MainShellScreen(),
-      ));
-      await tester.pump(const Duration(milliseconds: 100));
-
-      // Trigger warm start shortcut
-      await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .handlePlatformMessage(
-        AppShortcutService.channelName,
-        const StandardMethodCodec().encodeMethodCall(
-          const MethodCall('onShortcutTriggered', AppShortcutService.actionRecordVoice),
-        ),
-        (data) {},
-      );
-      await tester.pump(const Duration(milliseconds: 150));
-
-      expect(container.read(voiceRecordingProvider), isTrue);
-
-      // Trigger second time while recording
-      await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .handlePlatformMessage(
-        AppShortcutService.channelName,
-        const StandardMethodCodec().encodeMethodCall(
-          const MethodCall('onShortcutTriggered', AppShortcutService.actionRecordVoice),
-        ),
-        (data) {},
-      );
-      await tester.pump(const Duration(milliseconds: 150));
-
-      // Still recording normally, not restarted or duplicated
-      expect(container.read(voiceRecordingProvider), isTrue);
-
-      // Cancel to clean up
-      await container.read(voiceRecordingProvider.notifier).cancelRecording();
-      tester.state<ScaffoldMessengerState>(find.byType(ScaffoldMessenger)).clearSnackBars();
-      await tester.pumpWidget(const SizedBox());
-      expect(container.read(voiceRecordingProvider), isFalse);
-    });
-
-    testWidgets('clear parse result from shortcut is auto-saved and "تراجع" removes it', (tester) async {
-      final audioFile = File('${tempDir.path}/test_clear.m4a');
-      audioFile.writeAsBytesSync(List.filled(200, 1));
-      fakeAudio.recordPath = audioFile.path;
-
-      // Provide clear result with amount, description, and high confidence
-      fakeParser.resultToReturn = const AudioParseResult(
-        transcript: 'اشتريت قهوة بخمسين',
-        operations: [
-          ParsedExpense(
-            amount: 50,
-            description: 'قهوة',
-            category: 'أكل ومشروبات',
-            confidence: 0.95,
-          ),
-        ],
-      );
-
-      final container = ProviderContainer(
-        overrides: createOverrides(),
-      );
-      addTearDown(container.dispose);
-
-      await tester.pumpWidget(createTestApp(
-        container: container,
-        child: const MainShellScreen(),
-      ));
-      await tester.pump(const Duration(milliseconds: 100));
-
-      // 1. Start recording via shortcut
-      final notifier = container.read(voiceRecordingProvider.notifier);
-      await notifier.startRecording(
-        context: tester.element(find.byType(MainShellScreen)),
-        isFromShortcut: true,
-      );
-      expect(container.read(voiceRecordingProvider), isTrue);
-      expect(notifier.isFromShortcut, isTrue);
-
-      // 2. Stop recording and let it process
-      await notifier.stopRecording(context: tester.element(find.byType(MainShellScreen)));
-      // Pump enough time for SnackBar animation to settle
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 750));
-
-      // 3. Verify auto-save: Expense is saved in database directly!
-      final txs = await (db.select(db.transactions)).get();
-      expect(txs.length, 1);
-      expect(txs.first.description, 'قهوة');
-      expect(txs.first.amount, 5000); // 50 EGP in piastres
-
-      // 4. Verify Undo snackbar with "تراجع" button is showing
-      expect(find.text('تم تسجيل 50 جنيه في أكل ومشروبات'), findsOneWidget);
-      expect(find.text('تراجع'), findsOneWidget);
-
-      // 5. Tap "تراجع"
-      final undoAction = tester.widget<SnackBarAction>(find.byType(SnackBarAction));
-      undoAction.onPressed();
-      await tester.pump(const Duration(milliseconds: 100));
-
-      // 6. Verify expense is removed from database
-      final txsAfterUndo = await (db.select(db.transactions)).get();
-      expect(txsAfterUndo, isEmpty);
-
-      tester.state<ScaffoldMessengerState>(find.byType(ScaffoldMessenger)).clearSnackBars();
-      await tester.pumpWidget(const SizedBox());
-    });
-
-    testWidgets('unclear parse result saves nothing and opens review sheet', (tester) async {
-      final audioFile = File('${tempDir.path}${Platform.pathSeparator}test_unclear.m4a');
       audioFile.writeAsBytesSync(List.filled(200, 1));
       fakeAudio.recordPath = audioFile.path;
 
@@ -731,15 +785,12 @@ void main() {
         ],
       );
 
-      final container = ProviderContainer(
-        overrides: createOverrides(),
-      );
+      final container = ProviderContainer(overrides: createOverrides());
       addTearDown(container.dispose);
 
-      await tester.pumpWidget(createTestApp(
-        container: container,
-        child: const MainShellScreen(),
-      ));
+      await tester.pumpWidget(
+        createTestApp(container: container, child: const MainShellScreen()),
+      );
       await tester.pump(const Duration(milliseconds: 100));
 
       // 1. Start recording via shortcut
@@ -750,7 +801,11 @@ void main() {
       );
 
       // 2. Stop recording and let it process (review sheet is shown modally, so do not block waiting for it to close)
-      unawaited(notifier.stopRecording(context: tester.element(find.byType(MainShellScreen))));
+      unawaited(
+        notifier.stopRecording(
+          context: tester.element(find.byType(MainShellScreen)),
+        ),
+      );
       await tester.pump(const Duration(milliseconds: 200));
 
       // 3. Verify NOTHING was saved
@@ -765,56 +820,64 @@ void main() {
       await tester.pumpWidget(const SizedBox());
     });
 
-    testWidgets('normal microphone button keeps existing behavior (review sheet, not auto-save)', (tester) async {
-      final audioFile = File('${tempDir.path}${Platform.pathSeparator}test_normal.m4a');
-      audioFile.writeAsBytesSync(List.filled(200, 1));
-      fakeAudio.recordPath = audioFile.path;
+    testWidgets(
+      'normal microphone button keeps existing behavior (review sheet, not auto-save)',
+      (tester) async {
+        final audioFile = File(
+          '${tempDir.path}${Platform.pathSeparator}test_normal.m4a',
+        );
+        audioFile.writeAsBytesSync(List.filled(200, 1));
+        fakeAudio.recordPath = audioFile.path;
 
-      fakeParser.resultToReturn = const AudioParseResult(
-        transcript: 'قهوة بخمسين',
-        operations: [
-          ParsedExpense(
-            amount: 50,
-            description: 'قهوة',
-            category: 'أكل ومشروبات',
-            confidence: 0.95,
+        fakeParser.resultToReturn = const AudioParseResult(
+          transcript: 'قهوة بخمسين',
+          operations: [
+            ParsedExpense(
+              amount: 50,
+              description: 'قهوة',
+              category: 'أكل ومشروبات',
+              confidence: 0.95,
+            ),
+          ],
+        );
+
+        final container = ProviderContainer(overrides: createOverrides());
+        addTearDown(container.dispose);
+
+        await tester.pumpWidget(
+          createTestApp(container: container, child: const MainShellScreen()),
+        );
+        await tester.pump(const Duration(milliseconds: 100));
+
+        // 1. Start recording from normal button (isFromShortcut = false)
+        final notifier = container.read(voiceRecordingProvider.notifier);
+        await notifier.startRecording(
+          context: tester.element(find.byType(MainShellScreen)),
+          isFromShortcut: false,
+        );
+        expect(notifier.isFromShortcut, isFalse);
+
+        // 2. Stop recording (review sheet is shown modally, so do not block waiting for it to close)
+        unawaited(
+          notifier.stopRecording(
+            context: tester.element(find.byType(MainShellScreen)),
           ),
-        ],
-      );
+        );
+        await tester.pump(const Duration(milliseconds: 200));
 
-      final container = ProviderContainer(
-        overrides: createOverrides(),
-      );
-      addTearDown(container.dispose);
+        // 3. Normal flow: Review sheet is opened, NOT auto-saved directly
+        expect(find.byType(VoiceExpenseReviewSheet), findsOneWidget);
 
-      await tester.pumpWidget(createTestApp(
-        container: container,
-        child: const MainShellScreen(),
-      ));
-      await tester.pump(const Duration(milliseconds: 100));
+        // Database is still empty until user explicitly clicks save on review sheet
+        final txs = await (db.select(db.transactions)).get();
+        expect(txs, isEmpty);
 
-      // 1. Start recording from normal button (isFromShortcut = false)
-      final notifier = container.read(voiceRecordingProvider.notifier);
-      await notifier.startRecording(
-        context: tester.element(find.byType(MainShellScreen)),
-        isFromShortcut: false,
-      );
-      expect(notifier.isFromShortcut, isFalse);
-
-      // 2. Stop recording (review sheet is shown modally, so do not block waiting for it to close)
-      unawaited(notifier.stopRecording(context: tester.element(find.byType(MainShellScreen))));
-      await tester.pump(const Duration(milliseconds: 200));
-
-      // 3. Normal flow: Review sheet is opened, NOT auto-saved directly
-      expect(find.byType(VoiceExpenseReviewSheet), findsOneWidget);
-
-      // Database is still empty until user explicitly clicks save on review sheet
-      final txs = await (db.select(db.transactions)).get();
-      expect(txs, isEmpty);
-
-      Navigator.of(tester.element(find.byType(VoiceExpenseReviewSheet))).pop();
-      await tester.pump(const Duration(milliseconds: 100));
-      await tester.pumpWidget(const SizedBox());
-    });
+        Navigator.of(
+          tester.element(find.byType(VoiceExpenseReviewSheet)),
+        ).pop();
+        await tester.pump(const Duration(milliseconds: 100));
+        await tester.pumpWidget(const SizedBox());
+      },
+    );
   });
 }
