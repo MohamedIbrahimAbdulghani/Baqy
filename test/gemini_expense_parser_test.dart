@@ -629,7 +629,8 @@ void main() {
     });
 
     test('Budget and remaining: Deleting an expense restores remaining balance', () async {
-      const yearMonth = '2026-11';
+      final now = DateTime.now();
+      final yearMonth = '${now.year}-${now.month.toString().padLeft(2, '0')}';
       await repo.setMonthBudget(yearMonth: yearMonth, amount: 1000000); // 10,000 EGP
 
       final categories = await repo.getCategories();
@@ -641,7 +642,7 @@ void main() {
         categoryId: cat.id,
         kind: 'expense',
         source: 'text',
-        createdAt: DateTime.utc(2026, 11, 5),
+        createdAt: DateTime.utc(now.year, now.month, 5),
       );
 
       var remaining = await repo.getRemainingOfMonth(yearMonth);
@@ -655,7 +656,8 @@ void main() {
     });
 
     test('Updating amount 2000 -> 200 restores the difference', () async {
-      const yearMonth = '2026-11';
+      final now = DateTime.now();
+      final yearMonth = '${now.year}-${now.month.toString().padLeft(2, '0')}';
       await repo.setMonthBudget(yearMonth: yearMonth, amount: 500000); // 5,000 EGP
 
       final categories = await repo.getCategories();
@@ -667,7 +669,7 @@ void main() {
         categoryId: cat.id,
         kind: 'expense',
         source: 'text',
-        createdAt: DateTime.utc(2026, 11, 5),
+        createdAt: DateTime.utc(now.year, now.month, 5),
       );
 
       var remaining = await repo.getRemainingOfMonth(yearMonth);
@@ -686,7 +688,8 @@ void main() {
     });
 
     test('Undo (restoreTransaction) restores deleted transaction and balance', () async {
-      const yearMonth = '2026-11';
+      final now = DateTime.now();
+      final yearMonth = '${now.year}-${now.month.toString().padLeft(2, '0')}';
       await repo.setMonthBudget(yearMonth: yearMonth, amount: 500000);
 
       final categories = await repo.getCategories();
@@ -698,7 +701,7 @@ void main() {
         categoryId: cat.id,
         kind: 'expense',
         source: 'text',
-        createdAt: DateTime.utc(2026, 11, 5),
+        createdAt: DateTime.utc(now.year, now.month, 5),
       );
 
       final txList = await repo.getLast3Transactions();
@@ -716,7 +719,8 @@ void main() {
     });
 
     test('Changing category moves transaction totals immediately in category breakdown', () async {
-      const yearMonth = '2026-11';
+      final now = DateTime.now();
+      final yearMonth = '${now.year}-${now.month.toString().padLeft(2, '0')}';
       final categories = await repo.getCategories();
       final foodCat = categories.firstWhere((c) => c.name == 'أكل');
       final clothesCat = categories.firstWhere((c) => c.name == 'ملابس');
@@ -727,7 +731,7 @@ void main() {
         categoryId: foodCat.id,
         kind: 'expense',
         source: 'text',
-        createdAt: DateTime.utc(2026, 11, 5),
+        createdAt: DateTime.utc(now.year, now.month, 5),
       );
 
       var totals = await repo.getTotalsPerCategoryPerMonth(yearMonth);
@@ -763,7 +767,8 @@ void main() {
     });
 
     test('Foreign currency amounts do NOT enter any EGP totals', () async {
-      const yearMonth = '2026-11';
+      final now = DateTime.now();
+      final yearMonth = '${now.year}-${now.month.toString().padLeft(2, '0')}';
       await repo.setMonthBudget(yearMonth: yearMonth, amount: 1000000);
 
       final categories = await repo.getCategories();
@@ -775,7 +780,7 @@ void main() {
         categoryId: cat.id,
         kind: 'expense',
         source: 'voice',
-        createdAt: DateTime.utc(2026, 11, 5),
+        createdAt: DateTime.utc(now.year, now.month, 5),
         foreignAmount: 150.0,
         foreignCurrency: 'USD',
       );

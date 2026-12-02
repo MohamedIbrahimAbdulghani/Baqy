@@ -434,7 +434,7 @@ void main() {
       // Confirmation dialog appears with detailed warnings
       expect(find.text('تصفير جميع البيانات؟'), findsOneWidget);
       expect(find.textContaining('هل أنت متأكد من رغبتك في حذف كافة البيانات'), findsOneWidget);
-      expect(find.textContaining('سيتم مسح جميع المصاريف والمعاملات المسجلة'), findsOneWidget);
+      expect(find.textContaining('سيتم مسح جميع المصاريف والميزانيات وأهداف التوفير والديون.'), findsOneWidget);
       expect(find.text('إلغاء'), findsOneWidget);
       expect(find.text('تصفير البيانات'), findsOneWidget);
 

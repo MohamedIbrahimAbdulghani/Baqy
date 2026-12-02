@@ -171,8 +171,8 @@ void main() {
       // 2. Open with AppDatabase (v6) - triggers onUpgrade from 5 to 6
       final v6Db = AppDatabase(NativeDatabase(dbFile));
 
-      // Verify schemaVersion is current version
-      expect(v6Db.schemaVersion, equals(9));
+      // Verify schemaVersion is at least the target migration version (v6)
+      expect(v6Db.schemaVersion, greaterThanOrEqualTo(6));
 
       // Verify goals: both preserved, icon is nullable/null for old rows
       final goals = await v6Db.select(v6Db.goals).get();

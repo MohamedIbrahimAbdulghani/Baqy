@@ -1,14 +1,11 @@
-import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:drift/native.dart';
-import 'package:speech_to_text/speech_recognition_error.dart';
 import 'package:baqy/core/database/app_database.dart';
+import 'package:baqy/core/routing/app_router.dart';
 import 'package:baqy/core/theme/app_theme.dart';
 import 'package:baqy/features/expenses/data/repositories/expense_repository_impl.dart';
-import 'package:baqy/features/expenses/data/services/audio_recording_service.dart';
-import 'package:baqy/features/expenses/data/services/speech_recognition_service.dart';
 import 'package:baqy/features/expenses/presentation/providers/expense_providers.dart';
 import 'package:baqy/features/goals/data/repositories/goal_repository_impl.dart';
 import 'package:baqy/features/goals/domain/models/goal_item.dart';
@@ -20,93 +17,7 @@ import 'package:baqy/features/goals/presentation/widgets/goals_speed_dial_fab.da
 import 'package:baqy/features/shell/presentation/providers/tab_provider.dart';
 import 'package:baqy/features/shell/presentation/screens/main_shell_screen.dart';
 import 'package:baqy/l10n/app_localizations.dart';
-
-class _FakeAudioRecordingService implements AudioRecordingService {
-  final _controller = StreamController<double>.broadcast();
-  bool _isRec = false;
-
-  @override
-  bool get isRecording => _isRec;
-
-  @override
-  Stream<double> get amplitudeStream => _controller.stream;
-
-  @override
-  Future<bool> hasPermission() async => true;
-
-  @override
-  Future<String?> startRecording({
-    void Function()? onSafetyWarning,
-    void Function(String path)? onMaxDurationReached,
-  }) async {
-    _isRec = true;
-    return 'test_audio.m4a';
-  }
-
-  @override
-  Future<String?> stopRecording() async {
-    _isRec = false;
-    return null;
-  }
-
-  @override
-  Future<void> cancelRecording() async {
-    _isRec = false;
-  }
-
-  @override
-  Future<void> dispose() async {
-    await _controller.close();
-  }
-}
-
-class _FakeSpeechRecognitionService implements SpeechRecognitionService {
-  bool _isListening = false;
-  String wordsToEmit = '';
-  void Function(String words, {bool isFinal})? _onResult;
-
-  @override
-  bool get isAvailable => true;
-
-  @override
-  bool get isListening => _isListening;
-
-  @override
-  Future<bool> get hasPermission async => true;
-
-  @override
-  Future<bool> initialize({
-    void Function(String status)? onStatus,
-    void Function(SpeechRecognitionError error)? onError,
-  }) async =>
-      true;
-
-  @override
-  Future<void> listen({
-    required void Function(String recognizedWords, {bool isFinal}) onResult,
-    Duration? listenFor,
-    Duration? pauseFor,
-  }) async {
-    _isListening = true;
-    _onResult = onResult;
-    if (wordsToEmit.isNotEmpty) {
-      _onResult?.call(wordsToEmit, isFinal: false);
-    }
-  }
-
-  @override
-  Future<void> stop() async {
-    _isListening = false;
-    if (wordsToEmit.isNotEmpty) {
-      _onResult?.call(wordsToEmit, isFinal: true);
-    }
-  }
-
-  @override
-  Future<void> cancel() async {
-    _isListening = false;
-  }
-}
+import 'helpers/firebase_test_overrides.dart';
 
 class _FakeGoalsTabNotifier extends TabIndexNotifier {
   @override
@@ -259,14 +170,11 @@ void main() {
   group('Step 7: Goals Screen & UI Widget Tests', () {
     late AppDatabase db;
     late GoalRepository repository;
-    late _FakeSpeechRecognitionService fakeSpeech;
-    late _FakeAudioRecordingService fakeAudio;
 
     setUp(() async {
+      setUpFirebaseTestEnvironment();
       db = AppDatabase(NativeDatabase.memory());
       repository = GoalRepositoryImpl(db);
-      fakeSpeech = _FakeSpeechRecognitionService();
-      fakeAudio = _FakeAudioRecordingService();
 
       // Seed a budget so HomeScreen auto-budget bottom sheet doesn't pop up
       final now = DateTime.now();
@@ -280,7 +188,7 @@ void main() {
     });
 
     tearDown(() async {
-      await fakeAudio.dispose();
+      tearDownFirebaseTestEnvironment();
       await db.close();
     });
 
@@ -288,6 +196,7 @@ void main() {
         (tester) async {
       final container = ProviderContainer(
         overrides: [
+          ...firebaseTestOverrides(db: db),
           appDatabaseProvider.overrideWithValue(db),
           goalRepositoryProvider.overrideWithValue(repository),
           tabIndexProvider.overrideWith(_FakeGoalsTabNotifier.new), // Goals tab
@@ -324,6 +233,7 @@ void main() {
 
       final container = ProviderContainer(
         overrides: [
+          ...firebaseTestOverrides(db: db),
           appDatabaseProvider.overrideWithValue(db),
           goalRepositoryProvider.overrideWithValue(repository),
           tabIndexProvider.overrideWith(_FakeGoalsTabNotifier.new),
@@ -344,10 +254,11 @@ void main() {
       expect(progress.value, equals(0.0));
     });
 
-    testWidgets('FAB Speed Dial: tapping "+" expands mic and pencil icon buttons, "+" turns to "x"',
+    testWidgets('Goals FAB: tapping "+" opens Add Goal screen directly',
         (tester) async {
       final container = ProviderContainer(
         overrides: [
+          ...firebaseTestOverrides(db: db),
           appDatabaseProvider.overrideWithValue(db),
           goalRepositoryProvider.overrideWithValue(repository),
           tabIndexProvider.overrideWith(_FakeGoalsTabNotifier.new),
@@ -355,26 +266,40 @@ void main() {
       );
       addTearDown(container.dispose);
 
-      await tester.pumpWidget(createTestApp(container));
+      appRouter.go('/main');
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp.router(
+            routerConfig: appRouter,
+            locale: const Locale('ar'),
+            theme: AppTheme.lightTheme,
+            supportedLocales: AppLocalizations.supportedLocales,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+          ),
+        ),
+      );
       await tester.pumpAndSettle();
 
-      // Initially action buttons are closed
       final fabButton = find.byType(GoalsSpeedDialFab);
       expect(fabButton, findsOneWidget);
 
-      // Tap "+"
+      // Tap "+" -> navigates directly to AddGoalScreen
       await tester.tap(find.byIcon(Icons.add));
       await tester.pumpAndSettle();
 
-      // Now both pencil and mic buttons are present
-      expect(find.byIcon(Icons.edit_outlined), findsOneWidget);
-      expect(find.byIcon(Icons.mic_none_rounded), findsOneWidget);
+      expect(find.byType(AddGoalScreen), findsOneWidget);
+      expect(find.text('هدف جديد'), findsOneWidget);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(milliseconds: 50));
     });
 
     testWidgets('Add Goal Screen (Pencil): validates name and amount, saves and pops',
         (tester) async {
       final container = ProviderContainer(
         overrides: [
+          ...firebaseTestOverrides(db: db),
           appDatabaseProvider.overrideWithValue(db),
           goalRepositoryProvider.overrideWithValue(repository),
         ],
@@ -415,7 +340,7 @@ void main() {
       expect(allGoals.first.targetEgp, equals(100000));
     });
 
-    testWidgets('Goal Details Screen: shows target, live month remaining, saving calculation, and 0% bar',
+    testWidgets('Goal Details Screen: shows target, live month remaining card, "حوّشت" button, and 0% bar',
         (tester) async {
       final goalId = await repository.addGoal(
         name: 'آيفون',
@@ -438,6 +363,7 @@ void main() {
 
       final container = ProviderContainer(
         overrides: [
+          ...firebaseTestOverrides(db: db),
           appDatabaseProvider.overrideWithValue(db),
           goalRepositoryProvider.overrideWithValue(repository),
           expenseRepositoryProvider.overrideWithValue(expenseRepo),
@@ -455,110 +381,16 @@ void main() {
       expect(find.text('المبلغ المطلوب'), findsOneWidget);
       expect(find.text('١٠٠,٠٠٠ جنيه'), findsOneWidget);
 
-      // Live remaining line: 9,000 جنيه
+      // Live remaining card: المتبقي معاك الشهر ده -> 9,000 جنيه
       expect(find.text('المتبقي معاك الشهر ده'), findsOneWidget);
       expect(find.text('٩,٠٠٠ جنيه'), findsOneWidget);
 
-      // Field "هتوفر كام في الشهر؟"
-      expect(find.text('هتوفر كام في الشهر؟'), findsOneWidget);
-
-      // Initially saving is empty, so result is NOT shown
-      expect(find.textContaining('هتوصل لهدفك في'), findsNothing);
-
-      // Enter 4,000
-      final savingInput = find.byType(TextField);
-      await tester.enterText(savingInput, '4000');
-      await tester.pumpAndSettle();
-
-      // Calculation: 100,000 ÷ 4,000 = 25 months
-      expect(find.text('هتوصل لهدفك في'), findsOneWidget);
-      expect(find.text('٢٥ شهر'), findsOneWidget);
+      // Action buttons: "حوّشت" and "سحب"
+      expect(find.text('حوّشت'), findsOneWidget);
+      expect(find.text('سحب'), findsOneWidget);
 
       // Progress bar and percent show 0%
       expect(find.text('٠٪ من الهدف'), findsOneWidget);
-
-      // Saving is saved in the database
-      final updatedGoal = await repository.getGoalById(goalId);
-      expect(updatedGoal!.monthlySavingEgp, equals(4000));
-    });
-
-    testWidgets('Voice Goal Addition: "عايز اجيب ايفون بمية الف" saves name "ايفون" and target 100,000',
-        (tester) async {
-      fakeSpeech.wordsToEmit = 'عايز اجيب ايفون بمية الف';
-
-      final container = ProviderContainer(
-        overrides: [
-          appDatabaseProvider.overrideWithValue(db),
-          goalRepositoryProvider.overrideWithValue(repository),
-          audioRecordingServiceProvider.overrideWithValue(fakeAudio),
-          speechRecognitionServiceProvider.overrideWithValue(fakeSpeech),
-          tabIndexProvider.overrideWith(_FakeGoalsTabNotifier.new),
-        ],
-      );
-      addTearDown(container.dispose);
-
-      await tester.pumpWidget(createTestApp(container));
-      await tester.pumpAndSettle();
-
-      // Open FAB
-      await tester.tap(find.byIcon(Icons.add));
-      await tester.pumpAndSettle();
-
-      // Tap mic
-      await tester.tap(find.byIcon(Icons.mic_none_rounded));
-      await tester.pump(const Duration(milliseconds: 100));
-
-      // Tap stop button
-      await tester.tap(find.byIcon(Icons.stop_rounded));
-      await tester.pumpAndSettle();
-
-      // Check database: goal should be saved with name "ايفون" and 100,000 target
-      final goals = await repository.getGoals();
-      expect(goals.length, equals(1));
-      expect(goals.first.name, equals('ايفون'));
-      expect(goals.first.targetEgp, equals(100000));
-
-      // Card appears in the list
-      expect(find.text('ايفون'), findsOneWidget);
-      expect(find.text('الهدف: ١٠٠,٠٠٠ جنيه'), findsOneWidget);
-    });
-
-    testWidgets('Voice Goal Addition: if no amount found, shows snackbar "ماسمعتش مبلغ، جرّب تاني" and saves nothing',
-        (tester) async {
-      fakeSpeech.wordsToEmit = 'صباح الخير ازيكم جميعا';
-
-      final container = ProviderContainer(
-        overrides: [
-          appDatabaseProvider.overrideWithValue(db),
-          goalRepositoryProvider.overrideWithValue(repository),
-          audioRecordingServiceProvider.overrideWithValue(fakeAudio),
-          speechRecognitionServiceProvider.overrideWithValue(fakeSpeech),
-          tabIndexProvider.overrideWith(_FakeGoalsTabNotifier.new),
-        ],
-      );
-      addTearDown(container.dispose);
-
-      await tester.pumpWidget(createTestApp(container));
-      await tester.pumpAndSettle();
-
-      // Open FAB
-      await tester.tap(find.byIcon(Icons.add));
-      await tester.pumpAndSettle();
-
-      // Tap mic
-      await tester.tap(find.byIcon(Icons.mic_none_rounded));
-      await tester.pump(const Duration(milliseconds: 100));
-
-      // Tap stop button
-      await tester.tap(find.byIcon(Icons.stop_rounded));
-      await tester.pumpAndSettle();
-
-      // No goal should be saved
-      final goals = await repository.getGoals();
-      expect(goals, isEmpty);
-
-      // Snackbar should be displayed
-      expect(find.text('ماسمعتش مبلغ، جرّب تاني'), findsOneWidget);
     });
   });
 }

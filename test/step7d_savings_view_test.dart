@@ -436,7 +436,7 @@ void main() {
       expect(withdrawnAmount, equals(500 * 100));
     });
 
-    testWidgets('BudgetRing displays spent and savings text when savedPiastres > 0', (tester) async {
+    testWidgets('BudgetRing displays only spent amount without "وحوّشت" even when savedPiastres > 0', (tester) async {
       await tester.pumpWidget(
         MaterialApp(
           home: Scaffold(
@@ -451,9 +451,8 @@ void main() {
         ),
       );
 
-      final expectedSpentWithSavings =
-          '${NumberFormatter.formatCurrency(1000)} جنيه (وحوّشت ${NumberFormatter.formatCurrency(4500)})';
-      expect(find.text(expectedSpentWithSavings), findsOneWidget);
+      expect(find.text('${NumberFormatter.formatCurrency(1000)} جنيه'), findsOneWidget);
+      expect(find.textContaining('وحوّشت'), findsNothing);
       expect(find.text('${NumberFormatter.formatCurrency(10000)} جنيه'), findsOneWidget);
     });
 

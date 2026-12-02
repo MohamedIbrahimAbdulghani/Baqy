@@ -69,7 +69,7 @@ void main() {
     });
 
     test(
-      '1. paying 5,000 then 1,000 of a 10,000 debt "عليا" leaves 4,000 and Home remaining drops by 6,000 and payments appear as expenses in category "ديون"',
+      '1. borrowing 10,000 raises remaining by 10,000, paying 5,000 then 1,000 leaves 4,000 and lowers remaining by 6,000 without expenses, and debt rows appear in recent list',
       () async {
         final now = DateTime.now();
         final yearMonth = '${now.year}-${now.month.toString().padLeft(2, '0')}';
@@ -79,14 +79,16 @@ void main() {
         );
         expect(initialRemaining.remaining, equals(2000000)); // 20,000 EGP
 
-        // Add a debt "عليا" of 10,000 EGP (1,000,000 piastres)
+        // Add a debt "عليا" of 10,000 EGP (1,000,000 piastres) -> raises remaining to 30,000 EGP
         final debtId = await debtRepo.addDebt(
           personName: 'أحمد',
           direction: 'owe',
           totalAmount: 1000000,
         );
+        final remAfterBorrow = await expenseRepo.getRemainingOfMonth(yearMonth);
+        expect(remAfterBorrow.remaining, equals(3000000));
 
-        // Pay 5,000 EGP (500,000 piastres)
+        // Pay 5,000 EGP (500,000 piastres) -> drops remaining to 25,000 EGP
         await debtRepo.recordPayment(
           debtId: debtId,
           amount: 500000,
@@ -100,10 +102,10 @@ void main() {
         var remAfter1 = await expenseRepo.getRemainingOfMonth(yearMonth);
         expect(
           remAfter1.remaining,
-          equals(1500000),
-        ); // 20,000 - 5,000 = 15,000 EGP
+          equals(2500000),
+        ); // 20,000 + 10,000 - 5,000 = 25,000 EGP
 
-        // Pay 1,000 EGP (100,000 piastres)
+        // Pay 1,000 EGP (100,000 piastres) -> drops remaining to 24,000 EGP
         await debtRepo.recordPayment(
           debtId: debtId,
           amount: 100000,
@@ -114,30 +116,37 @@ void main() {
         expect(debt!.paidAmount, equals(600000));
         expect(debt.remaining, equals(400000)); // 4,000 EGP leaves 4,000
 
-        // Home remaining drops by 6,000 EGP
+        // Home remaining drops by 6,000 from borrowed state (not counted as expenses)
         final remAfter2 = await expenseRepo.getRemainingOfMonth(yearMonth);
         expect(
           remAfter2.remaining,
-          equals(1400000),
-        ); // 20,000 - 6,000 = 14,000 EGP
-        expect(remAfter2.expenses, equals(600000));
+          equals(2400000),
+        ); // 20,000 + 10,000 - 6,000 = 24,000 EGP
+        expect(remAfter2.expenses, equals(0));
+        expect(remAfter2.income, equals(0));
 
-        // Payments appear as expenses in the category "ديون"
+        // Debt creation and payment rows appear in recent list
         final recentTxs = await expenseRepo
-            .watchLastTransactionsForMonth(yearMonth)
+            .watchLastTransactionsForMonth(yearMonth, limit: 10)
             .first;
-        expect(recentTxs.length, equals(2));
+        expect(recentTxs.length, equals(3));
+        expect(
+          recentTxs.where((tx) => tx.kind == 'debt_repaid').length,
+          equals(2),
+        );
+        expect(
+          recentTxs.where((tx) => tx.kind == 'debt_borrowed').length,
+          equals(1),
+        );
         for (final tx in recentTxs) {
-          expect(tx.kind, equals('expense'));
           expect(tx.source, equals('debt'));
-          expect(tx.category?.name, equals('ديون'));
           expect(tx.description, equals('أحمد'));
         }
       },
     );
 
     test(
-      '2. the same on "ليا" raises the month\'s money by 6,000 and shows no expense',
+      '2. lending 10,000 lowers remaining by 10,000, repayments raise it back by 6,000 with no expense or income',
       () async {
         final now = DateTime.now();
         final yearMonth = '${now.year}-${now.month.toString().padLeft(2, '0')}';
@@ -147,14 +156,16 @@ void main() {
         );
         expect(initialRemaining.monthMoney, equals(2000000)); // 20,000 EGP
 
-        // Add a debt "ليا" of 10,000 EGP (1,000,000 piastres)
+        // Add a debt "ليا" of 10,000 EGP (1,000,000 piastres) -> lowers remaining to 10,000 EGP
         final debtId = await debtRepo.addDebt(
           personName: 'سارة',
           direction: 'owed',
           totalAmount: 1000000,
         );
+        final remAfterLend = await expenseRepo.getRemainingOfMonth(yearMonth);
+        expect(remAfterLend.remaining, equals(1000000));
 
-        // Pay 5,000 then 1,000
+        // Receive 5,000 then 1,000 back
         await debtRepo.recordPayment(
           debtId: debtId,
           amount: 500000,
@@ -170,11 +181,11 @@ void main() {
         expect(debt!.remaining, equals(400000));
 
         final rem = await expenseRepo.getRemainingOfMonth(yearMonth);
-        // monthMoney = budget (20,000) + income (6,000) = 26,000 EGP
-        expect(rem.monthMoney, equals(2600000));
-        expect(rem.income, equals(600000));
-        expect(rem.expenses, equals(0)); // shows NO expense
-        expect(rem.remaining, equals(2600000));
+        // monthMoney = 20,000 EGP, remaining = 20,000 - 10,000 (lent) + 6,000 (received) = 16,000 EGP
+        expect(rem.monthMoney, equals(2000000));
+        expect(rem.income, equals(0));
+        expect(rem.expenses, equals(0));
+        expect(rem.remaining, equals(1600000));
       },
     );
 
@@ -344,7 +355,8 @@ void main() {
         );
 
         var remMid = await expenseRepo.getRemainingOfMonth(yearMonth);
-        expect(remMid.remaining, equals(initialRem.remaining - 200000));
+        // +5,000 borrowed - 2,000 repaid = +3,000
+        expect(remMid.remaining, equals(initialRem.remaining + 300000));
 
         // Delete debt
         await debtRepo.deleteDebt(debtId);
@@ -391,7 +403,8 @@ void main() {
         expect(settledDebt?.archived, isTrue);
 
         final remMid = await expenseRepo.getRemainingOfMonth(yearMonth);
-        expect(remMid.remaining, equals(initialRem.remaining - 400000));
+        // +4,000 borrowed - 4,000 repaid = net 0 change
+        expect(remMid.remaining, equals(initialRem.remaining));
 
         // Delete the settled debt
         await debtRepo.deleteDebt(debtId);
@@ -403,15 +416,16 @@ void main() {
         final payments = await debtRepo.watchPaymentsForDebt(debtId).first;
         expect(payments, isEmpty);
 
-        // BUT linked transaction is PRESERVED in transactions
-        final txs = await expenseRepo
-            .watchLastTransactionsForMonth(yearMonth)
-            .first;
-        expect(txs.any((t) => t.description == 'أحمد'), isTrue);
+        // BUT linked transaction row is PRESERVED in db.transactions
+        final rawTxs = await (db.select(
+          db.transactions,
+        )..where((t) => t.description.equals('أحمد'))).get();
+        expect(rawTxs, hasLength(1));
 
-        // Monthly remaining/expenses remain untouched (still includes the 400000 expense)
+        // Monthly remaining/expenses remain untouched
         final remFinal = await expenseRepo.getRemainingOfMonth(yearMonth);
         expect(remFinal.remaining, equals(remMid.remaining));
+        expect(remFinal.expenses, equals(0));
       },
     );
 
@@ -423,7 +437,7 @@ void main() {
         totalAmount: 500000,
       );
 
-      // Verify that invalid payment does not record any transaction or payment row
+      // Verify that invalid payment does not record any payment row or payment transaction
       try {
         await debtRepo.recordPayment(
           debtId: debtId,
@@ -435,11 +449,24 @@ void main() {
       final payments = await debtRepo.watchPaymentsForDebt(debtId).first;
       expect(payments, isEmpty);
 
+      final rawPaymentTxs = await (db.select(
+        db.transactions,
+      )..where((t) => t.description.equals('كريم'))).get();
+      expect(rawPaymentTxs, isEmpty);
+
       final yearMonth = '${now.year}-${now.month.toString().padLeft(2, '0')}';
       final txs = await expenseRepo
-          .watchLastTransactionsForMonth(yearMonth)
+          .watchLastTransactionsForMonth(yearMonth, limit: 10)
           .first;
-      expect(txs.any((t) => t.description == 'كريم'), isFalse);
+      // Debt creation row exists, but NO payment transaction row exists
+      expect(
+        txs.any(
+          (t) =>
+              t.description == 'كريم' &&
+              (t.kind == 'debt_repaid' || t.kind == 'debt_received'),
+        ),
+        isFalse,
+      );
     });
 
     test(
@@ -662,21 +689,21 @@ void main() {
         var debt = await debtRepo.getDebtById(debtId);
         expect(debt!.remaining, equals(600000));
         var rem = await expenseRepo.getRemainingOfMonth(yearMonth);
-        expect(rem.remaining, equals(1600000)); // 20k - 4k = 16k
+        expect(rem.remaining, equals(2600000)); // 20k + 10k borrowed - 4k = 26k
 
         // Edit payment to 5,000 EGP (500,000 piastres)
         await debtRepo.updatePayment(paymentId: pId, newAmount: 500000);
         debt = await debtRepo.getDebtById(debtId);
         expect(debt!.remaining, equals(500000)); // 10k - 5k = 5k
         rem = await expenseRepo.getRemainingOfMonth(yearMonth);
-        expect(rem.remaining, equals(1500000)); // 20k - 5k = 15k
+        expect(rem.remaining, equals(2500000)); // 20k + 10k borrowed - 5k = 25k
 
         // Delete payment
         await debtRepo.deletePayment(pId);
         debt = await debtRepo.getDebtById(debtId);
         expect(debt!.remaining, equals(1000000)); // 10k
         rem = await expenseRepo.getRemainingOfMonth(yearMonth);
-        expect(rem.remaining, equals(2000000)); // 20k restored
+        expect(rem.remaining, equals(3000000)); // 20k + 10k borrowed restored
       },
     );
 
@@ -1157,9 +1184,9 @@ void main() {
         await tester.tap(find.text('سداد المبلغ بالكامل'));
         await tester.pumpAndSettle();
 
-        // Check dialog appears with title and buttons "نعم" and "لا"
+        // Check dialog appears with title and buttons "نعم، سداد الآن" and "لا"
         expect(find.text('هل تريد سداد المبلغ بالكامل؟'), findsOneWidget);
-        expect(find.text('نعم'), findsOneWidget);
+        expect(find.text('نعم، سداد الآن'), findsOneWidget);
         expect(find.text('لا'), findsOneWidget);
 
         // Tap "لا" to cancel first
@@ -1174,8 +1201,8 @@ void main() {
         await tester.tap(find.text('سداد المبلغ بالكامل'));
         await tester.pumpAndSettle();
 
-        // Tap "نعم" to confirm
-        await tester.tap(find.text('نعم'));
+        // Tap "نعم، سداد الآن" to confirm
+        await tester.tap(find.text('نعم، سداد الآن'));
         await tester.pumpAndSettle();
 
         // Verify feedback dialog appears
@@ -1196,11 +1223,21 @@ void main() {
         // Budget is 500 EGP (50,000 piastres)
         await expenseRepo.setMonthBudget(yearMonth: ym, amount: 50000);
 
-        // Debt is 1,000 EGP (100,000 piastres) -> exceeds available budget!
+        // Debt is 1,000 EGP (100,000 piastres) -> borrowing raises remaining to 1,500 EGP,
+        // so add 1,000 EGP of expenses so available cash drops to 500 EGP < 1,000 EGP debt.
         final debtId = await debtRepo.addDebt(
           personName: 'مصطفى',
           direction: 'owe',
           totalAmount: 100000,
+        );
+        final cats = await expenseRepo.getCategories();
+        await expenseRepo.addTransaction(
+          amount: 100000,
+          description: 'مصروف',
+          categoryId: cats.first.id,
+          kind: 'expense',
+          source: 'text',
+          createdAt: now,
         );
 
         final container = ProviderContainer(

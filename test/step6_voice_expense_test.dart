@@ -1,20 +1,29 @@
+// ignore_for_file: depend_on_referenced_packages
+import 'dart:async';
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:baqy/core/database/app_database.dart';
 import 'package:baqy/core/theme/app_theme.dart';
+import 'package:baqy/core/utils/arabic_date_helper.dart';
 import 'package:baqy/features/expenses/data/repositories/expense_repository_impl.dart';
-import 'package:baqy/features/expenses/data/services/speech_recognition_service.dart';
+import 'package:baqy/features/expenses/data/services/audio_recording_service.dart';
+import 'package:baqy/features/expenses/data/services/gemini_expense_parser.dart';
+import 'package:baqy/features/expenses/domain/models/category_item.dart';
+import 'package:baqy/features/expenses/domain/models/parsed_expense.dart';
 import 'package:baqy/features/expenses/domain/parser/egyptian_expense_parser.dart';
 import 'package:baqy/features/expenses/presentation/providers/expense_providers.dart';
-import 'package:baqy/features/home/presentation/screens/home_screen.dart';
 import 'package:baqy/features/home/presentation/widgets/home_speed_dial_fab.dart';
+import 'package:baqy/features/shell/presentation/screens/main_shell_screen.dart';
 import 'package:baqy/l10n/app_localizations.dart';
 import 'package:baqy/features/expenses/domain/models/category_details_args.dart';
 import 'package:baqy/features/expenses/presentation/screens/category_details_screen.dart';
 import 'package:baqy/features/expenses/presentation/widgets/voice_expense_review_sheet.dart';
 import 'package:drift/native.dart';
-import 'package:speech_to_text/speech_recognition_error.dart';
+import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
+import 'package:plugin_platform_interface/plugin_platform_interface.dart';
+import 'helpers/firebase_test_overrides.dart';
 
 class _FakeSelectedYearMonthNotifier extends SelectedYearMonthNotifier {
   _FakeSelectedYearMonthNotifier(this._initial);
@@ -24,75 +33,98 @@ class _FakeSelectedYearMonthNotifier extends SelectedYearMonthNotifier {
   String build() => _initial;
 }
 
-class FakeSpeechRecognitionService implements SpeechRecognitionService {
-  bool _isListening = false;
-  bool shouldFailInitialize = false;
-  String wordsToEmit = '';
-  void Function(String words, {bool isFinal})? _onResult;
-  void Function(String status)? onStatus;
-  void Function(SpeechRecognitionError error)? onError;
-  int listenCallCount = 0;
-
-  @override
-  bool get isListening => _isListening;
-
+class FakeAudioRecordingService implements AudioRecordingService {
+  final _amplitudeController = StreamController<double>.broadcast();
   bool fakeHasPermission = true;
-  bool _isAvailable = false;
+  bool shouldFailStart = false;
+  bool shouldReturnNullOnStop = false;
+  bool isRec = false;
+  String? recordPath;
+  int hasPermissionCallCount = 0;
+  int startCallCount = 0;
 
   @override
-  Future<bool> get hasPermission async => fakeHasPermission;
+  bool get isRecording => isRec;
 
   @override
-  bool get isAvailable => _isAvailable;
+  Stream<double> get amplitudeStream => _amplitudeController.stream;
 
   @override
-  Future<bool> initialize({
-    void Function(String status)? onStatus,
-    void Function(SpeechRecognitionError error)? onError,
+  Future<bool> hasPermission() async {
+    hasPermissionCallCount++;
+    return fakeHasPermission;
+  }
+
+  @override
+  Future<String?> startRecording({
+    void Function()? onSafetyWarning,
+    void Function(String path)? onMaxDurationReached,
   }) async {
-    this.onStatus = onStatus;
-    this.onError = onError;
-    if (shouldFailInitialize) return false;
-    _isAvailable = true;
-    return true;
+    if (!fakeHasPermission || shouldFailStart) return null;
+    isRec = true;
+    startCallCount++;
+    return recordPath;
   }
 
   @override
-  Future<void> listen({
-    required void Function(String recognizedWords, {bool isFinal}) onResult,
-    Duration? listenFor,
-    Duration? pauseFor,
+  Future<String?> stopRecording() async {
+    isRec = false;
+    if (shouldReturnNullOnStop) return null;
+    return recordPath;
+  }
+
+  @override
+  Future<void> cancelRecording() async {
+    isRec = false;
+  }
+
+  @override
+  Future<void> dispose() async {
+    await _amplitudeController.close();
+  }
+}
+
+class FakeGeminiExpenseParser extends Fake implements GeminiExpenseParser {
+  AudioParseResult? resultToReturn;
+  int parseAudioCallCount = 0;
+  int warmUpCallCount = 0;
+  File? lastAudioFile;
+
+  @override
+  String? get apiKey => 'fake_api_key';
+
+  @override
+  Future<AudioParseResult?> parseAudio(
+    File audioFile, {
+    List<CategoryItem> categories = const [],
+    List<({int id, String keyword, String categoryName, int categoryId})>
+        userRules = const [],
   }) async {
-    _isListening = true;
-    listenCallCount++;
-    _onResult = onResult;
-    if (wordsToEmit.isNotEmpty) {
-      onResult(wordsToEmit, isFinal: false);
-    }
+    parseAudioCallCount++;
+    lastAudioFile = audioFile;
+    return resultToReturn;
   }
 
   @override
-  Future<void> stop() async {
-    _isListening = false;
+  Future<void> warmUp() async {
+    warmUpCallCount++;
   }
+}
+
+class _FakePathProviderPlatform extends Fake
+    with MockPlatformInterfaceMixin
+    implements PathProviderPlatform {
+  _FakePathProviderPlatform(this.tempPath);
+  final String tempPath;
 
   @override
-  Future<void> cancel() async {
-    _isListening = false;
-  }
+  Future<String?> getTemporaryPath() async => tempPath;
 
-  void emitWords(String words, {bool isFinal = false}) {
-    wordsToEmit = words;
-    _onResult?.call(words, isFinal: isFinal);
-  }
+  @override
+  Future<String?> getApplicationDocumentsPath() async => tempPath;
 
-  void emitStatus(String status) {
-    onStatus?.call(status);
-  }
-
-  void emitError(SpeechRecognitionError error) {
-    onError?.call(error);
-  }
+  @override
+  Future<String?> getApplicationSupportPath() async => tempPath;
 }
 
 void main() {
@@ -466,22 +498,41 @@ void main() {
 
   group('Step 6: Voice Recording UI & Home Screen Integration Widget Tests', () {
     late AppDatabase db;
-    late FakeSpeechRecognitionService fakeSpeech;
+    late FakeAudioRecordingService fakeAudio;
+    late FakeGeminiExpenseParser fakeParser;
+    late Directory tempDir;
+    late String currentYm;
 
     setUp(() async {
+      setUpFirebaseTestEnvironment();
       db = AppDatabase(NativeDatabase.memory());
-      fakeSpeech = FakeSpeechRecognitionService();
+      tempDir = await Directory.systemTemp.createTemp('baqy_step6_voice_');
+      PathProviderPlatform.instance = _FakePathProviderPlatform(tempDir.path);
 
-      // Seed a budget for 2026-11 so auto-open budget sheet doesn't pop up during test
+      final audioFile = File('${tempDir.path}/voice_test.m4a');
+      await audioFile.writeAsBytes(List<int>.filled(256, 7));
+
+      fakeAudio = FakeAudioRecordingService()..recordPath = audioFile.path;
+      fakeParser = FakeGeminiExpenseParser();
+
+      final now = DateTime.now();
+      currentYm = ArabicDateHelper.formatYearMonthKey(now.year, now.month);
+
+      // Seed a budget for current month so auto-open budget sheet doesn't pop up during test
       await db
           .into(db.monthBudgets)
           .insert(
-            MonthBudgetsCompanion.insert(yearMonth: '2026-11', amount: 1000000),
+            MonthBudgetsCompanion.insert(yearMonth: currentYm, amount: 1000000),
           );
     });
 
     tearDown(() async {
+      tearDownFirebaseTestEnvironment();
+      await fakeAudio.dispose();
       await db.close();
+      if (await tempDir.exists()) {
+        await tempDir.delete(recursive: true);
+      }
     });
 
     Widget createTestApp(ProviderContainer container) {
@@ -492,29 +543,39 @@ void main() {
           theme: AppTheme.lightTheme,
           supportedLocales: AppLocalizations.supportedLocales,
           localizationsDelegates: AppLocalizations.localizationsDelegates,
-          home: const Scaffold(
-            body: HomeScreen(),
-            floatingActionButton: HomeSpeedDialFab(),
-          ),
+          home: const MainShellScreen(),
         ),
       );
     }
 
+    ProviderContainer createVoiceContainer({bool skipReview = false}) {
+      final repository = ExpenseRepositoryImpl(db);
+      return ProviderContainer(
+        overrides: [
+          ...firebaseTestOverrides(db: db),
+          appDatabaseProvider.overrideWithValue(db),
+          expenseRepositoryProvider.overrideWithValue(repository),
+          audioRecordingServiceProvider.overrideWithValue(fakeAudio),
+          geminiExpenseParserProvider.overrideWithValue(fakeParser),
+          skipVoiceReviewProvider.overrideWithValue(skipReview),
+          selectedYearMonthProvider.overrideWith(
+            () => _FakeSelectedYearMonthNotifier(currentYm),
+          ),
+        ],
+      );
+    }
+
     testWidgets(
-      'Tapping mic starts recording, changes FAB to stop button with soft rings',
+      'Tapping mic starts recording, shows recording overlay with stop and cancel buttons',
       (tester) async {
-        final repository = ExpenseRepositoryImpl(db);
-        final container = ProviderContainer(
-          overrides: [
-            appDatabaseProvider.overrideWithValue(db),
-            expenseRepositoryProvider.overrideWithValue(repository),
-            speechRecognitionServiceProvider.overrideWithValue(fakeSpeech),
-            skipVoiceReviewProvider.overrideWithValue(true),
-            selectedYearMonthProvider.overrideWith(
-              () => _FakeSelectedYearMonthNotifier('2026-11'),
-            ),
+        fakeParser.resultToReturn = const AudioParseResult(
+          transcript: 'غدا 50',
+          operations: [
+            ParsedExpense(amount: 50, description: 'غدا', category: 'أكل'),
           ],
         );
+
+        final container = createVoiceContainer(skipReview: true);
         addTearDown(container.dispose);
 
         await tester.pumpWidget(createTestApp(container));
@@ -535,136 +596,91 @@ void main() {
         // Tap mic button
         await tester.tap(micIcon);
         await tester.pump();
+        await tester.pump(const Duration(milliseconds: 100));
 
         // Recording should now be active
         expect(container.read(voiceRecordingProvider), isTrue);
+        expect(fakeAudio.startCallCount, equals(1));
+        expect(find.byType(VoiceRecordingFocusedOverlay), findsOneWidget);
+        expect(find.text('تم، احسبها'), findsOneWidget);
 
-        // Main '+' button should be replaced by stop button with stop icon
-        await tester.pump(const Duration(milliseconds: 100));
-        expect(find.byIcon(Icons.stop_rounded), findsOneWidget);
-
-        // Tap stop button
-        await tester.tap(find.byIcon(Icons.stop_rounded));
+        // Tap stop button ("تم، احسبها")
+        await tester.tap(find.text('تم، احسبها'));
         await tester.pumpAndSettle();
 
-        // Recording should be false again
+        // Recording should be false again and FAB restored
         expect(container.read(voiceRecordingProvider), isFalse);
         expect(find.byIcon(Icons.add), findsOneWidget);
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump(const Duration(milliseconds: 50));
       },
     );
 
     testWidgets(
-      'Voice recognition parses and saves expense with source "voice" and updates Home',
+      'Stop sends audio to Gemini, shows review sheet, saved expense has source "voice" and updates Home',
       (tester) async {
-        fakeSpeech.wordsToEmit = 'صرفت ١٥٠ جنيه غدا';
-
-        final repository = ExpenseRepositoryImpl(db);
-        final container = ProviderContainer(
-          overrides: [
-            appDatabaseProvider.overrideWithValue(db),
-            expenseRepositoryProvider.overrideWithValue(repository),
-            speechRecognitionServiceProvider.overrideWithValue(fakeSpeech),
-            skipVoiceReviewProvider.overrideWithValue(true),
-            selectedYearMonthProvider.overrideWith(
-              () => _FakeSelectedYearMonthNotifier('2026-11'),
-            ),
+        fakeParser.resultToReturn = const AudioParseResult(
+          transcript: 'صرفت ١٥٠ جنيه غدا',
+          operations: [
+            ParsedExpense(amount: 150, description: 'غدا', category: 'أكل'),
           ],
         );
+
+        final container = createVoiceContainer(skipReview: false);
         addTearDown(container.dispose);
 
         await tester.pumpWidget(createTestApp(container));
         await tester.pumpAndSettle();
 
-        // Tap '+'
+        // Tap '+' then mic
         await tester.tap(find.byIcon(Icons.add));
         await tester.pumpAndSettle();
-
-        // Tap mic
         await tester.tap(find.byIcon(Icons.mic_none_rounded));
         await tester.pump();
+        await tester.pump(const Duration(milliseconds: 100));
         expect(container.read(voiceRecordingProvider), isTrue);
 
         // Tap stop button
-        await tester.tap(find.byIcon(Icons.stop_rounded));
+        await tester.tap(find.text('تم، احسبها'));
         await tester.pumpAndSettle();
 
-        // Check database: expense should be saved with source: 'voice'
+        // Audio was sent to Gemini parser and review sheet is displayed
+        expect(fakeParser.parseAudioCallCount, equals(1));
+        expect(fakeParser.lastAudioFile?.path, equals(fakeAudio.recordPath));
+        expect(find.byType(VoiceExpenseReviewSheet), findsOneWidget);
+        expect(find.text('مراجعة وتأكيد المصاريف'), findsOneWidget);
+
+        // Confirm save in review sheet
+        await tester.tap(find.text('حفظ الكل'));
+        await tester.pumpAndSettle();
+
+        // Check database: expense saved with source: 'voice'
         final allTransactions = await db.select(db.transactions).get();
         expect(allTransactions.length, equals(1));
-        expect(
-          allTransactions.first.amount,
-          equals(15000),
-        ); // 150 EGP in piastres
+        expect(allTransactions.first.amount, equals(15000)); // 150 EGP in piastres
         expect(allTransactions.first.description, equals('غدا'));
         expect(allTransactions.first.source, equals('voice'));
 
-        // Home screen "آخر المصاريف" should display "غدا"
+        // Home screen "آخر المصاريف" displays "غدا" and "١٥٠ جنيه"
         expect(find.text('غدا'), findsOneWidget);
-        expect(find.text('١٥٠ جنيه'), findsOneWidget);
+        expect(find.text('١٥٠ جنيه'), findsWidgets);
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump(const Duration(milliseconds: 50));
       },
     );
 
     testWidgets(
-      'If no amount found, shows snackbar "ماسمعتش مبلغ، جرّب تاني" and saves nothing',
+      'If no amount found or empty audio, shows proper message and saves nothing',
       (tester) async {
-        fakeSpeech.wordsToEmit = 'صباح الخير ازيكم';
-
-        final repository = ExpenseRepositoryImpl(db);
-        final container = ProviderContainer(
-          overrides: [
-            appDatabaseProvider.overrideWithValue(db),
-            expenseRepositoryProvider.overrideWithValue(repository),
-            speechRecognitionServiceProvider.overrideWithValue(fakeSpeech),
-            skipVoiceReviewProvider.overrideWithValue(true),
-            selectedYearMonthProvider.overrideWith(
-              () => _FakeSelectedYearMonthNotifier('2026-11'),
-            ),
-          ],
+        // Case 1: Gemini returns no operations (no amount spoken)
+        fakeParser.resultToReturn = const AudioParseResult(
+          transcript: 'صباح الخير ازيكم',
+          operations: [],
         );
-        addTearDown(container.dispose);
 
-        await tester.pumpWidget(createTestApp(container));
-        await tester.pumpAndSettle();
-
-        // Open speed dial and tap mic
-        await tester.tap(find.byIcon(Icons.add));
-        await tester.pumpAndSettle();
-        await tester.tap(find.byIcon(Icons.mic_none_rounded));
-        await tester.pump();
-
-        // Tap stop button
-        await tester.tap(find.byIcon(Icons.stop_rounded));
-        await tester.pumpAndSettle();
-
-        // Verify no transaction was saved
-        final allTransactions = await db.select(db.transactions).get();
-        expect(allTransactions, isEmpty);
-
-        // Verify snackbar is displayed with exact text
-        expect(find.text('ماسمعتش مبلغ، جرّب تاني'), findsOneWidget);
-
-        final snackBar = tester.widget<SnackBar>(find.byType(SnackBar));
-        expect(snackBar.behavior, equals(SnackBarBehavior.floating));
-        expect(snackBar.duration, equals(const Duration(seconds: 4)));
-        expect((snackBar.margin as EdgeInsets).bottom, equals(84.0));
-      },
-    );
-
-    testWidgets(
-      'error_no_match or error_speech_timeout restarts listening silently without closing recording',
-      (tester) async {
-        final repository = ExpenseRepositoryImpl(db);
-        final container = ProviderContainer(
-          overrides: [
-            appDatabaseProvider.overrideWithValue(db),
-            expenseRepositoryProvider.overrideWithValue(repository),
-            speechRecognitionServiceProvider.overrideWithValue(fakeSpeech),
-            skipVoiceReviewProvider.overrideWithValue(true),
-            selectedYearMonthProvider.overrideWith(
-              () => _FakeSelectedYearMonthNotifier('2026-11'),
-            ),
-          ],
-        );
+        final container = createVoiceContainer(skipReview: false);
         addTearDown(container.dispose);
 
         await tester.pumpWidget(createTestApp(container));
@@ -674,146 +690,88 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(find.byIcon(Icons.mic_none_rounded));
         await tester.pump();
-
-        expect(container.read(voiceRecordingProvider), isTrue);
-        expect(fakeSpeech.listenCallCount, equals(1));
-
-        // Android reports error_no_match (silence or no match)
-        fakeSpeech.emitError(SpeechRecognitionError('error_no_match', false));
-        // Wait for ~300ms delay in restart
-        await tester.pump(const Duration(milliseconds: 350));
-
-        // Still recording! Stop button is still visible, NO error snackbar shown!
-        expect(container.read(voiceRecordingProvider), isTrue);
-        expect(find.byIcon(Icons.stop_rounded), findsOneWidget);
-        expect(find.byType(SnackBar), findsNothing);
-        expect(fakeSpeech.listenCallCount, equals(2));
-
-        // Android reports error_speech_timeout
-        fakeSpeech.emitError(
-          SpeechRecognitionError('error_speech_timeout', false),
-        );
-        await tester.pump(const Duration(milliseconds: 350));
-
-        // Still recording!
-        expect(container.read(voiceRecordingProvider), isTrue);
-        expect(find.byIcon(Icons.stop_rounded), findsOneWidget);
-        expect(find.byType(SnackBar), findsNothing);
-        expect(fakeSpeech.listenCallCount, equals(3));
-
-        // Now tap stop
-        await tester.tap(find.byIcon(Icons.stop_rounded));
-        await tester.pumpAndSettle();
-
-        expect(container.read(voiceRecordingProvider), isFalse);
-      },
-    );
-
-    testWidgets(
-      'Multi-chunk recognized parts are kept in memory and joined upon tapping stop',
-      (tester) async {
-        final repository = ExpenseRepositoryImpl(db);
-        final container = ProviderContainer(
-          overrides: [
-            appDatabaseProvider.overrideWithValue(db),
-            expenseRepositoryProvider.overrideWithValue(repository),
-            speechRecognitionServiceProvider.overrideWithValue(fakeSpeech),
-            skipVoiceReviewProvider.overrideWithValue(true),
-            selectedYearMonthProvider.overrideWith(
-              () => _FakeSelectedYearMonthNotifier('2026-11'),
-            ),
-          ],
-        );
-        addTearDown(container.dispose);
-
-        await tester.pumpWidget(createTestApp(container));
-        await tester.pumpAndSettle();
-
-        await tester.tap(find.byIcon(Icons.add));
-        await tester.pumpAndSettle();
-        await tester.tap(find.byIcon(Icons.mic_none_rounded));
-        await tester.pump();
-
-        // Chunk 1: recognized words
-        fakeSpeech.emitWords('اتغديت بتمانين', isFinal: true);
-        // Status notListening fires when Android times out
-        fakeSpeech.emitStatus('notListening');
-        await tester.pump(const Duration(milliseconds: 350));
-
-        expect(container.read(voiceRecordingProvider), isTrue);
-
-        // Chunk 2: recognized words after silent restart
-        fakeSpeech.emitWords('واتعشيت بخمسة وسبعين', isFinal: false);
-
-        // Tap stop button
-        await tester.tap(find.byIcon(Icons.stop_rounded));
-        await tester.pumpAndSettle();
-
-        expect(container.read(voiceRecordingProvider), isFalse);
-
-        // Both expenses must be parsed and saved!
-        final allTransactions = await db.select(db.transactions).get();
-        expect(allTransactions.length, equals(2));
-
-        expect(allTransactions[0].amount, equals(8000)); // 80 EGP
-        expect(allTransactions[0].description, equals('غدا'));
-        expect(allTransactions[0].source, equals('voice'));
-
-        expect(allTransactions[1].amount, equals(7500)); // 75 EGP
-        expect(allTransactions[1].description, equals('عشا'));
-        expect(allTransactions[1].source, equals('voice'));
-      },
-    );
-
-    testWidgets(
-      'Session restart test: 4 operations, 15s pause, 5th operation, stop -> review sheet shows all 5 operations',
-      (tester) async {
-        final repository = ExpenseRepositoryImpl(db);
-        final container = ProviderContainer(
-          overrides: [
-            appDatabaseProvider.overrideWithValue(db),
-            expenseRepositoryProvider.overrideWithValue(repository),
-            speechRecognitionServiceProvider.overrideWithValue(fakeSpeech),
-            skipVoiceReviewProvider.overrideWithValue(false),
-            selectedYearMonthProvider.overrideWith(
-              () => _FakeSelectedYearMonthNotifier('2026-11'),
-            ),
-          ],
-        );
-        addTearDown(container.dispose);
-
-        await tester.pumpWidget(createTestApp(container));
-        await tester.pumpAndSettle();
-
-        await tester.tap(find.byIcon(Icons.add));
-        await tester.pumpAndSettle();
-        await tester.tap(find.byIcon(Icons.mic_none_rounded));
-        await tester.pump();
-
-        // 1. First session: 4 operations spoken
-        fakeSpeech.emitWords('70 مواصلات 50 مواصلات 60 فطار 10 بتنجان', isFinal: false);
         await tester.pump(const Duration(milliseconds: 100));
 
-        // Session 1 ends (Android times out or sends notListening)
-        fakeSpeech.emitStatus('notListening');
-        await tester.pump(const Duration(milliseconds: 350));
-
-        // 2. 15-second pause: simulated silence where recognizer times out
-        fakeSpeech.emitError(SpeechRecognitionError('error_speech_timeout', false));
-        await tester.pump(const Duration(seconds: 15));
-        await tester.pump(const Duration(milliseconds: 350));
-
-        // 3. Second session: 5th operation spoken
-        fakeSpeech.emitWords('3000 جنيه لبس', isFinal: false);
-        await tester.pump(const Duration(milliseconds: 100));
-
-        // 4. Tap stop button
-        await tester.tap(find.byIcon(Icons.stop_rounded));
+        await tester.tap(find.text('تم، احسبها'));
         await tester.pumpAndSettle();
 
-        // 5. Review sheet is presented and displays all 5 operations!
+        // Retry dialog appears instead of empty review sheet, nothing saved
+        expect(find.byType(VoiceExpenseReviewSheet), findsNothing);
+        expect(find.text('تعذر الاتصال، حاول تاني'), findsOneWidget);
+        expect(await db.select(db.transactions).get(), isEmpty);
+
+        // Dismiss retry dialog
+        await tester.tap(find.text('إلغاء'));
+        await tester.pumpAndSettle();
+
+        // Case 2: Audio stop returns null -> shows snackbar "ما سمعتش حاجة، جرّب تاني"
+        fakeAudio.shouldReturnNullOnStop = true;
+        await tester.tap(find.byIcon(Icons.add));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byIcon(Icons.mic_none_rounded));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 100));
+
+        await tester.tap(find.text('تم، احسبها'));
+        await tester.pumpAndSettle();
+
+        expect(await db.select(db.transactions).get(), isEmpty);
+        expect(find.text('ما سمعتش حاجة، جرّب تاني'), findsOneWidget);
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump(const Duration(milliseconds: 50));
+      },
+    );
+
+    testWidgets(
+      'Multiple operations in one recording are all shown in review sheet and saved',
+      (tester) async {
+        fakeParser.resultToReturn = const AudioParseResult(
+          transcript: '70 مواصلات 50 مواصلات 60 فطار 10 بتنجان 3000 جنيه لبس',
+          operations: [
+            ParsedExpense(amount: 70, description: 'مواصلات', category: 'مواصلات'),
+            ParsedExpense(amount: 50, description: 'توك توك', category: 'مواصلات'),
+            ParsedExpense(amount: 60, description: 'فطار', category: 'أكل'),
+            ParsedExpense(amount: 10, description: 'بتنجان', category: 'أكل'),
+            ParsedExpense(amount: 3000, description: 'لبس', category: 'ملابس'),
+          ],
+        );
+
+        final container = createVoiceContainer(skipReview: false);
+        addTearDown(container.dispose);
+
+        await tester.pumpWidget(createTestApp(container));
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byIcon(Icons.add));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byIcon(Icons.mic_none_rounded));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 100));
+
+        await tester.tap(find.text('تم، احسبها'));
+        await tester.pumpAndSettle();
+
+        // Review sheet is presented and displays all 5 operations
         expect(find.byType(VoiceExpenseReviewSheet), findsOneWidget);
         expect(find.text('مراجعة وتأكيد المصاريف'), findsOneWidget);
+
+        final sheetScrollable = find
+            .descendant(
+              of: find.byType(VoiceExpenseReviewSheet),
+              matching: find.byType(Scrollable),
+            )
+            .first;
+
+        expect(find.text('مواصلات'), findsWidgets);
+        for (final label in ['توك توك', 'فطار', 'بتنجان', 'لبس']) {
+          await tester.scrollUntilVisible(
+            find.text(label),
+            200,
+            scrollable: sheetScrollable,
+          );
+          expect(find.text(label), findsOneWidget);
+        }
 
         // Tap 'حفظ الكل' in review sheet
         final saveBtn = find.text('حفظ الكل');
@@ -821,78 +779,24 @@ void main() {
         await tester.tap(saveBtn);
         await tester.pumpAndSettle();
 
-        // 6. Verify all 5 transactions were persisted into the database!
+        // Verify all 5 transactions were persisted into the database with source 'voice'
         final allTransactions = await db.select(db.transactions).get();
         expect(allTransactions.length, equals(5));
+        expect(allTransactions.every((t) => t.source == 'voice'), isTrue);
         final amounts = allTransactions.map((t) => t.amount).toList();
         expect(amounts, containsAll([7000, 5000, 6000, 1000, 300000]));
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump(const Duration(milliseconds: 50));
       },
     );
 
     testWidgets(
-      'Real error (e.g. error_permission) terminates recording and shows "مقدرتش أسمعك، جرّب تاني"',
+      'Permission denied shows microphone permission message and does not start recording',
       (tester) async {
-        final repository = ExpenseRepositoryImpl(db);
-        final container = ProviderContainer(
-          overrides: [
-            appDatabaseProvider.overrideWithValue(db),
-            expenseRepositoryProvider.overrideWithValue(repository),
-            speechRecognitionServiceProvider.overrideWithValue(fakeSpeech),
-            skipVoiceReviewProvider.overrideWithValue(true),
-            selectedYearMonthProvider.overrideWith(
-              () => _FakeSelectedYearMonthNotifier('2026-11'),
-            ),
-          ],
-        );
-        addTearDown(container.dispose);
+        fakeAudio.fakeHasPermission = false;
 
-        await tester.pumpWidget(createTestApp(container));
-        await tester.pumpAndSettle();
-
-        await tester.tap(find.byIcon(Icons.add));
-        await tester.pumpAndSettle();
-        await tester.tap(find.byIcon(Icons.mic_none_rounded));
-        await tester.pump();
-
-        expect(container.read(voiceRecordingProvider), isTrue);
-
-        // Real error emitted from recognizer
-        fakeSpeech.emitError(SpeechRecognitionError('error_permission', true));
-        await tester.pumpAndSettle();
-
-        // Recording immediately stopped
-        expect(container.read(voiceRecordingProvider), isFalse);
-        expect(find.byIcon(Icons.add), findsOneWidget);
-
-        // Exact text shown
-        expect(find.text('مقدرتش أسمعك، جرّب تاني'), findsOneWidget);
-        expect(find.text('ماسمعتش مبلغ، جرّب تاني'), findsNothing);
-
-        // Verify floating snackbar attributes
-        final snackBar = tester.widget<SnackBar>(find.byType(SnackBar));
-        expect(snackBar.behavior, equals(SnackBarBehavior.floating));
-        expect(snackBar.duration, equals(const Duration(seconds: 4)));
-        expect((snackBar.margin as EdgeInsets).bottom, equals(84.0));
-      },
-    );
-
-    testWidgets(
-      'Speech service initialize failure shows "مقدرتش أسمعك، جرّب تاني"',
-      (tester) async {
-        fakeSpeech.shouldFailInitialize = true;
-
-        final repository = ExpenseRepositoryImpl(db);
-        final container = ProviderContainer(
-          overrides: [
-            appDatabaseProvider.overrideWithValue(db),
-            expenseRepositoryProvider.overrideWithValue(repository),
-            speechRecognitionServiceProvider.overrideWithValue(fakeSpeech),
-            skipVoiceReviewProvider.overrideWithValue(true),
-            selectedYearMonthProvider.overrideWith(
-              () => _FakeSelectedYearMonthNotifier('2026-11'),
-            ),
-          ],
-        );
+        final container = createVoiceContainer(skipReview: true);
         addTearDown(container.dispose);
 
         await tester.pumpWidget(createTestApp(container));
@@ -904,8 +808,41 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(container.read(voiceRecordingProvider), isFalse);
-        expect(find.text('مقدرتش أسمعك، جرّب تاني'), findsOneWidget);
-        expect(find.text('ماسمعتش مبلغ، جرّب تاني'), findsNothing);
+        expect(fakeAudio.startCallCount, equals(0));
+        expect(
+          find.text('يرجى تفعيل إذن الميكروفون من الإعدادات لتسجيل المصاريف'),
+          findsOneWidget,
+        );
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump(const Duration(milliseconds: 50));
+      },
+    );
+
+    testWidgets(
+      'Audio recorder start/initialization failure shows error message and does not start recording',
+      (tester) async {
+        fakeAudio.shouldFailStart = true;
+
+        final container = createVoiceContainer(skipReview: true);
+        addTearDown(container.dispose);
+
+        await tester.pumpWidget(createTestApp(container));
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byIcon(Icons.add));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byIcon(Icons.mic_none_rounded));
+        await tester.pumpAndSettle();
+
+        expect(container.read(voiceRecordingProvider), isFalse);
+        expect(
+          find.text('تعذر بدء التسجيل، يرجى المحاولة مرة أخرى'),
+          findsOneWidget,
+        );
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump(const Duration(milliseconds: 50));
       },
     );
   });
@@ -1366,10 +1303,12 @@ void main() {
         final categories = await repository.getCategories();
         final foodCategory = categories.firstWhere((c) => c.name == 'أكل');
 
-        final targetDate = DateTime.utc(2026, 11, 5, 14, 30);
+        final now = DateTime.now();
+        final currentYm = ArabicDateHelper.formatYearMonthKey(now.year, now.month);
+        final targetDate = DateTime.utc(now.year, now.month, 5, 14, 30);
         final dayArgs = CategoryDetailsArgs(
           category: foodCategory,
-          yearMonth: '2026-11',
+          yearMonth: currentYm,
           day: targetDate,
           isMonthMode: false,
         );
@@ -1400,7 +1339,7 @@ void main() {
         // Now verify month mode stream also displays the note
         final monthArgs = CategoryDetailsArgs(
           category: foodCategory,
-          yearMonth: '2026-11',
+          yearMonth: currentYm,
           isMonthMode: true,
         );
 
@@ -1697,31 +1636,62 @@ void main() {
     );
 
     testWidgets(
-      '7. Instant start: preInitialize prepares speech recognizer in advance without switching FAB prematurely',
+      '7. Instant start: preInitialize checks audio permission and warms up Gemini without switching FAB prematurely',
       (tester) async {
+        setUpFirebaseTestEnvironment();
+        addTearDown(tearDownFirebaseTestEnvironment);
+
         final localDb = AppDatabase(NativeDatabase.memory());
         addTearDown(localDb.close);
+        late Directory localTempDir;
+        late File audioFile;
+        await tester.runAsync(() async {
+          localTempDir =
+              await Directory.systemTemp.createTemp('baqy_step6_preinit_');
+          audioFile = File('${localTempDir.path}/voice_preinit.m4a');
+          await audioFile.writeAsBytes(List<int>.filled(256, 5));
+        });
+        addTearDown(() async {
+          if (await localTempDir.exists()) {
+            await localTempDir.delete(recursive: true);
+          }
+        });
+        PathProviderPlatform.instance =
+            _FakePathProviderPlatform(localTempDir.path);
 
-        // Seed a budget for 2026-11 so auto-open budget sheet does not pop up
+        final now = DateTime.now();
+        final currentYm = ArabicDateHelper.formatYearMonthKey(now.year, now.month);
+
         await localDb
             .into(localDb.monthBudgets)
             .insert(
               MonthBudgetsCompanion.insert(
-                yearMonth: '2026-11',
+                yearMonth: currentYm,
                 amount: 1000000,
               ),
             );
 
         final repository = ExpenseRepositoryImpl(localDb);
-        final fakeSpeechLocal = FakeSpeechRecognitionService();
+        final fakeAudioLocal = FakeAudioRecordingService()
+          ..recordPath = audioFile.path;
+        final fakeParserLocal = FakeGeminiExpenseParser()
+          ..resultToReturn = const AudioParseResult(
+            transcript: 'قهوة 30',
+            operations: [
+              ParsedExpense(amount: 30, description: 'قهوة', category: 'مشروبات وكافيهات'),
+            ],
+          );
 
         final container = ProviderContainer(
           overrides: [
+            ...firebaseTestOverrides(db: localDb),
             appDatabaseProvider.overrideWithValue(localDb),
             expenseRepositoryProvider.overrideWithValue(repository),
-            speechRecognitionServiceProvider.overrideWithValue(fakeSpeechLocal),
+            audioRecordingServiceProvider.overrideWithValue(fakeAudioLocal),
+            geminiExpenseParserProvider.overrideWithValue(fakeParserLocal),
+            skipVoiceReviewProvider.overrideWithValue(true),
             selectedYearMonthProvider.overrideWith(
-              () => _FakeSelectedYearMonthNotifier('2026-11'),
+              () => _FakeSelectedYearMonthNotifier(currentYm),
             ),
           ],
         );
@@ -1735,39 +1705,38 @@ void main() {
               theme: AppTheme.lightTheme,
               supportedLocales: AppLocalizations.supportedLocales,
               localizationsDelegates: AppLocalizations.localizationsDelegates,
-              home: const Scaffold(
-                body: HomeScreen(),
-                floatingActionButton: HomeSpeedDialFab(),
-              ),
+              home: const MainShellScreen(),
             ),
           ),
         );
         await tester.pumpAndSettle();
 
-        // Home screen postFrameCallback should pre-initialize since permission is granted
-        expect(fakeSpeechLocal.isAvailable, isTrue);
+        // Home screen postFrameCallback should pre-initialize audio permission and warm up Gemini
+        expect(fakeAudioLocal.hasPermissionCallCount, greaterThanOrEqualTo(1));
+        expect(fakeParserLocal.warmUpCallCount, greaterThanOrEqualTo(1));
         // But recording state must NOT be active
         expect(container.read(voiceRecordingProvider), isFalse);
         expect(find.byIcon(Icons.add), findsOneWidget);
 
-        // Open "+" menu
+        // Open "+" menu and tap mic
         await tester.tap(find.byIcon(Icons.add));
         await tester.pumpAndSettle();
-
-        // Tap mic button
         await tester.tap(find.byIcon(Icons.mic_none_rounded));
         await tester.pump();
+        await tester.pump(const Duration(milliseconds: 100));
 
-        // Recording switches to true only after recognizer starts listening
         expect(container.read(voiceRecordingProvider), isTrue);
-        expect(fakeSpeechLocal.isListening, isTrue);
+        expect(fakeAudioLocal.isRecording, isTrue);
 
         // Tap stop button
-        await tester.tap(find.byIcon(Icons.stop_rounded));
+        await tester.tap(find.text('تم، احسبها'));
         await tester.pumpAndSettle();
 
         expect(container.read(voiceRecordingProvider), isFalse);
-        expect(fakeSpeechLocal.isListening, isFalse);
+        expect(fakeAudioLocal.isRecording, isFalse);
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump(const Duration(milliseconds: 50));
       },
     );
   });

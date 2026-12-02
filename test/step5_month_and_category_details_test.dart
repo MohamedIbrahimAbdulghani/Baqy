@@ -48,11 +48,12 @@ void main() {
 
   group('Step 5 Unit & Database Tests: Daily Totals, Month Isolation & Before-Day Checks', () {
     test('getCategoryTotalsForDay groups expenses by category and counts correctly', () async {
+      final now = DateTime.now();
       final categories = await repository.getCategories();
       final food = categories.firstWhere((c) => c.name == 'أكل');
       final transport = categories.firstWhere((c) => c.name == 'مواصلات');
 
-      final targetDay = DateTime.utc(2026, 11, 4);
+      final targetDay = DateTime.utc(now.year, now.month, 4);
 
       // Add 2 food transactions on target day
       await repository.addTransaction(
@@ -61,7 +62,7 @@ void main() {
         categoryId: food.id,
         kind: 'expense',
         source: 'text',
-        createdAt: DateTime.utc(2026, 11, 4, 10, 0),
+        createdAt: DateTime.utc(now.year, now.month, 4, 10, 0),
       );
       await repository.addTransaction(
         amount: 15000, // 150 EGP
@@ -69,7 +70,7 @@ void main() {
         categoryId: food.id,
         kind: 'expense',
         source: 'text',
-        createdAt: DateTime.utc(2026, 11, 4, 14, 0),
+        createdAt: DateTime.utc(now.year, now.month, 4, 14, 0),
       );
 
       // Add 1 transport transaction on target day
@@ -79,17 +80,17 @@ void main() {
         categoryId: transport.id,
         kind: 'expense',
         source: 'text',
-        createdAt: DateTime.utc(2026, 11, 4, 16, 0),
+        createdAt: DateTime.utc(now.year, now.month, 4, 16, 0),
       );
 
-      // Add transaction on different day (Nov 3)
+      // Add transaction on different day (day 3 of same month)
       await repository.addTransaction(
         amount: 30000,
         description: 'فاتورة',
         categoryId: food.id,
         kind: 'expense',
         source: 'text',
-        createdAt: DateTime.utc(2026, 11, 3, 12, 0),
+        createdAt: DateTime.utc(now.year, now.month, 3, 12, 0),
       );
 
       final totals = await repository.getCategoryTotalsForDay(targetDay);
@@ -107,30 +108,31 @@ void main() {
     });
 
     test('hasExpensesBefore correctly detects if expenses exist prior to a given day', () async {
+      final now = DateTime.now();
       final categories = await repository.getCategories();
       final catId = categories.first.id;
 
-      final nov3 = DateTime.utc(2026, 11, 3);
-      final nov4 = DateTime.utc(2026, 11, 4);
+      final day3 = DateTime.utc(now.year, now.month, 3);
+      final day4 = DateTime.utc(now.year, now.month, 4);
 
       // Initially no expenses
-      expect(await repository.hasExpensesBefore(nov4), isFalse);
+      expect(await repository.hasExpensesBefore(day4), isFalse);
 
-      // Add expense on Nov 3
+      // Add expense on day 3
       await repository.addTransaction(
         amount: 5000,
         description: 'أكل',
         categoryId: catId,
         kind: 'expense',
         source: 'text',
-        createdAt: DateTime.utc(2026, 11, 3, 12, 0),
+        createdAt: DateTime.utc(now.year, now.month, 3, 12, 0),
       );
 
-      // Before Nov 4: true
-      expect(await repository.hasExpensesBefore(nov4), isTrue);
+      // Before day 4: true
+      expect(await repository.hasExpensesBefore(day4), isTrue);
 
-      // Before Nov 3: false
-      expect(await repository.hasExpensesBefore(nov3), isFalse);
+      // Before day 3: false
+      expect(await repository.hasExpensesBefore(day3), isFalse);
     });
   });
 
@@ -200,39 +202,41 @@ void main() {
       final food = categories.firstWhere((c) => c.name == 'أكل');
       final bills = categories.firstWhere((c) => c.name.startsWith('فواتير'));
 
-      final today = DateTime.now();
-      final yesterday = DateTime(today.year, today.month, today.day - 1);
+      final now = DateTime.now();
+      final prevMonth = DateTime(now.year, now.month - 1, 1);
+      final day15 = DateTime(prevMonth.year, prevMonth.month, 15);
+      final day14 = DateTime(prevMonth.year, prevMonth.month, 14);
 
-      // Transaction yesterday
+      // Transaction on day 14 of the same month
       await repository.addTransaction(
         amount: 30000, // 300 EGP
         description: 'فاتورة الكهرباء',
         categoryId: bills.id,
         kind: 'expense',
         source: 'text',
-        createdAt: DateTime.utc(yesterday.year, yesterday.month, yesterday.day, 10, 0),
+        createdAt: DateTime.utc(day14.year, day14.month, day14.day, 10, 0),
       );
 
-      // Transaction today
+      // Transaction on day 15 of the same month
       await repository.addTransaction(
         amount: 15000, // 150 EGP
         description: 'غدا',
         categoryId: food.id,
         kind: 'expense',
         source: 'text',
-        createdAt: DateTime.utc(today.year, today.month, today.day, 12, 0),
+        createdAt: DateTime.utc(day15.year, day15.month, day15.day, 12, 0),
       );
 
-      final currentYm = ArabicDateHelper.formatYearMonthKey(today.year, today.month);
+      final prevYm = ArabicDateHelper.formatYearMonthKey(prevMonth.year, prevMonth.month);
 
       await tester.pumpWidget(
         createTestWidget(
-          MonthDetailsScreen(initialYearMonth: currentYm),
+          MonthDetailsScreen(initialYearMonth: prevYm),
         ),
       );
       await tester.pumpAndSettle();
 
-      // Today shows food (150 جنيه), does NOT show bills
+      // Day 15 shows food (150 جنيه), does NOT show bills
       expect(find.text('١٥٠ جنيه'), findsOneWidget);
       expect(find.text('٣٠٠ جنيه'), findsNothing);
 
@@ -243,10 +247,10 @@ void main() {
       await tester.tap(prevArrows.at(1));
       await tester.pumpAndSettle();
 
-      // Now day card shows yesterday
-      expect(find.text(ArabicDateHelper.formatWeekdayDayMonth(yesterday)), findsOneWidget);
+      // Now day card shows day 14 inside the same month
+      expect(find.text(ArabicDateHelper.formatWeekdayDayMonth(day14)), findsOneWidget);
 
-      // Yesterday shows bills (300 جنيه), food is not in yesterday's list
+      // Day 14 shows bills (300 جنيه), food is not in day 14's list
       expect(find.text('٣٠٠ جنيه'), findsOneWidget);
     });
 
@@ -342,19 +346,21 @@ void main() {
   group('Step 5 Widget Tests: CategoryDetailsScreen (Day and Month Modes)', () {
     testWidgets('CategoryDetailsScreen for day shows date, total, and transactions with time only',
         (WidgetTester tester) async {
+      final now = DateTime.now();
+      final yearMonth = ArabicDateHelper.formatYearMonthKey(now.year, now.month);
       final categories = await repository.getCategories();
       final transport = categories.firstWhere((c) => c.name == 'مواصلات');
 
-      final day = DateTime.utc(2026, 11, 4);
+      final day = DateTime.utc(now.year, now.month, 4);
 
-      // Add 2 transactions on Nov 4
+      // Add 2 transactions on day 4 of current month
       await repository.addTransaction(
         amount: 5000, // 50 EGP
         description: 'رحت القاهرة',
         categoryId: transport.id,
         kind: 'expense',
         source: 'text',
-        createdAt: DateTime.utc(2026, 11, 4, 7, 20),
+        createdAt: DateTime.utc(now.year, now.month, 4, 7, 20),
       );
       await repository.addTransaction(
         amount: 10000, // 100 EGP
@@ -362,7 +368,7 @@ void main() {
         categoryId: transport.id,
         kind: 'expense',
         source: 'text',
-        createdAt: DateTime.utc(2026, 11, 4, 15, 40),
+        createdAt: DateTime.utc(now.year, now.month, 4, 15, 40),
       );
 
       await tester.pumpWidget(
@@ -370,7 +376,7 @@ void main() {
           CategoryDetailsScreen(
             args: CategoryDetailsArgs(
               category: transport,
-              yearMonth: '2026-11',
+              yearMonth: yearMonth,
               day: day,
               isMonthMode: false,
             ),
@@ -381,7 +387,7 @@ void main() {
 
       // Category Name & Date in top bar
       expect(find.text('مواصلات'), findsOneWidget);
-      expect(find.text('الأربعاء ٤ نوفمبر'), findsOneWidget);
+      expect(find.text(ArabicDateHelper.formatWeekdayDayMonth(day)), findsOneWidget);
 
       // "الإجمالي" label and total "١٥٠ جنيه"
       expect(find.text('الإجمالي'), findsOneWidget);
@@ -396,17 +402,21 @@ void main() {
 
     testWidgets('CategoryDetailsScreen for whole month shows date and time for each transaction',
         (WidgetTester tester) async {
+      final now = DateTime.now();
+      final yearMonth = ArabicDateHelper.formatYearMonthKey(now.year, now.month);
+      final monthName = ArabicDateHelper.getMonthName(now.month);
+      final monthYearTitle = ArabicDateHelper.formatMonthYear(now.year, now.month);
       final categories = await repository.getCategories();
       final food = categories.firstWhere((c) => c.name == 'أكل');
 
-      // Add transactions across different days in November
+      // Add transactions across different days in current month
       await repository.addTransaction(
         amount: 25000, // 250 EGP
         description: 'عزومة',
         categoryId: food.id,
         kind: 'expense',
         source: 'text',
-        createdAt: DateTime.utc(2026, 11, 2, 10, 0),
+        createdAt: DateTime.utc(now.year, now.month, 2, 10, 0),
       );
       await repository.addTransaction(
         amount: 15000, // 150 EGP
@@ -414,7 +424,7 @@ void main() {
         categoryId: food.id,
         kind: 'expense',
         source: 'text',
-        createdAt: DateTime.utc(2026, 11, 5, 14, 0),
+        createdAt: DateTime.utc(now.year, now.month, 5, 14, 0),
       );
 
       await tester.pumpWidget(
@@ -422,7 +432,7 @@ void main() {
           CategoryDetailsScreen(
             args: CategoryDetailsArgs(
               category: food,
-              yearMonth: '2026-11',
+              yearMonth: yearMonth,
               isMonthMode: true,
             ),
           ),
@@ -432,7 +442,7 @@ void main() {
 
       // Category name and month title
       expect(find.text('أكل'), findsOneWidget);
-      expect(find.text('نوفمبر ٢٠٢٦'), findsOneWidget);
+      expect(find.text(monthYearTitle), findsOneWidget);
 
       // Total "٤٠٠ جنيه" (250 + 150)
       expect(find.text('٤٠٠ جنيه'), findsOneWidget);
@@ -441,8 +451,8 @@ void main() {
       expect(find.text('سوبرماركت'), findsOneWidget);
       expect(find.text('١٥٠ جنيه'), findsOneWidget);
 
-      // Subtitle contains both day/month and time (e.g. "٢ نوفمبر")
-      expect(find.textContaining('نوفمبر'), findsWidgets);
+      // Subtitle contains both day/month and time
+      expect(find.textContaining(monthName), findsWidgets);
     });
   });
 }

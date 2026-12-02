@@ -71,7 +71,8 @@ void main() {
     });
 
     test('Money Rules: month money = budget + income, remaining = month money - expenses (in piastres)', () async {
-      const yearMonth = '2026-11';
+      final now = DateTime.now();
+      final yearMonth = '${now.year}-${now.month.toString().padLeft(2, '0')}';
       final categories = await repository.getCategories();
       final foodCatId = categories.firstWhere((c) => c.name == 'أكل').id;
       final salaryCatId = categories.firstWhere((c) => c.name == 'أخرى').id;
@@ -88,7 +89,7 @@ void main() {
         categoryId: salaryCatId,
         kind: 'income',
         source: 'text',
-        createdAt: DateTime.utc(2026, 11, 5, 10, 0),
+        createdAt: DateTime.utc(now.year, now.month, 5, 10, 0),
       );
 
       // 3. Expenses:
@@ -100,7 +101,7 @@ void main() {
         categoryId: foodCatId,
         kind: 'expense',
         source: 'text',
-        createdAt: DateTime.utc(2026, 11, 6, 13, 0),
+        createdAt: DateTime.utc(now.year, now.month, 6, 13, 0),
       );
 
       await repository.addTransaction(
@@ -109,7 +110,7 @@ void main() {
         categoryId: categories.firstWhere((c) => c.name == 'مواصلات').id,
         kind: 'expense',
         source: 'voice',
-        createdAt: DateTime.utc(2026, 11, 6, 15, 0),
+        createdAt: DateTime.utc(now.year, now.month, 6, 15, 0),
       );
 
       final summary = await repository.getRemainingOfMonth(yearMonth);
@@ -126,44 +127,50 @@ void main() {
       expect(summary.remaining, equals(1203000));
     });
 
-    test('Month isolation: transactions in November do not affect December', () async {
+    test('Month isolation: transactions in one month do not affect next month', () async {
+      final now = DateTime.now();
+      final prevMonthDate = DateTime.utc(now.year, now.month - 1, 1);
+      final prevYm = '${prevMonthDate.year}-${prevMonthDate.month.toString().padLeft(2, '0')}';
+      final currYm = '${now.year}-${now.month.toString().padLeft(2, '0')}';
+
       final categories = await repository.getCategories();
       final foodCatId = categories.firstWhere((c) => c.name == 'أكل').id;
 
-      await repository.setMonthBudget(yearMonth: '2026-11', amount: 500000);
-      await repository.setMonthBudget(yearMonth: '2026-12', amount: 700000);
+      await repository.setMonthBudget(yearMonth: prevYm, amount: 500000);
+      await repository.setMonthBudget(yearMonth: currYm, amount: 700000);
 
-      // Transaction in November
+      // Transaction in previous month
       await repository.addTransaction(
         amount: 50000,
-        description: 'طعام نوفمبر',
+        description: 'طعام الشهر السابق',
         categoryId: foodCatId,
         kind: 'expense',
         source: 'text',
-        createdAt: DateTime.utc(2026, 11, 15),
+        createdAt: DateTime.utc(prevMonthDate.year, prevMonthDate.month, 15),
       );
 
-      // Transaction in December
+      // Transaction in current month
       await repository.addTransaction(
         amount: 80000,
-        description: 'طعام ديسمبر',
+        description: 'طعام الشهر الحالي',
         categoryId: foodCatId,
         kind: 'expense',
         source: 'text',
-        createdAt: DateTime.utc(2026, 12, 1),
+        createdAt: DateTime.utc(now.year, now.month, 1),
       );
 
-      final novSummary = await repository.getRemainingOfMonth('2026-11');
-      expect(novSummary.expenses, equals(50000));
-      expect(novSummary.remaining, equals(450000));
+      final prevSummary = await repository.getRemainingOfMonth(prevYm);
+      expect(prevSummary.expenses, equals(50000));
+      expect(prevSummary.remaining, equals(450000));
 
-      final decSummary = await repository.getRemainingOfMonth('2026-12');
-      expect(decSummary.expenses, equals(80000));
-      expect(decSummary.remaining, equals(620000));
+      final currSummary = await repository.getRemainingOfMonth(currYm);
+      expect(currSummary.expenses, equals(80000));
+      expect(currSummary.remaining, equals(620000));
     });
 
     test('Query: Totals per category per month (ordered descending by total amount)', () async {
-      const yearMonth = '2026-11';
+      final now = DateTime.now();
+      final yearMonth = '${now.year}-${now.month.toString().padLeft(2, '0')}';
       final categories = await repository.getCategories();
       final foodId = categories.firstWhere((c) => c.name == 'أكل').id;
       final billsId = categories.firstWhere((c) => c.name == 'فواتير واتصالات').id;
@@ -176,7 +183,7 @@ void main() {
         categoryId: foodId,
         kind: 'expense',
         source: 'text',
-        createdAt: DateTime.utc(2026, 11, 2),
+        createdAt: DateTime.utc(now.year, now.month, 2),
       );
       await repository.addTransaction(
         amount: 30000,
@@ -184,7 +191,7 @@ void main() {
         categoryId: foodId,
         kind: 'expense',
         source: 'voice',
-        createdAt: DateTime.utc(2026, 11, 4),
+        createdAt: DateTime.utc(now.year, now.month, 4),
       );
 
       // Bills: 1,500 (150,000 piastres)
@@ -194,7 +201,7 @@ void main() {
         categoryId: billsId,
         kind: 'expense',
         source: 'text',
-        createdAt: DateTime.utc(2026, 11, 3),
+        createdAt: DateTime.utc(now.year, now.month, 3),
       );
 
       // Charity: 100 (10,000 piastres)
@@ -204,7 +211,7 @@ void main() {
         categoryId: charityId,
         kind: 'expense',
         source: 'text',
-        createdAt: DateTime.utc(2026, 11, 1),
+        createdAt: DateTime.utc(now.year, now.month, 1),
       );
 
       final totals = await repository.getTotalsPerCategoryPerMonth(yearMonth);
@@ -224,6 +231,7 @@ void main() {
     });
 
     test('Query: Last 3 transactions (ordered by createdAt DESC with category info)', () async {
+      final now = DateTime.now();
       final categories = await repository.getCategories();
       final foodId = categories.firstWhere((c) => c.name == 'أكل').id;
       final transportId = categories.firstWhere((c) => c.name == 'مواصلات').id;
@@ -235,7 +243,7 @@ void main() {
           categoryId: i.isEven ? transportId : foodId,
           kind: 'expense',
           source: 'text',
-          createdAt: DateTime.utc(2026, 11, i, 12, 0),
+          createdAt: DateTime.utc(now.year, now.month, i, 12, 0),
         );
       }
 
@@ -255,6 +263,8 @@ void main() {
     });
 
     test('Query: Transactions per day grouped with daily sums', () async {
+      final now = DateTime.now();
+      final yearMonth = '${now.year}-${now.month.toString().padLeft(2, '0')}';
       final categories = await repository.getCategories();
       final foodId = categories.firstWhere((c) => c.name == 'أكل').id;
 
@@ -265,7 +275,7 @@ void main() {
         categoryId: foodId,
         kind: 'expense',
         source: 'text',
-        createdAt: DateTime.utc(2026, 11, 10, 8, 30),
+        createdAt: DateTime.utc(now.year, now.month, 10, 8, 30),
       );
       await repository.addTransaction(
         amount: 7500,
@@ -273,7 +283,7 @@ void main() {
         categoryId: foodId,
         kind: 'expense',
         source: 'text',
-        createdAt: DateTime.utc(2026, 11, 10, 14, 0),
+        createdAt: DateTime.utc(now.year, now.month, 10, 14, 0),
       );
 
       // Day 2: 1 expense
@@ -283,19 +293,19 @@ void main() {
         categoryId: foodId,
         kind: 'expense',
         source: 'text',
-        createdAt: DateTime.utc(2026, 11, 11, 20, 0),
+        createdAt: DateTime.utc(now.year, now.month, 11, 20, 0),
       );
 
-      final days = await repository.getTransactionsPerDay('2026-11');
+      final days = await repository.getTransactionsPerDay(yearMonth);
 
       expect(days.length, equals(2));
-      // Ordered DESC: 2026-11-11 first
-      expect(days[0].date, equals(DateTime.utc(2026, 11, 11)));
+      // Ordered DESC: day 11 first
+      expect(days[0].date, equals(DateTime.utc(now.year, now.month, 11)));
       expect(days[0].transactions.length, equals(1));
       expect(days[0].totalExpenses, equals(5000));
 
-      // 2026-11-10 second
-      expect(days[1].date, equals(DateTime.utc(2026, 11, 10)));
+      // day 10 second
+      expect(days[1].date, equals(DateTime.utc(now.year, now.month, 10)));
       expect(days[1].transactions.length, equals(2));
       expect(days[1].totalExpenses, equals(10000));
     });
@@ -373,8 +383,11 @@ void main() {
       );
       final repo1 = ExpenseRepositoryImpl(db1);
 
+      final now = DateTime.now();
+      final yearMonth = '${now.year}-${now.month.toString().padLeft(2, '0')}';
+
       // Insert budget and transaction
-      await repo1.setMonthBudget(yearMonth: '2026-11', amount: 800000);
+      await repo1.setMonthBudget(yearMonth: yearMonth, amount: 800000);
       final cats = await repo1.getCategories();
       final foodId = cats.firstWhere((c) => c.name == 'أكل').id;
 
@@ -384,11 +397,11 @@ void main() {
         categoryId: foodId,
         kind: 'expense',
         source: 'text',
-        createdAt: DateTime.utc(2026, 11, 4, 12, 0),
+        createdAt: DateTime.utc(now.year, now.month, 4, 12, 0),
       );
 
       // Verify before closing
-      final beforeClose = await repo1.getRemainingOfMonth('2026-11');
+      final beforeClose = await repo1.getRemainingOfMonth(yearMonth);
       expect(beforeClose.budget, equals(800000));
       expect(beforeClose.expenses, equals(45000));
       expect(beforeClose.remaining, equals(755000));
@@ -409,7 +422,7 @@ void main() {
       final repo2 = ExpenseRepositoryImpl(db2);
 
       // Verify all data survived the app closing
-      final afterReopen = await repo2.getRemainingOfMonth('2026-11');
+      final afterReopen = await repo2.getRemainingOfMonth(yearMonth);
       expect(afterReopen.budget, equals(800000));
       expect(afterReopen.expenses, equals(45000));
       expect(afterReopen.remaining, equals(755000));
@@ -425,6 +438,7 @@ void main() {
     });
 
     test('Transaction with note: saves note, strips control chars, caps at 40 chars', () async {
+      final now = DateTime.now();
       final categories = await repository.getCategories();
       final foodId = categories.firstWhere((c) => c.name == 'أكل').id;
 
@@ -437,7 +451,7 @@ void main() {
         kind: 'expense',
         source: 'voice',
         note: rawNote,
-        createdAt: DateTime.utc(2026, 11, 5, 12, 0),
+        createdAt: DateTime.utc(now.year, now.month, 5, 12, 0),
       );
 
       final lastTxs = await repository.getLast3Transactions();
@@ -450,8 +464,11 @@ void main() {
 
     test('Drift migration v1 to v2 adds note column and seeds ترفيه if missing', () async {
       final mDb = AppDatabase(NativeDatabase.memory());
-      // Check schemaVersion is 6
-      expect(mDb.schemaVersion, equals(6));
+      // Migration v1 -> v2 requires schemaVersion >= 2
+      expect(mDb.schemaVersion, greaterThanOrEqualTo(2));
+      final cols = await mDb.customSelect("PRAGMA table_info('transactions');").get();
+      final colNames = cols.map((r) => r.read<String>('name')).toSet();
+      expect(colNames.contains('note'), isTrue);
       final cats = await ExpenseRepositoryImpl(mDb).getCategories();
       expect(cats.any((c) => c.name == 'ترفيه'), isTrue);
       await mDb.close();

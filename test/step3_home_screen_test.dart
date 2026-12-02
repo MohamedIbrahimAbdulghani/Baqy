@@ -9,11 +9,14 @@ import 'package:baqy/core/utils/arabic_date_helper.dart';
 import 'package:baqy/core/utils/number_formatter.dart';
 import 'package:baqy/features/expenses/data/repositories/expense_repository_impl.dart';
 import 'package:baqy/features/expenses/presentation/providers/expense_providers.dart';
+import 'package:baqy/features/expenses/presentation/widgets/month_rollover_dialog.dart';
 import 'package:baqy/features/goals/domain/models/goal_item.dart';
 import 'package:baqy/features/goals/presentation/providers/goal_providers.dart';
 import 'package:baqy/features/home/presentation/widgets/home_speed_dial_fab.dart';
+import 'package:baqy/features/home/presentation/widgets/home_top_bar.dart';
 import 'package:baqy/features/shell/presentation/widgets/custom_bottom_nav_bar.dart';
 import 'package:baqy/l10n/app_localizations.dart';
+import 'helpers/firebase_test_overrides.dart';
 
 class _FakeSelectedYearMonthNotifier extends SelectedYearMonthNotifier {
   _FakeSelectedYearMonthNotifier(this._initial);
@@ -156,17 +159,21 @@ void main() {
     late ExpenseRepositoryImpl repository;
 
     setUp(() async {
+      setUpFirebaseTestEnvironment();
+      MonthRolloverHelper.resetSession();
       db = AppDatabase(NativeDatabase.memory());
       repository = ExpenseRepositoryImpl(db);
     });
 
     tearDown(() async {
+      tearDownFirebaseTestEnvironment();
       await db.close();
     });
 
     Widget createTestApp({String? initialMonth}) {
       return ProviderScope(
         overrides: [
+          ...firebaseTestOverrides(db: db),
           appDatabaseProvider.overrideWithValue(db),
           expenseRepositoryProvider.overrideWithValue(repository),
           goalsStreamProvider.overrideWith((ref) => Stream.value(<GoalItem>[])),
@@ -186,15 +193,18 @@ void main() {
 
     testWidgets('Home displays exact top row texts, center ring, and last 3 transactions',
         (WidgetTester tester) async {
+      final now = DateTime.now();
+      final currentYm = ArabicDateHelper.formatYearMonthKey(now.year, now.month);
+      final currentMonthLabel = ArabicDateHelper.formatMonthYear(now.year, now.month);
       final categories = await repository.getCategories();
       final foodId = categories.firstWhere((c) => c.name == 'أكل').id;
       final transportId = categories.firstWhere((c) => c.name == 'مواصلات').id;
       final charityId = categories.firstWhere((c) => c.name == 'صدقات').id;
 
       // Seed budget: 10,000 EGP
-      await repository.setMonthBudget(yearMonth: '2026-11', amount: 1000000);
+      await repository.setMonthBudget(yearMonth: currentYm, amount: 1000000);
 
-      // Seed 3 transactions matching screenshot:
+      // Seed 3 transactions in the current month:
       // 1. غدا: 150 EGP
       // 2. مواصلات: 120 EGP
       // 3. صدقة: 50 EGP
@@ -204,7 +214,7 @@ void main() {
         categoryId: charityId,
         kind: 'expense',
         source: 'text',
-        createdAt: DateTime.utc(2026, 11, 1, 10, 0),
+        createdAt: DateTime.utc(now.year, now.month, 1, 10, 0),
       );
       await repository.addTransaction(
         amount: 12000, // 120 EGP
@@ -212,7 +222,7 @@ void main() {
         categoryId: transportId,
         kind: 'expense',
         source: 'text',
-        createdAt: DateTime.utc(2026, 11, 2, 11, 0),
+        createdAt: DateTime.utc(now.year, now.month, 1, 11, 0),
       );
       await repository.addTransaction(
         amount: 15000, // 150 EGP
@@ -220,23 +230,26 @@ void main() {
         categoryId: foodId,
         kind: 'expense',
         source: 'text',
-        createdAt: DateTime.utc(2026, 11, 3, 14, 0),
+        createdAt: DateTime.utc(now.year, now.month, 1, 14, 0),
       );
 
       // Total expenses = 320 EGP -> Remaining = 9,680 EGP
-      await tester.pumpWidget(createTestApp(initialMonth: '2026-11'));
+      await tester.pumpWidget(createTestApp(initialMonth: currentYm));
       await tester.pump(const Duration(seconds: 2)); // splash to main
       await tester.pumpAndSettle();
 
       // Verify exact Top Row items:
-      expect(find.text('صباح الخير'), findsOneWidget);
-      expect(find.text('نوفمبر ٢٠٢٦'), findsOneWidget);
+      expect(find.text(HomeTopBar.resolveGreeting()), findsOneWidget);
+      expect(find.text(currentMonthLabel), findsOneWidget);
       expect(find.byIcon(Icons.wb_sunny_outlined), findsOneWidget);
 
-      // Verify Center Ring content:
-      expect(find.text('٩,٦٨٠ جنيه'), findsOneWidget);
-      expect(find.text('الباقي لك الشهر ده'), findsOneWidget);
-      expect(find.text('صرفت ٣٢٠ من ١٠,٠٠٠'), findsOneWidget);
+      // Verify Center Ring content (current BudgetRing design):
+      expect(find.text('الميزانية'), findsOneWidget);
+      expect(find.text('١٠,٠٠٠ جنيه'), findsOneWidget);
+      expect(find.text('صرفت'), findsOneWidget);
+      expect(find.text('٣٢٠ جنيه'), findsOneWidget);
+      expect(find.text('٩,٦٨٠'), findsOneWidget);
+      expect(find.text('جنيه متبقي'), findsOneWidget);
       expect(find.byIcon(Icons.edit_outlined), findsWidgets);
 
       // Verify "آخر المصاريف" section:
@@ -247,13 +260,18 @@ void main() {
       expect(find.text('١٢٠ جنيه'), findsOneWidget);
       expect(find.text('صدقة'), findsOneWidget);
       expect(find.text('٥٠ جنيه'), findsOneWidget);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(milliseconds: 50));
     });
 
     testWidgets('"+" speed dial expands to mic and pencil without text and "+" becomes "x"',
         (WidgetTester tester) async {
-      await repository.setMonthBudget(yearMonth: '2026-11', amount: 1000000);
+      final now = DateTime.now();
+      final currentYm = ArabicDateHelper.formatYearMonthKey(now.year, now.month);
+      await repository.setMonthBudget(yearMonth: currentYm, amount: 1000000);
 
-      await tester.pumpWidget(createTestApp(initialMonth: '2026-11'));
+      await tester.pumpWidget(createTestApp(initialMonth: currentYm));
       await tester.pump(const Duration(seconds: 2));
       await tester.pumpAndSettle();
 
@@ -277,86 +295,119 @@ void main() {
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 300));
       }
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(milliseconds: 50));
     });
 
     testWidgets('Years and Months popup flow and navigation to blank page',
         (WidgetTester tester) async {
-      // Seed data in 2025 and 2026
-      await repository.setMonthBudget(yearMonth: '2025-10', amount: 500000);
-      await repository.setMonthBudget(yearMonth: '2026-11', amount: 1000000);
+      final now = DateTime.now();
+      final prevYear = now.year - 1;
+      final prevYearYm = '$prevYear-10';
+      final currentYm = ArabicDateHelper.formatYearMonthKey(now.year, now.month);
+      final currentMonthName = ArabicDateHelper.getMonthName(now.month);
+      final currentMonthLabel = ArabicDateHelper.formatMonthYear(now.year, now.month);
 
-      await tester.pumpWidget(createTestApp(initialMonth: '2026-11'));
+      // Seed data in previous year and current year
+      await repository.setMonthBudget(yearMonth: prevYearYm, amount: 500000);
+      await repository.setMonthBudget(yearMonth: currentYm, amount: 1000000);
+
+      await tester.pumpWidget(createTestApp(initialMonth: currentYm));
       await tester.pump(const Duration(seconds: 2));
       await tester.pumpAndSettle();
 
-      // Tap month selector "نوفمبر ٢٠٢٦"
-      await tester.tap(find.text('نوفمبر ٢٠٢٦'));
+      // Tap month selector
+      await tester.tap(find.text(currentMonthLabel));
       await tester.pumpAndSettle();
 
-      // Years popup opens: shows 2025 and 2026
-      expect(find.text('٢٠٢٥'), findsOneWidget);
-      expect(find.text('٢٠٢٦'), findsOneWidget);
+      // Years popup opens: shows previous year and current year
+      expect(find.text(prevYear.toString().toArabicDigits()), findsOneWidget);
+      expect(find.text(now.year.toString().toArabicDigits()), findsOneWidget);
 
-      // Tap year 2026 to open months grid
-      await tester.tap(find.text('٢٠٢٦'));
+      // Tap current year to open months grid
+      await tester.tap(find.text(now.year.toString().toArabicDigits()));
       await tester.pumpAndSettle();
 
       // Months popup: shows grid with 12 months
       expect(find.text('يناير'), findsOneWidget);
       expect(find.text('فبراير'), findsOneWidget);
-      expect(find.text('نوفمبر'), findsOneWidget);
+      expect(find.text(currentMonthName), findsOneWidget);
 
-      // Tap active month "نوفمبر"
-      await tester.tap(find.text('نوفمبر'));
+      // Tap active current month
+      await tester.tap(find.text(currentMonthName));
       await tester.pumpAndSettle();
 
-      // Month details opens with title "نوفمبر ٢٠٢٦" and back arrow
-      expect(find.text('نوفمبر ٢٠٢٦'), findsOneWidget);
+      // Month details opens with title and back arrow
+      expect(find.text(currentMonthLabel), findsOneWidget);
       expect(find.byIcon(Icons.arrow_forward_ios_rounded), findsWidgets);
 
       // Tap back arrow returns to home
       await tester.tap(find.byIcon(Icons.arrow_forward_ios_rounded).first);
       await tester.pumpAndSettle();
 
-      expect(find.text('صباح الخير'), findsOneWidget);
+      expect(find.text(HomeTopBar.resolveGreeting()), findsOneWidget);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(milliseconds: 50));
     });
 
     testWidgets('Budget bottom sheet auto-opens when month has no budget and validates input',
         (WidgetTester tester) async {
-      // Previous month (2026-10) had budget 8,000 EGP
-      await repository.setMonthBudget(yearMonth: '2026-10', amount: 800000);
-      // Current month (2026-11) has NO budget
+      final now = DateTime.now();
+      final currentYm = ArabicDateHelper.formatYearMonthKey(now.year, now.month);
+      final prevYm = ArabicDateHelper.getPreviousYearMonth(currentYm);
+      final currentMonthName = ArabicDateHelper.getMonthName(now.month);
 
-      await tester.pumpWidget(createTestApp(initialMonth: '2026-11'));
+      // Previous month had budget 8,000 EGP and spent all 8,000 EGP (0 leftover, so no rollover dialog)
+      await repository.setMonthBudget(yearMonth: prevYm, amount: 800000);
+      final (prevYear, prevMonth) = ArabicDateHelper.parseYearMonthKey(prevYm);
+      await repository.addTransaction(
+        amount: 800000,
+        description: 'مصاريف الشهر',
+        categoryId: 1,
+        kind: 'expense',
+        source: 'text',
+        createdAt: DateTime.utc(prevYear, prevMonth, 15),
+      );
+      // Current month has NO budget
+
+      await tester.pumpWidget(createTestApp(initialMonth: currentYm));
       await tester.pump(const Duration(seconds: 2));
       await tester.pumpAndSettle();
       await tester.pump();
       await tester.pumpAndSettle();
 
-      // Auto-opened bottom sheet: "ميزانية شهر نوفمبر"
-      expect(find.text('ميزانية شهر نوفمبر'), findsOneWidget);
+      // Auto-opened bottom sheet: "ميزانية شهر <current>"
+      expect(find.text('ميزانية شهر $currentMonthName'), findsOneWidget);
       expect(
         find.text('اكتب مرتبك أو دخلك المتاح الشهر ده، تقدر تغيّره في أي وقت بالضغط على الحلقة.'),
         findsOneWidget,
       );
       expect(find.text('المبلغ المتاح بالجنيه'), findsOneWidget);
 
-      // Pre-filled with last month's budget: "٨,٠٠٠"
-      expect(find.text('٨,٠٠٠'), findsOneWidget);
+      // Pre-filled with last month's budget: "8,000"
+      expect(find.text('8,000'), findsOneWidget);
 
       // Tap "حفظ"
       await tester.tap(find.text('حفظ'));
       await tester.pumpAndSettle();
 
       // Bottom sheet dismissed, ring now shows 8,000 EGP budget
-      final budget = await repository.getMonthBudget('2026-11');
+      final budget = await repository.getMonthBudget(currentYm);
       expect(budget, equals(800000));
       expect(find.text('٨,٠٠٠ جنيه'), findsOneWidget);
+      expect(find.text('٨,٠٠٠'), findsOneWidget);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(milliseconds: 50));
     });
 
     testWidgets('"+" button sits completely ABOVE the bottom bar with clear gap on small and large screens',
         (WidgetTester tester) async {
-      await repository.setMonthBudget(yearMonth: '2026-11', amount: 1000000);
+      final now = DateTime.now();
+      final currentYm = ArabicDateHelper.formatYearMonthKey(now.year, now.month);
+      await repository.setMonthBudget(yearMonth: currentYm, amount: 1000000);
 
       for (final screenSize in [const Size(320, 568), const Size(430, 932)]) {
         tester.view.physicalSize = screenSize;
@@ -364,7 +415,7 @@ void main() {
         addTearDown(tester.view.resetPhysicalSize);
         addTearDown(tester.view.resetDevicePixelRatio);
 
-        await tester.pumpWidget(createTestApp(initialMonth: '2026-11'));
+        await tester.pumpWidget(createTestApp(initialMonth: currentYm));
         await tester.pump(const Duration(seconds: 2));
         await tester.pumpAndSettle();
 
@@ -406,6 +457,9 @@ void main() {
         // Close it again
         await tester.tap(find.byIcon(Icons.mic_none_rounded));
         await tester.pumpAndSettle();
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump(const Duration(milliseconds: 50));
       }
     });
   });

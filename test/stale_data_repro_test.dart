@@ -8,6 +8,7 @@ import 'package:baqy/features/expenses/data/repositories/expense_repository_impl
 import 'package:baqy/features/expenses/presentation/providers/expense_providers.dart';
 import 'package:baqy/l10n/app_localizations.dart';
 import 'package:drift/native.dart';
+import 'helpers/firebase_test_overrides.dart';
 
 class _FakeSelectedYearMonthNotifier extends SelectedYearMonthNotifier {
   _FakeSelectedYearMonthNotifier(this._initial);
@@ -19,6 +20,14 @@ class _FakeSelectedYearMonthNotifier extends SelectedYearMonthNotifier {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  setUp(() {
+    setUpFirebaseTestEnvironment();
+  });
+
+  tearDown(() {
+    tearDownFirebaseTestEnvironment();
+  });
 
   testWidgets(
     'REPRODUCE BUG: inserting transactions through repository does not update open screens',
@@ -38,6 +47,7 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
+            ...firebaseTestOverrides(db: db),
             appDatabaseProvider.overrideWithValue(db),
             expenseRepositoryProvider.overrideWithValue(repository),
             selectedYearMonthProvider.overrideWith(
@@ -55,9 +65,11 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Verify Home initially shows 10,000 remaining and 0 spent
+      // Verify Home initially shows 10,000 remaining and 0 spent (current BudgetRing design)
       expect(find.text('١٠,٠٠٠ جنيه'), findsOneWidget);
-      expect(find.text('صرفت ٠ من ١٠,٠٠٠'), findsOneWidget);
+      expect(find.text('٠ جنيه'), findsOneWidget);
+      expect(find.text('١٠,٠٠٠'), findsOneWidget);
+      expect(find.text('جنيه متبقي'), findsOneWidget);
 
       // Navigate to MonthDetailsScreen
       appRouter.push('/month-details', extra: '2026-11');
@@ -123,14 +135,15 @@ void main() {
       // In Home screen:
       // Remaining must be updated to 9,780 EGP (10,000 - 220) and spent to 220
       expect(
-        find.text('٩,٧٨٠ جنيه'),
+        find.text('٩,٧٨٠'),
         findsOneWidget,
         reason: 'Home ring should immediately show 9,780 EGP remaining',
       );
+      expect(find.text('جنيه متبقي'), findsOneWidget);
       expect(
-        find.text('صرفت ٢٢٠ من ١٠,٠٠٠'),
+        find.text('٢٢٠ جنيه'),
         findsOneWidget,
-        reason: 'Home ring should show spent 220 of 10,000',
+        reason: 'Home ring should show spent 220 EGP',
       );
 
       // Recent transactions in Home must show both newly added items
@@ -139,6 +152,7 @@ void main() {
 
       // Unmount test app cleanly
       await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(milliseconds: 50));
     },
   );
 }

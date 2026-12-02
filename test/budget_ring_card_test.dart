@@ -83,14 +83,14 @@ void main() {
       expect(painter.progress, closeTo(0.6, 0.001));
     });
 
-    testWidgets('Turns red when remaining budget is at or below 25% of total budget', (tester) async {
-      // Total 10,000 EGP, spent 7,500 EGP, remaining 2,500 EGP (exactly 25%)
+    testWidgets('Turns red when spent budget reaches 80% of total budget', (tester) async {
+      // Total 10,000 EGP, spent 8,000 EGP (80%), remaining 2,000 EGP (20%)
       await tester.pumpWidget(
         MaterialApp(
           home: Scaffold(
             body: BudgetRing(
-              remainingPiastres: 2500 * 100,
-              spentPiastres: 7500 * 100,
+              remainingPiastres: 2000 * 100,
+              spentPiastres: 8000 * 100,
               monthMoneyPiastres: 10000 * 100,
               onTap: () {},
             ),
@@ -99,7 +99,7 @@ void main() {
       );
 
       // Verify remaining text widget uses warningRed
-      final remainingTextWidget = tester.widget<Text>(find.text(NumberFormatter.formatCurrency(2500)));
+      final remainingTextWidget = tester.widget<Text>(find.text(NumberFormatter.formatCurrency(2000)));
       expect(remainingTextWidget.style?.color, equals(BudgetMonitorController.warningRed));
 
       // Verify CustomPaint inside BudgetRing has warningRed painter
@@ -110,10 +110,10 @@ void main() {
       final ringPaint = customPaints.firstWhere((cp) => cp.painter != null);
       final dynamic painter = ringPaint.painter;
       expect(painter.progressColor, equals(BudgetMonitorController.warningRed));
-      expect(painter.progress, closeTo(0.25, 0.001));
+      expect(painter.progress, closeTo(0.20, 0.001));
     });
 
-    testWidgets('Turns red when budget passes 75% spending (700 EGP remaining out of 10,000)', (tester) async {
+    testWidgets('Turns red when budget passes 80% spending (700 EGP remaining out of 10,000)', (tester) async {
       // Total 10,000 EGP, spent 9,300 EGP, remaining 700 EGP (7% remaining)
       await tester.pumpWidget(
         MaterialApp(

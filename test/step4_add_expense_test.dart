@@ -13,6 +13,7 @@ import 'package:baqy/features/expenses/presentation/screens/add_expense_screen.d
 import 'package:baqy/features/expenses/presentation/screens/category_form_screen.dart';
 import 'package:baqy/features/home/presentation/widgets/home_speed_dial_fab.dart';
 import 'package:baqy/features/shell/presentation/screens/main_shell_screen.dart';
+import 'helpers/firebase_test_overrides.dart';
 
 void main() {
   group('Step 4 Unit Tests: Expense & Category Validation & UseCases', () {
@@ -191,17 +192,20 @@ void main() {
     late ExpenseRepositoryImpl repository;
 
     setUp(() async {
+      setUpFirebaseTestEnvironment();
       db = AppDatabase(NativeDatabase.memory());
       repository = ExpenseRepositoryImpl(db);
     });
 
     tearDown(() async {
+      tearDownFirebaseTestEnvironment();
       await db.close();
     });
 
     testWidgets('AddExpenseScreen renders exact fields, chips and handles default description', (tester) async {
       final container = ProviderContainer(
         overrides: [
+          ...firebaseTestOverrides(db: db),
           appDatabaseProvider.overrideWithValue(db),
           expenseRepositoryProvider.overrideWithValue(repository),
         ],
@@ -256,6 +260,7 @@ void main() {
     testWidgets('CategoryFormScreen renders 8 icons and 6 colors and adds a custom category', (tester) async {
       final container = ProviderContainer(
         overrides: [
+          ...firebaseTestOverrides(db: db),
           appDatabaseProvider.overrideWithValue(db),
           expenseRepositoryProvider.overrideWithValue(repository),
         ],
@@ -303,6 +308,7 @@ void main() {
 
       final container = ProviderContainer(
         overrides: [
+          ...firebaseTestOverrides(db: db),
           appDatabaseProvider.overrideWithValue(db),
           expenseRepositoryProvider.overrideWithValue(repository),
         ],
@@ -349,6 +355,7 @@ void main() {
 
       final container = ProviderContainer(
         overrides: [
+          ...firebaseTestOverrides(db: db),
           appDatabaseProvider.overrideWithValue(db),
           expenseRepositoryProvider.overrideWithValue(repository),
         ],
@@ -397,6 +404,9 @@ void main() {
       // Home updates: remaining is now 9,850 EGP, spent is 150 EGP, and "غدا" is in last expenses!
       expect(find.text('غدا'), findsOneWidget);
       expect(find.textContaining('١٥٠'), findsWidgets);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(milliseconds: 50));
     });
   });
 }
