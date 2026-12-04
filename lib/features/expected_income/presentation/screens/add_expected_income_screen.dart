@@ -496,7 +496,7 @@ class _AddExpectedIncomeScreenState
                             const SizedBox(height: 16.0),
 
                             Text(
-                              l10n?.expectedIncomeFirstDueLabel ?? 'أول ميعاد',
+                              l10n?.expectedIncomeFirstDueLabel ?? 'ميعاد الاستلام',
                               style: TextStyle(
                                 fontFamily: AppTheme.fontFamily,
                                 fontSize: 13.5,

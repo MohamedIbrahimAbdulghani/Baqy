@@ -716,12 +716,34 @@ void main() {
         reminderOffsetDays: 0,
       );
 
+      // Temporarily raise plan to 4,500 EGP so March can receive 4,500 EGP without exceeding remaining,
+      // then set back to 4,000 EGP for remaining months.
+      await expectedRepo.updatePlan(
+        id: planId,
+        name: 'إيجار',
+        amount: 450000,
+        frequency: ExpectedIncomeFrequency.monthly,
+        firstDueDate: DateTime(2026, 1, 31),
+        reminderEnabled: false,
+        reminderOffsetDays: 0,
+      );
+
       // Receive March 31 occurrence at 2026-03-31 22:30 UTC (== 2026-04-01 00:30 Cairo -> April!)
       await expectedRepo.confirmReceipt(
         planId: planId,
         dueDate: DateTime.utc(2026, 3, 31),
-        amount: 450000, // 4,500 EGP instead of 4,000
+        amount: 450000,
         receivedAt: DateTime.utc(2026, 3, 31, 22, 30),
+      );
+
+      await expectedRepo.updatePlan(
+        id: planId,
+        name: 'إيجار',
+        amount: 400000,
+        frequency: ExpectedIncomeFrequency.monthly,
+        firstDueDate: DateTime(2026, 1, 31),
+        reminderEnabled: false,
+        reminderOffsetDays: 0,
       );
 
       // Skip Feb 28

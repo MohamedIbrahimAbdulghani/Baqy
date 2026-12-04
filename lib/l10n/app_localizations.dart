@@ -1115,7 +1115,7 @@ abstract class AppLocalizations {
   /// No description provided for @expectedIncomeFirstDueLabel.
   ///
   /// In ar, this message translates to:
-  /// **'أول ميعاد'**
+  /// **'ميعاد الاستلام'**
   String get expectedIncomeFirstDueLabel;
 
   /// No description provided for @expectedIncomeRemindMe.

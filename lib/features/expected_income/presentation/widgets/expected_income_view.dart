@@ -13,6 +13,7 @@ import '../../../backup/presentation/providers/backup_providers.dart';
 import '../../domain/models/expected_income_upcoming_item.dart';
 import '../../domain/utils/expected_income_calculator.dart';
 import '../providers/expected_income_providers.dart';
+import '../screens/expected_income_parts_screen.dart';
 import 'expected_income_received_section.dart';
 import 'expected_income_upcoming_card.dart';
 import 'expected_income_year_summary_card.dart';
@@ -263,7 +264,37 @@ class ExpectedIncomeView extends ConsumerWidget {
                           onSkipTap: (item) => _handleSkip(context, ref, item),
                           onDeleteTap: (item) =>
                               _handleDelete(context, ref, item),
+                          onCardTap: (item) {
+                            final args = ExpectedIncomePartsArgs(
+                              planId: item.plan.id,
+                              dueDate: item.dueDate,
+                            );
+                            final router = GoRouter.maybeOf(context);
+                            if (router != null) {
+                              router.push('/expected-income-parts', extra: args);
+                            } else {
+                              Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (_) =>
+                                      ExpectedIncomePartsScreen(args: args),
+                                ),
+                              );
+                            }
+                          },
                         ),
+                        if (upcomingItems.any((i) => i.hasPartialReceipts)) ...[
+                          const SizedBox(height: 10.0),
+                          Text(
+                            'دوس على كارت الدخل تشوف الأجزاء اللي استلمتها.',
+                            textAlign: TextAlign.start,
+                            style: TextStyle(
+                              fontFamily: AppTheme.fontFamily,
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w500,
+                              color: AppColors.secondaryText,
+                            ),
+                          ),
+                        ],
                       ],
                       if (visibleEntries.isNotEmpty) ...[
                         if (!isPastYear && upcomingItems.isNotEmpty)
@@ -271,6 +302,23 @@ class ExpectedIncomeView extends ConsumerWidget {
                         ExpectedIncomeReceivedSection(
                           entries: visibleEntries,
                           isArchiveMode: isPastYear,
+                          onEntryTap: (entry) {
+                            final args = ExpectedIncomePartsArgs(
+                              planId: entry.receipt.planId,
+                              dueDate: entry.receipt.dueDate,
+                            );
+                            final router = GoRouter.maybeOf(context);
+                            if (router != null) {
+                              router.push('/expected-income-parts', extra: args);
+                            } else {
+                              Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (_) =>
+                                      ExpectedIncomePartsScreen(args: args),
+                                ),
+                              );
+                            }
+                          },
                         ),
                       ],
                     ],

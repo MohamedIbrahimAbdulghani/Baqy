@@ -17,6 +17,7 @@ class ExpectedIncomeUpcomingCard extends StatelessWidget {
     required this.onEditTap,
     required this.onSkipTap,
     required this.onDeleteTap,
+    this.onCardTap,
   });
 
   final List<ExpectedIncomeUpcomingItem> items;
@@ -24,6 +25,7 @@ class ExpectedIncomeUpcomingCard extends StatelessWidget {
   final ValueChanged<ExpectedIncomeUpcomingItem> onEditTap;
   final ValueChanged<ExpectedIncomeUpcomingItem> onSkipTap;
   final ValueChanged<ExpectedIncomeUpcomingItem> onDeleteTap;
+  final ValueChanged<ExpectedIncomeUpcomingItem>? onCardTap;
 
   static String frequencyLabel(
     ExpectedIncomeFrequency frequency,
@@ -79,6 +81,7 @@ class ExpectedIncomeUpcomingCard extends StatelessWidget {
               onEditTap: () => onEditTap(items[i]),
               onSkipTap: () => onSkipTap(items[i]),
               onDeleteTap: () => onDeleteTap(items[i]),
+              onCardTap: onCardTap != null ? () => onCardTap!(items[i]) : null,
             ),
           ],
         ],
@@ -94,6 +97,7 @@ class _UpcomingRow extends StatelessWidget {
     required this.onEditTap,
     required this.onSkipTap,
     required this.onDeleteTap,
+    this.onCardTap,
   });
 
   final ExpectedIncomeUpcomingItem item;
@@ -101,6 +105,7 @@ class _UpcomingRow extends StatelessWidget {
   final VoidCallback onEditTap;
   final VoidCallback onSkipTap;
   final VoidCallback onDeleteTap;
+  final VoidCallback? onCardTap;
 
   String _localizedMonthName(int month, AppLocalizations? l10n, bool isArabic) {
     if (l10n != null && !isArabic) {
@@ -222,201 +227,323 @@ class _UpcomingRow extends StatelessWidget {
       plan.frequency,
       l10n,
     );
-    final badge = _statusBadge(context, l10n);
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 14.0, vertical: 14.0),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          // Icon badge (Start in RTL)
-          Container(
-            width: 44.0,
-            height: 44.0,
-            decoration: BoxDecoration(
-              color: AppColors.lightGreen,
-              borderRadius: BorderRadius.circular(12.0),
-            ),
-            child: Icon(
-              iconData,
-              color: AppColors.mainGreen,
-              size: 22.0,
-            ),
-          ),
-          const SizedBox(width: 12.0),
+    final isPartial = item.hasPartialReceipts;
+    final progress = plan.amount > 0
+        ? (item.receivedAmount / plan.amount).clamp(0.0, 1.0)
+        : 0.0;
+    final receivedStr = NumberFormatter.formatCurrency(
+      item.receivedEgp,
+      isArabic: isArabic,
+    );
+    final remainingStr = NumberFormatter.formatCurrency(
+      item.remainingEgp,
+      isArabic: isArabic,
+    );
 
-          // Name, amount · frequency, status chip
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
+    String? remainingChipText;
+    if (isPartial && item.remainingDueDate != null) {
+      final rd = item.remainingDueDate!;
+      final dStr = isArabic ? rd.day.toArabicDigits() : '${rd.day}';
+      final mStr = ArabicDateHelper.getMonthName(rd.month);
+      remainingChipText = 'الباقي $dStr $mStr';
+    }
+
+    final badge = isPartial ? null : _statusBadge(context, l10n);
+
+    return InkWell(
+      onTap: isPartial ? onCardTap : null,
+      borderRadius: BorderRadius.circular(20.0),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14.0, vertical: 14.0),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                Text(
-                  plan.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontFamily: AppTheme.fontFamily,
-                    fontSize: 16.0,
-                    fontWeight: FontWeight.bold,
-                    color: AppColors.text,
-                  ),
-                ),
-                const SizedBox(height: 2.0),
-                Text(
-                  '$amountStr $currencyLabel · $freqText',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontFamily: AppTheme.fontFamily,
-                    fontSize: 13.0,
-                    fontWeight: FontWeight.w500,
-                    color: AppColors.secondaryText,
-                  ),
-                ),
-                const SizedBox(height: 8.0),
+                // Icon badge (Start in RTL)
                 Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10.0,
-                    vertical: 4.0,
-                  ),
+                  width: 44.0,
+                  height: 44.0,
                   decoration: BoxDecoration(
-                    color: badge.bg,
-                    borderRadius: BorderRadius.circular(10.0),
+                    color: AppColors.lightGreen,
+                    borderRadius: BorderRadius.circular(12.0),
                   ),
-                  child: Text(
-                    badge.text,
-                    style: TextStyle(
-                      fontFamily: AppTheme.fontFamily,
-                      fontSize: 12.0,
-                      fontWeight: FontWeight.w600,
-                      color: badge.fg,
+                  child: Icon(
+                    iconData,
+                    color: AppColors.mainGreen,
+                    size: 22.0,
+                  ),
+                ),
+                const SizedBox(width: 12.0),
+
+                // Name, amount · frequency, optional status chip (when not partial)
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        plan.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontFamily: AppTheme.fontFamily,
+                          fontSize: 16.0,
+                          fontWeight: FontWeight.bold,
+                          color: AppColors.text,
+                        ),
+                      ),
+                      const SizedBox(height: 2.0),
+                      Text(
+                        '$amountStr $currencyLabel · $freqText',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontFamily: AppTheme.fontFamily,
+                          fontSize: 13.0,
+                          fontWeight: FontWeight.w500,
+                          color: AppColors.secondaryText,
+                        ),
+                      ),
+                      if (badge != null) ...[
+                        const SizedBox(height: 8.0),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10.0,
+                            vertical: 4.0,
+                          ),
+                          decoration: BoxDecoration(
+                            color: badge.bg,
+                            borderRadius: BorderRadius.circular(10.0),
+                          ),
+                          child: Text(
+                            badge.text,
+                            style: TextStyle(
+                              fontFamily: AppTheme.fontFamily,
+                              fontSize: 12.0,
+                              fontWeight: FontWeight.w600,
+                              color: badge.fg,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8.0),
+
+                // "استلمت" button + 3-dot menu
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (item.canReceive)
+                      OutlinedButton(
+                        onPressed: onReceiveTap,
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: AppColors.darkGreen,
+                          side: const BorderSide(
+                            color: AppColors.mainGreen,
+                            width: 1.2,
+                          ),
+                          minimumSize: const Size(44.0, 44.0),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14.0,
+                            vertical: 8.0,
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12.0),
+                          ),
+                        ),
+                        child: Text(
+                          l10n?.expectedIncomeReceivedButton ?? 'استلمت',
+                          style: TextStyle(
+                            fontFamily: AppTheme.fontFamily,
+                            fontSize: 14.0,
+                            fontWeight: FontWeight.bold,
+                            color: AppColors.darkGreen,
+                          ),
+                        ),
+                      ),
+                    PopupMenuButton<String>(
+                      icon: Icon(
+                        Icons.more_vert_rounded,
+                        color: AppColors.secondaryText,
+                        size: 20.0,
+                      ),
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(
+                        minWidth: 44.0,
+                        minHeight: 44.0,
+                      ),
+                      color: AppColors.card,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14.0),
+                      ),
+                      onSelected: (value) {
+                        if (value == 'edit') {
+                          onEditTap();
+                        } else if (value == 'skip') {
+                          onSkipTap();
+                        } else if (value == 'delete') {
+                          onDeleteTap();
+                        }
+                      },
+                      itemBuilder: (context) => [
+                        PopupMenuItem<String>(
+                          value: 'edit',
+                          child: Row(
+                            children: [
+                              Icon(Icons.edit_outlined, size: 18.0, color: AppColors.text),
+                              const SizedBox(width: 10.0),
+                              Text(
+                                l10n?.expectedIncomeMenuEdit ?? 'تعديل',
+                                style: TextStyle(
+                                  fontFamily: AppTheme.fontFamily,
+                                  color: AppColors.text,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        if (!isPartial)
+                          PopupMenuItem<String>(
+                            value: 'skip',
+                            child: Row(
+                              children: [
+                                Icon(
+                                  Icons.skip_next_rounded,
+                                  size: 18.0,
+                                  color: AppColors.secondaryText,
+                                ),
+                                const SizedBox(width: 10.0),
+                                Text(
+                                  l10n?.expectedIncomeMenuSkip ?? 'تخطّي هذه المرة',
+                                  style: TextStyle(
+                                    fontFamily: AppTheme.fontFamily,
+                                    color: AppColors.text,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        PopupMenuItem<String>(
+                          value: 'delete',
+                          child: Row(
+                            children: [
+                              const Icon(
+                                Icons.delete_outline_rounded,
+                                size: 18.0,
+                                color: AppColors.errorRed,
+                              ),
+                              const SizedBox(width: 10.0),
+                              Text(
+                                l10n?.expectedIncomeMenuDelete ?? 'حذف',
+                                style: const TextStyle(
+                                  fontFamily: AppTheme.fontFamily,
+                                  color: AppColors.errorRed,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                     ),
-                  ),
+                  ],
                 ),
               ],
             ),
-          ),
-          const SizedBox(width: 8.0),
 
-          // "استلمت" button (only when due in current Cairo month or overdue) + 3-dot menu
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (item.canReceive)
-                OutlinedButton(
-                  onPressed: onReceiveTap,
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: AppColors.darkGreen,
-                    side: const BorderSide(
-                      color: AppColors.mainGreen,
-                      width: 1.2,
-                    ),
-                    minimumSize: const Size(44.0, 44.0),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14.0,
-                      vertical: 8.0,
-                    ),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12.0),
-                    ),
-                  ),
-                  child: Text(
-                    l10n?.expectedIncomeReceivedButton ?? 'استلمت',
-                    style: TextStyle(
-                      fontFamily: AppTheme.fontFamily,
-                      fontSize: 14.0,
-                      fontWeight: FontWeight.bold,
-                      color: AppColors.darkGreen,
-                    ),
-                  ),
+            // Progress bar & summary line when partial receipts exist
+            if (isPartial) ...[
+              const SizedBox(height: 12.0),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(4.0),
+                child: LinearProgressIndicator(
+                  value: progress,
+                  minHeight: 6.0,
+                  backgroundColor: AppColors.progressTrack,
+                  valueColor:
+                      const AlwaysStoppedAnimation<Color>(AppColors.mainGreen),
                 ),
-              PopupMenuButton<String>(
-                icon: Icon(
-                  Icons.more_vert_rounded,
-                  color: AppColors.secondaryText,
-                  size: 20.0,
-                ),
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(
-                  minWidth: 44.0,
-                  minHeight: 44.0,
-                ),
-                color: AppColors.card,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14.0),
-                ),
-                onSelected: (value) {
-                  if (value == 'edit') {
-                    onEditTap();
-                  } else if (value == 'skip') {
-                    onSkipTap();
-                  } else if (value == 'delete') {
-                    onDeleteTap();
-                  }
-                },
-                itemBuilder: (context) => [
-                  PopupMenuItem<String>(
-                    value: 'edit',
-                    child: Row(
-                      children: [
-                        Icon(Icons.edit_outlined, size: 18.0, color: AppColors.text),
-                        const SizedBox(width: 10.0),
-                        Text(
-                          l10n?.expectedIncomeMenuEdit ?? 'تعديل',
-                          style: TextStyle(
-                            fontFamily: AppTheme.fontFamily,
-                            color: AppColors.text,
+              ),
+              const SizedBox(height: 8.0),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Expanded(
+                    child: Text.rich(
+                      TextSpan(
+                        children: [
+                          TextSpan(
+                            text: 'استلمت ',
+                            style: TextStyle(
+                              fontFamily: AppTheme.fontFamily,
+                              fontSize: 13.0,
+                              color: AppColors.secondaryText,
+                            ),
                           ),
-                        ),
-                      ],
+                          TextSpan(
+                            text: receivedStr,
+                            style: TextStyle(
+                              fontFamily: AppTheme.fontFamily,
+                              fontSize: 13.0,
+                              fontWeight: FontWeight.bold,
+                              color: AppColors.darkGreen,
+                            ),
+                          ),
+                          TextSpan(
+                            text: ' · متبقي ',
+                            style: TextStyle(
+                              fontFamily: AppTheme.fontFamily,
+                              fontSize: 13.0,
+                              color: AppColors.secondaryText,
+                            ),
+                          ),
+                          TextSpan(
+                            text: remainingStr,
+                            style: TextStyle(
+                              fontFamily: AppTheme.fontFamily,
+                              fontSize: 13.0,
+                              fontWeight: FontWeight.bold,
+                              color: AppColors.text,
+                            ),
+                          ),
+                        ],
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
                   ),
-                  PopupMenuItem<String>(
-                    value: 'skip',
-                    child: Row(
-                      children: [
-                        Icon(
-                          Icons.skip_next_rounded,
-                          size: 18.0,
+                  if (remainingChipText != null) ...[
+                    const SizedBox(width: 8.0),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10.0,
+                        vertical: 4.0,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.subtleButton,
+                        borderRadius: BorderRadius.circular(10.0),
+                      ),
+                      child: Text(
+                        remainingChipText,
+                        style: TextStyle(
+                          fontFamily: AppTheme.fontFamily,
+                          fontSize: 12.0,
+                          fontWeight: FontWeight.w600,
                           color: AppColors.secondaryText,
                         ),
-                        const SizedBox(width: 10.0),
-                        Text(
-                          l10n?.expectedIncomeMenuSkip ?? 'تخطّي هذه المرة',
-                          style: TextStyle(
-                            fontFamily: AppTheme.fontFamily,
-                            color: AppColors.text,
-                          ),
-                        ),
-                      ],
+                      ),
                     ),
-                  ),
-                  PopupMenuItem<String>(
-                    value: 'delete',
-                    child: Row(
-                      children: [
-                        const Icon(
-                          Icons.delete_outline_rounded,
-                          size: 18.0,
-                          color: AppColors.errorRed,
-                        ),
-                        const SizedBox(width: 10.0),
-                        Text(
-                          l10n?.expectedIncomeMenuDelete ?? 'حذف',
-                          style: const TextStyle(
-                            fontFamily: AppTheme.fontFamily,
-                            color: AppColors.errorRed,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
+                  ],
                 ],
               ),
             ],
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

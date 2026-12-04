@@ -568,7 +568,7 @@ class NotificationService {
 
     for (final plan in plans) {
       final notifId = expectedIncomeNotificationId(plan.id);
-      if (plan.isDeleted || !plan.reminderEnabled) {
+      if (plan.isDeleted) {
         try {
           await _notificationsPlugin.cancel(notifId);
         } catch (_) {}
@@ -587,8 +587,29 @@ class NotificationService {
         continue;
       }
 
+      ExpectedIncomeReceipt? partialForCurrent;
+      for (final r in planReceipts) {
+        if (r.isPartial &&
+            !r.isCompleteForPlan(plan.amount) &&
+            ExpectedIncomeCalculator.toCairoCalendarDate(r.dueDate) == nextDue) {
+          partialForCurrent = r;
+          break;
+        }
+      }
+
+      if ((partialForCurrent == null && !plan.reminderEnabled) ||
+          (partialForCurrent != null && partialForCurrent.nextDueDate == null)) {
+        try {
+          await _notificationsPlugin.cancel(notifId);
+        } catch (_) {}
+        continue;
+      }
+
+      final catchupDate = partialForCurrent?.nextDueDate != null
+          ? ExpectedIncomeCalculator.toCairoCalendarDate(partialForCurrent!.nextDueDate!)
+          : nextDue;
       final catchupKey =
-          'expected_income_catchup_${plan.id}_${nextDue.year}_${nextDue.month}_${nextDue.day}';
+          'expected_income_catchup_${plan.id}_${catchupDate.year}_${catchupDate.month}_${catchupDate.day}';
       final alreadySentCatchup = prefs?.getBool(catchupKey) ?? false;
 
       final schedule = ExpectedIncomeCalculator.calculateNotificationSchedule(

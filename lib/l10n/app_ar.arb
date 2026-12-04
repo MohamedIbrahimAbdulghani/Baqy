@@ -255,7 +255,7 @@
   "expectedIncomeFreqSemiannual": "كل ٦ شهور",
   "expectedIncomeFreqYearly": "كل سنة",
   "expectedIncomeFreqOnce": "مرة واحدة",
-  "expectedIncomeFirstDueLabel": "أول ميعاد",
+  "expectedIncomeFirstDueLabel": "ميعاد الاستلام",
   "expectedIncomeRemindMe": "ذكّرني",
   "expectedIncomeRemindOptional": "اختياري، تقدر تقفله",
   "expectedIncomeOffsetOnDay": "يوم الميعاد",

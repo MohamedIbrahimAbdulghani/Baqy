@@ -551,7 +551,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get expectedIncomeFreqOnce => 'Once';
 
   @override
-  String get expectedIncomeFirstDueLabel => 'First due date';
+  String get expectedIncomeFirstDueLabel => 'Due date';
 
   @override
   String get expectedIncomeRemindMe => 'Remind me';

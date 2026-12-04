@@ -120,9 +120,20 @@ class ExpectedIncomeReceipts extends Table {
   IntColumn get id => integer().autoIncrement()();
   IntColumn get planId => integer().references(ExpectedIncomePlans, #id)();
   DateTimeColumn get dueDate => dateTime()(); // UTC
-  TextColumn get status => text()(); // received | skipped
+  TextColumn get status => text()(); // received | partial | skipped
   IntColumn get receivedAmount => integer().nullable()(); // piastres
   DateTimeColumn get receivedAt => dateTime().nullable()(); // UTC
+  IntColumn get transactionId => integer().nullable().references(Transactions, #id)();
+  DateTimeColumn get nextDueDate => dateTime().nullable()(); // UTC
+}
+
+@DataClassName('ExpectedIncomeReceiptPartData')
+@TableIndex(name: 'idx_expected_income_receipt_parts_receipt_id', columns: {#receiptId})
+class ExpectedIncomeReceiptParts extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get receiptId => integer().references(ExpectedIncomeReceipts, #id)();
+  IntColumn get amount => integer()(); // piastres
+  DateTimeColumn get receivedAt => dateTime()(); // UTC
   IntColumn get transactionId => integer().nullable().references(Transactions, #id)();
 }
 

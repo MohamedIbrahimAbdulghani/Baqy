@@ -255,7 +255,7 @@
   "expectedIncomeFreqSemiannual": "Every 6 months",
   "expectedIncomeFreqYearly": "Yearly",
   "expectedIncomeFreqOnce": "Once",
-  "expectedIncomeFirstDueLabel": "First due date",
+  "expectedIncomeFirstDueLabel": "Due date",
   "expectedIncomeRemindMe": "Remind me",
   "expectedIncomeRemindOptional": "Optional, you can turn it off",
   "expectedIncomeOffsetOnDay": "On due day",

@@ -548,7 +548,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get expectedIncomeFreqOnce => 'مرة واحدة';
 
   @override
-  String get expectedIncomeFirstDueLabel => 'أول ميعاد';
+  String get expectedIncomeFirstDueLabel => 'ميعاد الاستلام';
 
   @override
   String get expectedIncomeRemindMe => 'ذكّرني';

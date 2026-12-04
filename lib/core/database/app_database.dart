@@ -17,6 +17,7 @@ part 'app_database.g.dart';
   DebtPayments,
   ExpectedIncomePlans,
   ExpectedIncomeReceipts,
+  ExpectedIncomeReceiptParts,
   Gamaeyas,
   GamaeyaPayments,
 ])
@@ -24,7 +25,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? e]) : super(e ?? openEncryptedConnection());
 
   @override
-  int get schemaVersion => 12;
+  int get schemaVersion => 13;
 
   static const List<({String name, String icon, String color, int sortOrder})>
       defaultCategoryDefinitions = [
@@ -86,6 +87,7 @@ class AppDatabase extends _$AppDatabase {
             'CREATE INDEX IF NOT EXISTS idx_goal_savings_saved_at ON goal_savings (saved_at);',
             'CREATE INDEX IF NOT EXISTS idx_expected_income_receipts_plan_id ON expected_income_receipts (plan_id);',
             'CREATE INDEX IF NOT EXISTS idx_expected_income_receipts_due_date ON expected_income_receipts (due_date);',
+            'CREATE INDEX IF NOT EXISTS idx_expected_income_receipt_parts_receipt_id ON expected_income_receipt_parts (receipt_id);',
           ];
           for (final sql in indices) {
             try {
@@ -425,6 +427,48 @@ class AppDatabase extends _$AppDatabase {
           }
         }
 
+        if (from < 13) {
+          if (kDebugMode) {
+            debugPrint('[DB_DEBUG] onUpgrade (v12->v13): adding next_due_date and expected_income_receipt_parts');
+          }
+          if (await tableExists('expected_income_receipts')) {
+            final receiptCols = await getColumns('expected_income_receipts');
+            if (!receiptCols.contains('next_due_date')) {
+              await m.addColumn(
+                expectedIncomeReceipts,
+                expectedIncomeReceipts.nextDueDate,
+              );
+            }
+          } else {
+            await m.createTable(expectedIncomeReceipts);
+          }
+
+          if (!await tableExists('expected_income_receipt_parts')) {
+            await m.createTable(expectedIncomeReceiptParts);
+          }
+
+          try {
+            await customStatement(
+              'CREATE INDEX IF NOT EXISTS idx_expected_income_receipt_parts_receipt_id ON expected_income_receipt_parts (receipt_id);',
+            );
+          } catch (_) {}
+
+          if (await tableExists('expected_income_receipts') &&
+              await tableExists('expected_income_receipt_parts')) {
+            await customStatement('''
+              INSERT INTO expected_income_receipt_parts (receipt_id, amount, received_at, transaction_id)
+              SELECT r.id, r.received_amount, COALESCE(r.received_at, r.due_date), r.transaction_id
+              FROM expected_income_receipts r
+              WHERE r.status = 'received'
+                AND r.received_amount IS NOT NULL
+                AND NOT EXISTS (
+                  SELECT 1 FROM expected_income_receipt_parts p
+                  WHERE p.receipt_id = r.id
+                );
+            ''');
+          }
+        }
+
         if (kDebugMode) {
           debugPrint('[DB_DEBUG] onUpgrade: finished migration successfully in ${sw.elapsedMilliseconds}ms');
         }
@@ -484,6 +528,7 @@ class AppDatabase extends _$AppDatabase {
     await transaction(() async {
       await delete(gamaeyaPayments).go();
       await delete(gamaeyas).go();
+      await delete(expectedIncomeReceiptParts).go();
       await delete(expectedIncomeReceipts).go();
       await delete(expectedIncomePlans).go();
       await delete(debtPayments).go();

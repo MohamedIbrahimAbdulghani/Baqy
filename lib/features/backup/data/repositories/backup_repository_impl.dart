@@ -9,6 +9,7 @@ import '../../../debts/domain/models/debt_item.dart';
 import '../../../expected_income/domain/models/expected_income_frequency.dart';
 import '../../../expected_income/domain/models/expected_income_plan.dart';
 import '../../../expected_income/domain/models/expected_income_receipt.dart';
+import '../../../expected_income/domain/models/expected_income_receipt_part.dart';
 import '../../../reminders/domain/models/reminder_item.dart';
 import '../../domain/exceptions/backup_exceptions.dart';
 import '../../domain/models/backup_meta.dart';
@@ -117,6 +118,7 @@ class BackupRepositoryImpl implements BackupRepository {
     'debt_payments',
     'expected_income_plans',
     'expected_income_receipts',
+    'expected_income_receipt_parts',
     'gamaeyas',
     'gamaeya_payments',
   ];
@@ -330,6 +332,7 @@ class BackupRepositoryImpl implements BackupRepository {
       // Delete in topological dependency order (children first)
       await db.customStatement('DELETE FROM gamaeya_payments;');
       await db.customStatement('DELETE FROM gamaeyas;');
+      await db.customStatement('DELETE FROM expected_income_receipt_parts;');
       await db.customStatement('DELETE FROM expected_income_receipts;');
       await db.customStatement('DELETE FROM expected_income_plans;');
       await db.customStatement('DELETE FROM debt_payments;');
@@ -355,6 +358,7 @@ class BackupRepositoryImpl implements BackupRepository {
         'debt_payments',
         'expected_income_plans',
         'expected_income_receipts',
+        'expected_income_receipt_parts',
         'gamaeyas',
         'gamaeya_payments',
       ];
@@ -435,6 +439,21 @@ class BackupRepositoryImpl implements BackupRepository {
           }
         }
       }
+
+      // Backfill legacy backups (before v13) that lack expected_income_receipt_parts
+      if (!snapshot.tables.containsKey('expected_income_receipt_parts')) {
+        await db.customStatement('''
+          INSERT INTO expected_income_receipt_parts (receipt_id, amount, received_at, transaction_id)
+          SELECT r.id, r.received_amount, COALESCE(r.received_at, r.due_date), r.transaction_id
+          FROM expected_income_receipts r
+          WHERE r.status = 'received'
+            AND r.received_amount IS NOT NULL
+            AND NOT EXISTS (
+              SELECT 1 FROM expected_income_receipt_parts p
+              WHERE p.receipt_id = r.id
+            );
+        ''');
+      }
     });
 
     // 3. Notify Drift of table updates for all tables so reactive UI updates immediately
@@ -450,6 +469,7 @@ class BackupRepositoryImpl implements BackupRepository {
       TableUpdate.onTable(db.debtPayments),
       TableUpdate.onTable(db.expectedIncomePlans),
       TableUpdate.onTable(db.expectedIncomeReceipts),
+      TableUpdate.onTable(db.expectedIncomeReceiptParts),
       TableUpdate.onTable(db.gamaeyas),
       TableUpdate.onTable(db.gamaeyaPayments),
     });
@@ -551,6 +571,9 @@ class BackupRepositoryImpl implements BackupRepository {
       final receiptRows = await db
           .customSelect('SELECT * FROM expected_income_receipts;')
           .get();
+      final partRows = await db
+          .customSelect('SELECT * FROM expected_income_receipt_parts;')
+          .get();
 
       DateTime parseDbDate(dynamic raw, {DateTime? fallback}) {
         if (raw is int) {
@@ -584,17 +607,36 @@ class BackupRepositoryImpl implements BackupRepository {
         );
       }).toList();
 
+      final partsByReceipt = <int, List<ExpectedIncomeReceiptPart>>{};
+      for (final pr in partRows) {
+        final pd = pr.data;
+        final receiptId = pd['receipt_id'] as int;
+        partsByReceipt.putIfAbsent(receiptId, () => []).add(
+              ExpectedIncomeReceiptPart(
+                id: pd['id'] as int,
+                receiptId: receiptId,
+                amount: pd['amount'] as int,
+                receivedAt: parseDbDate(pd['received_at']),
+                transactionId: pd['transaction_id'] as int?,
+              ),
+            );
+      }
+
       final receiptItems = receiptRows.map((rr) {
         final d = rr.data;
+        final receiptId = d['id'] as int;
         final rawReceivedAt = d['received_at'];
+        final rawNextDue = d['next_due_date'];
         return ExpectedIncomeReceipt(
-          id: d['id'] as int,
+          id: receiptId,
           planId: d['plan_id'] as int,
           dueDate: parseDbDate(d['due_date']),
           status: d['status'] as String,
           receivedAmount: d['received_amount'] as int?,
           receivedAt: rawReceivedAt != null ? parseDbDate(rawReceivedAt) : null,
           transactionId: d['transaction_id'] as int?,
+          nextDueDate: rawNextDue != null ? parseDbDate(rawNextDue) : null,
+          parts: partsByReceipt[receiptId] ?? const [],
         );
       }).toList();
 

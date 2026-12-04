@@ -34,13 +34,15 @@ abstract class ExpectedIncomeRepository {
   /// Soft-deletes the plan so future occurrences disappear while preserving past receipts and linked income transactions.
   Future<void> softDeletePlan(int id);
 
-  /// Records a received occurrence and creates ONE linked income transaction (kind='income', source='expected_income')
-  /// inside a single database transaction. If any receipt already exists for (planId, dueDate), does nothing.
+  /// Records a receipt part (full or partial) and creates ONE linked income transaction
+  /// (kind='income', source='expected_income') inside a single database transaction.
+  /// Enforces amount > 0, amount <= remaining, and no future receivedAt dates.
   Future<int> confirmReceipt({
     required int planId,
     required DateTime dueDate,
     required int amount,
     required DateTime receivedAt,
+    DateTime? nextDueDate,
   });
 
   /// Marks an occurrence as skipped without creating any income transaction.

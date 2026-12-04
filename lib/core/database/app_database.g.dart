@@ -4405,6 +4405,17 @@ class $ExpectedIncomeReceiptsTable extends ExpectedIncomeReceipts
       'REFERENCES transactions (id)',
     ),
   );
+  static const VerificationMeta _nextDueDateMeta = const VerificationMeta(
+    'nextDueDate',
+  );
+  @override
+  late final GeneratedColumn<DateTime> nextDueDate = GeneratedColumn<DateTime>(
+    'next_due_date',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -4414,6 +4425,7 @@ class $ExpectedIncomeReceiptsTable extends ExpectedIncomeReceipts
     receivedAmount,
     receivedAt,
     transactionId,
+    nextDueDate,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -4478,6 +4490,15 @@ class $ExpectedIncomeReceiptsTable extends ExpectedIncomeReceipts
         ),
       );
     }
+    if (data.containsKey('next_due_date')) {
+      context.handle(
+        _nextDueDateMeta,
+        nextDueDate.isAcceptableOrUnknown(
+          data['next_due_date']!,
+          _nextDueDateMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -4518,6 +4539,10 @@ class $ExpectedIncomeReceiptsTable extends ExpectedIncomeReceipts
         DriftSqlType.int,
         data['${effectivePrefix}transaction_id'],
       ),
+      nextDueDate: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}next_due_date'],
+      ),
     );
   }
 
@@ -4536,6 +4561,7 @@ class ExpectedIncomeReceiptData extends DataClass
   final int? receivedAmount;
   final DateTime? receivedAt;
   final int? transactionId;
+  final DateTime? nextDueDate;
   const ExpectedIncomeReceiptData({
     required this.id,
     required this.planId,
@@ -4544,6 +4570,7 @@ class ExpectedIncomeReceiptData extends DataClass
     this.receivedAmount,
     this.receivedAt,
     this.transactionId,
+    this.nextDueDate,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -4560,6 +4587,9 @@ class ExpectedIncomeReceiptData extends DataClass
     }
     if (!nullToAbsent || transactionId != null) {
       map['transaction_id'] = Variable<int>(transactionId);
+    }
+    if (!nullToAbsent || nextDueDate != null) {
+      map['next_due_date'] = Variable<DateTime>(nextDueDate);
     }
     return map;
   }
@@ -4579,6 +4609,9 @@ class ExpectedIncomeReceiptData extends DataClass
       transactionId: transactionId == null && nullToAbsent
           ? const Value.absent()
           : Value(transactionId),
+      nextDueDate: nextDueDate == null && nullToAbsent
+          ? const Value.absent()
+          : Value(nextDueDate),
     );
   }
 
@@ -4595,6 +4628,7 @@ class ExpectedIncomeReceiptData extends DataClass
       receivedAmount: serializer.fromJson<int?>(json['receivedAmount']),
       receivedAt: serializer.fromJson<DateTime?>(json['receivedAt']),
       transactionId: serializer.fromJson<int?>(json['transactionId']),
+      nextDueDate: serializer.fromJson<DateTime?>(json['nextDueDate']),
     );
   }
   @override
@@ -4608,6 +4642,7 @@ class ExpectedIncomeReceiptData extends DataClass
       'receivedAmount': serializer.toJson<int?>(receivedAmount),
       'receivedAt': serializer.toJson<DateTime?>(receivedAt),
       'transactionId': serializer.toJson<int?>(transactionId),
+      'nextDueDate': serializer.toJson<DateTime?>(nextDueDate),
     };
   }
 
@@ -4619,6 +4654,7 @@ class ExpectedIncomeReceiptData extends DataClass
     Value<int?> receivedAmount = const Value.absent(),
     Value<DateTime?> receivedAt = const Value.absent(),
     Value<int?> transactionId = const Value.absent(),
+    Value<DateTime?> nextDueDate = const Value.absent(),
   }) => ExpectedIncomeReceiptData(
     id: id ?? this.id,
     planId: planId ?? this.planId,
@@ -4631,6 +4667,7 @@ class ExpectedIncomeReceiptData extends DataClass
     transactionId: transactionId.present
         ? transactionId.value
         : this.transactionId,
+    nextDueDate: nextDueDate.present ? nextDueDate.value : this.nextDueDate,
   );
   ExpectedIncomeReceiptData copyWithCompanion(
     ExpectedIncomeReceiptsCompanion data,
@@ -4649,6 +4686,9 @@ class ExpectedIncomeReceiptData extends DataClass
       transactionId: data.transactionId.present
           ? data.transactionId.value
           : this.transactionId,
+      nextDueDate: data.nextDueDate.present
+          ? data.nextDueDate.value
+          : this.nextDueDate,
     );
   }
 
@@ -4661,7 +4701,8 @@ class ExpectedIncomeReceiptData extends DataClass
           ..write('status: $status, ')
           ..write('receivedAmount: $receivedAmount, ')
           ..write('receivedAt: $receivedAt, ')
-          ..write('transactionId: $transactionId')
+          ..write('transactionId: $transactionId, ')
+          ..write('nextDueDate: $nextDueDate')
           ..write(')'))
         .toString();
   }
@@ -4675,6 +4716,7 @@ class ExpectedIncomeReceiptData extends DataClass
     receivedAmount,
     receivedAt,
     transactionId,
+    nextDueDate,
   );
   @override
   bool operator ==(Object other) =>
@@ -4686,7 +4728,8 @@ class ExpectedIncomeReceiptData extends DataClass
           other.status == this.status &&
           other.receivedAmount == this.receivedAmount &&
           other.receivedAt == this.receivedAt &&
-          other.transactionId == this.transactionId);
+          other.transactionId == this.transactionId &&
+          other.nextDueDate == this.nextDueDate);
 }
 
 class ExpectedIncomeReceiptsCompanion
@@ -4698,6 +4741,7 @@ class ExpectedIncomeReceiptsCompanion
   final Value<int?> receivedAmount;
   final Value<DateTime?> receivedAt;
   final Value<int?> transactionId;
+  final Value<DateTime?> nextDueDate;
   const ExpectedIncomeReceiptsCompanion({
     this.id = const Value.absent(),
     this.planId = const Value.absent(),
@@ -4706,6 +4750,7 @@ class ExpectedIncomeReceiptsCompanion
     this.receivedAmount = const Value.absent(),
     this.receivedAt = const Value.absent(),
     this.transactionId = const Value.absent(),
+    this.nextDueDate = const Value.absent(),
   });
   ExpectedIncomeReceiptsCompanion.insert({
     this.id = const Value.absent(),
@@ -4715,6 +4760,7 @@ class ExpectedIncomeReceiptsCompanion
     this.receivedAmount = const Value.absent(),
     this.receivedAt = const Value.absent(),
     this.transactionId = const Value.absent(),
+    this.nextDueDate = const Value.absent(),
   }) : planId = Value(planId),
        dueDate = Value(dueDate),
        status = Value(status);
@@ -4726,6 +4772,7 @@ class ExpectedIncomeReceiptsCompanion
     Expression<int>? receivedAmount,
     Expression<DateTime>? receivedAt,
     Expression<int>? transactionId,
+    Expression<DateTime>? nextDueDate,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -4735,6 +4782,7 @@ class ExpectedIncomeReceiptsCompanion
       if (receivedAmount != null) 'received_amount': receivedAmount,
       if (receivedAt != null) 'received_at': receivedAt,
       if (transactionId != null) 'transaction_id': transactionId,
+      if (nextDueDate != null) 'next_due_date': nextDueDate,
     });
   }
 
@@ -4746,6 +4794,7 @@ class ExpectedIncomeReceiptsCompanion
     Value<int?>? receivedAmount,
     Value<DateTime?>? receivedAt,
     Value<int?>? transactionId,
+    Value<DateTime?>? nextDueDate,
   }) {
     return ExpectedIncomeReceiptsCompanion(
       id: id ?? this.id,
@@ -4755,6 +4804,7 @@ class ExpectedIncomeReceiptsCompanion
       receivedAmount: receivedAmount ?? this.receivedAmount,
       receivedAt: receivedAt ?? this.receivedAt,
       transactionId: transactionId ?? this.transactionId,
+      nextDueDate: nextDueDate ?? this.nextDueDate,
     );
   }
 
@@ -4782,6 +4832,9 @@ class ExpectedIncomeReceiptsCompanion
     if (transactionId.present) {
       map['transaction_id'] = Variable<int>(transactionId.value);
     }
+    if (nextDueDate.present) {
+      map['next_due_date'] = Variable<DateTime>(nextDueDate.value);
+    }
     return map;
   }
 
@@ -4793,6 +4846,385 @@ class ExpectedIncomeReceiptsCompanion
           ..write('dueDate: $dueDate, ')
           ..write('status: $status, ')
           ..write('receivedAmount: $receivedAmount, ')
+          ..write('receivedAt: $receivedAt, ')
+          ..write('transactionId: $transactionId, ')
+          ..write('nextDueDate: $nextDueDate')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $ExpectedIncomeReceiptPartsTable extends ExpectedIncomeReceiptParts
+    with
+        TableInfo<
+          $ExpectedIncomeReceiptPartsTable,
+          ExpectedIncomeReceiptPartData
+        > {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $ExpectedIncomeReceiptPartsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _receiptIdMeta = const VerificationMeta(
+    'receiptId',
+  );
+  @override
+  late final GeneratedColumn<int> receiptId = GeneratedColumn<int>(
+    'receipt_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES expected_income_receipts (id)',
+    ),
+  );
+  static const VerificationMeta _amountMeta = const VerificationMeta('amount');
+  @override
+  late final GeneratedColumn<int> amount = GeneratedColumn<int>(
+    'amount',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _receivedAtMeta = const VerificationMeta(
+    'receivedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> receivedAt = GeneratedColumn<DateTime>(
+    'received_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _transactionIdMeta = const VerificationMeta(
+    'transactionId',
+  );
+  @override
+  late final GeneratedColumn<int> transactionId = GeneratedColumn<int>(
+    'transaction_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES transactions (id)',
+    ),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    receiptId,
+    amount,
+    receivedAt,
+    transactionId,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'expected_income_receipt_parts';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<ExpectedIncomeReceiptPartData> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('receipt_id')) {
+      context.handle(
+        _receiptIdMeta,
+        receiptId.isAcceptableOrUnknown(data['receipt_id']!, _receiptIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_receiptIdMeta);
+    }
+    if (data.containsKey('amount')) {
+      context.handle(
+        _amountMeta,
+        amount.isAcceptableOrUnknown(data['amount']!, _amountMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_amountMeta);
+    }
+    if (data.containsKey('received_at')) {
+      context.handle(
+        _receivedAtMeta,
+        receivedAt.isAcceptableOrUnknown(data['received_at']!, _receivedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_receivedAtMeta);
+    }
+    if (data.containsKey('transaction_id')) {
+      context.handle(
+        _transactionIdMeta,
+        transactionId.isAcceptableOrUnknown(
+          data['transaction_id']!,
+          _transactionIdMeta,
+        ),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  ExpectedIncomeReceiptPartData map(
+    Map<String, dynamic> data, {
+    String? tablePrefix,
+  }) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return ExpectedIncomeReceiptPartData(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      receiptId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}receipt_id'],
+      )!,
+      amount: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}amount'],
+      )!,
+      receivedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}received_at'],
+      )!,
+      transactionId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}transaction_id'],
+      ),
+    );
+  }
+
+  @override
+  $ExpectedIncomeReceiptPartsTable createAlias(String alias) {
+    return $ExpectedIncomeReceiptPartsTable(attachedDatabase, alias);
+  }
+}
+
+class ExpectedIncomeReceiptPartData extends DataClass
+    implements Insertable<ExpectedIncomeReceiptPartData> {
+  final int id;
+  final int receiptId;
+  final int amount;
+  final DateTime receivedAt;
+  final int? transactionId;
+  const ExpectedIncomeReceiptPartData({
+    required this.id,
+    required this.receiptId,
+    required this.amount,
+    required this.receivedAt,
+    this.transactionId,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['receipt_id'] = Variable<int>(receiptId);
+    map['amount'] = Variable<int>(amount);
+    map['received_at'] = Variable<DateTime>(receivedAt);
+    if (!nullToAbsent || transactionId != null) {
+      map['transaction_id'] = Variable<int>(transactionId);
+    }
+    return map;
+  }
+
+  ExpectedIncomeReceiptPartsCompanion toCompanion(bool nullToAbsent) {
+    return ExpectedIncomeReceiptPartsCompanion(
+      id: Value(id),
+      receiptId: Value(receiptId),
+      amount: Value(amount),
+      receivedAt: Value(receivedAt),
+      transactionId: transactionId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(transactionId),
+    );
+  }
+
+  factory ExpectedIncomeReceiptPartData.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return ExpectedIncomeReceiptPartData(
+      id: serializer.fromJson<int>(json['id']),
+      receiptId: serializer.fromJson<int>(json['receiptId']),
+      amount: serializer.fromJson<int>(json['amount']),
+      receivedAt: serializer.fromJson<DateTime>(json['receivedAt']),
+      transactionId: serializer.fromJson<int?>(json['transactionId']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'receiptId': serializer.toJson<int>(receiptId),
+      'amount': serializer.toJson<int>(amount),
+      'receivedAt': serializer.toJson<DateTime>(receivedAt),
+      'transactionId': serializer.toJson<int?>(transactionId),
+    };
+  }
+
+  ExpectedIncomeReceiptPartData copyWith({
+    int? id,
+    int? receiptId,
+    int? amount,
+    DateTime? receivedAt,
+    Value<int?> transactionId = const Value.absent(),
+  }) => ExpectedIncomeReceiptPartData(
+    id: id ?? this.id,
+    receiptId: receiptId ?? this.receiptId,
+    amount: amount ?? this.amount,
+    receivedAt: receivedAt ?? this.receivedAt,
+    transactionId: transactionId.present
+        ? transactionId.value
+        : this.transactionId,
+  );
+  ExpectedIncomeReceiptPartData copyWithCompanion(
+    ExpectedIncomeReceiptPartsCompanion data,
+  ) {
+    return ExpectedIncomeReceiptPartData(
+      id: data.id.present ? data.id.value : this.id,
+      receiptId: data.receiptId.present ? data.receiptId.value : this.receiptId,
+      amount: data.amount.present ? data.amount.value : this.amount,
+      receivedAt: data.receivedAt.present
+          ? data.receivedAt.value
+          : this.receivedAt,
+      transactionId: data.transactionId.present
+          ? data.transactionId.value
+          : this.transactionId,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ExpectedIncomeReceiptPartData(')
+          ..write('id: $id, ')
+          ..write('receiptId: $receiptId, ')
+          ..write('amount: $amount, ')
+          ..write('receivedAt: $receivedAt, ')
+          ..write('transactionId: $transactionId')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(id, receiptId, amount, receivedAt, transactionId);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is ExpectedIncomeReceiptPartData &&
+          other.id == this.id &&
+          other.receiptId == this.receiptId &&
+          other.amount == this.amount &&
+          other.receivedAt == this.receivedAt &&
+          other.transactionId == this.transactionId);
+}
+
+class ExpectedIncomeReceiptPartsCompanion
+    extends UpdateCompanion<ExpectedIncomeReceiptPartData> {
+  final Value<int> id;
+  final Value<int> receiptId;
+  final Value<int> amount;
+  final Value<DateTime> receivedAt;
+  final Value<int?> transactionId;
+  const ExpectedIncomeReceiptPartsCompanion({
+    this.id = const Value.absent(),
+    this.receiptId = const Value.absent(),
+    this.amount = const Value.absent(),
+    this.receivedAt = const Value.absent(),
+    this.transactionId = const Value.absent(),
+  });
+  ExpectedIncomeReceiptPartsCompanion.insert({
+    this.id = const Value.absent(),
+    required int receiptId,
+    required int amount,
+    required DateTime receivedAt,
+    this.transactionId = const Value.absent(),
+  }) : receiptId = Value(receiptId),
+       amount = Value(amount),
+       receivedAt = Value(receivedAt);
+  static Insertable<ExpectedIncomeReceiptPartData> custom({
+    Expression<int>? id,
+    Expression<int>? receiptId,
+    Expression<int>? amount,
+    Expression<DateTime>? receivedAt,
+    Expression<int>? transactionId,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (receiptId != null) 'receipt_id': receiptId,
+      if (amount != null) 'amount': amount,
+      if (receivedAt != null) 'received_at': receivedAt,
+      if (transactionId != null) 'transaction_id': transactionId,
+    });
+  }
+
+  ExpectedIncomeReceiptPartsCompanion copyWith({
+    Value<int>? id,
+    Value<int>? receiptId,
+    Value<int>? amount,
+    Value<DateTime>? receivedAt,
+    Value<int?>? transactionId,
+  }) {
+    return ExpectedIncomeReceiptPartsCompanion(
+      id: id ?? this.id,
+      receiptId: receiptId ?? this.receiptId,
+      amount: amount ?? this.amount,
+      receivedAt: receivedAt ?? this.receivedAt,
+      transactionId: transactionId ?? this.transactionId,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (receiptId.present) {
+      map['receipt_id'] = Variable<int>(receiptId.value);
+    }
+    if (amount.present) {
+      map['amount'] = Variable<int>(amount.value);
+    }
+    if (receivedAt.present) {
+      map['received_at'] = Variable<DateTime>(receivedAt.value);
+    }
+    if (transactionId.present) {
+      map['transaction_id'] = Variable<int>(transactionId.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ExpectedIncomeReceiptPartsCompanion(')
+          ..write('id: $id, ')
+          ..write('receiptId: $receiptId, ')
+          ..write('amount: $amount, ')
           ..write('receivedAt: $receivedAt, ')
           ..write('transactionId: $transactionId')
           ..write(')'))
@@ -5821,6 +6253,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
       $ExpectedIncomePlansTable(this);
   late final $ExpectedIncomeReceiptsTable expectedIncomeReceipts =
       $ExpectedIncomeReceiptsTable(this);
+  late final $ExpectedIncomeReceiptPartsTable expectedIncomeReceiptParts =
+      $ExpectedIncomeReceiptPartsTable(this);
   late final $GamaeyasTable gamaeyas = $GamaeyasTable(this);
   late final $GamaeyaPaymentsTable gamaeyaPayments = $GamaeyaPaymentsTable(
     this,
@@ -5853,6 +6287,10 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     'idx_expected_income_receipts_due_date',
     'CREATE INDEX idx_expected_income_receipts_due_date ON expected_income_receipts (due_date)',
   );
+  late final Index idxExpectedIncomeReceiptPartsReceiptId = Index(
+    'idx_expected_income_receipt_parts_receipt_id',
+    'CREATE INDEX idx_expected_income_receipt_parts_receipt_id ON expected_income_receipt_parts (receipt_id)',
+  );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -5869,6 +6307,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     debtPayments,
     expectedIncomePlans,
     expectedIncomeReceipts,
+    expectedIncomeReceiptParts,
     gamaeyas,
     gamaeyaPayments,
     idxTransactionsCreatedAt,
@@ -5878,6 +6317,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     idxGoalSavingsSavedAt,
     idxExpectedIncomeReceiptsPlanId,
     idxExpectedIncomeReceiptsDueDate,
+    idxExpectedIncomeReceiptPartsReceiptId,
   ];
 }
 
@@ -6440,6 +6880,32 @@ final class $$TransactionsTableReferences
     );
   }
 
+  static MultiTypedResultKey<
+    $ExpectedIncomeReceiptPartsTable,
+    List<ExpectedIncomeReceiptPartData>
+  >
+  _expectedIncomeReceiptPartsRefsTable(_$AppDatabase db) =>
+      MultiTypedResultKey.fromTable(
+        db.expectedIncomeReceiptParts,
+        aliasName:
+            'transactions__id__expected_income_receipt_parts__transaction_id',
+      );
+
+  $$ExpectedIncomeReceiptPartsTableProcessedTableManager
+  get expectedIncomeReceiptPartsRefs {
+    final manager = $$ExpectedIncomeReceiptPartsTableTableManager(
+      $_db,
+      $_db.expectedIncomeReceiptParts,
+    ).filter((f) => f.transactionId.id.sqlEquals($_itemColumn<int>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(
+      _expectedIncomeReceiptPartsRefsTable($_db),
+    );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
   static MultiTypedResultKey<$GamaeyasTable, List<GamaeyaData>>
   _gamaeyasRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
     db.gamaeyas,
@@ -6597,6 +7063,33 @@ class $$TransactionsTableFilterComposer
               }) => $$ExpectedIncomeReceiptsTableFilterComposer(
                 $db: $db,
                 $table: $db.expectedIncomeReceipts,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return f(composer);
+  }
+
+  Expression<bool> expectedIncomeReceiptPartsRefs(
+    Expression<bool> Function($$ExpectedIncomeReceiptPartsTableFilterComposer f)
+    f,
+  ) {
+    final $$ExpectedIncomeReceiptPartsTableFilterComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.id,
+          referencedTable: $db.expectedIncomeReceiptParts,
+          getReferencedColumn: (t) => t.transactionId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$ExpectedIncomeReceiptPartsTableFilterComposer(
+                $db: $db,
+                $table: $db.expectedIncomeReceiptParts,
                 $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
                 joinBuilder: joinBuilder,
                 $removeJoinBuilderFromRootComposer:
@@ -6851,6 +7344,35 @@ class $$TransactionsTableAnnotationComposer
     return f(composer);
   }
 
+  Expression<T> expectedIncomeReceiptPartsRefs<T extends Object>(
+    Expression<T> Function(
+      $$ExpectedIncomeReceiptPartsTableAnnotationComposer a,
+    )
+    f,
+  ) {
+    final $$ExpectedIncomeReceiptPartsTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.id,
+          referencedTable: $db.expectedIncomeReceiptParts,
+          getReferencedColumn: (t) => t.transactionId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$ExpectedIncomeReceiptPartsTableAnnotationComposer(
+                $db: $db,
+                $table: $db.expectedIncomeReceiptParts,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return f(composer);
+  }
+
   Expression<T> gamaeyasRefs<T extends Object>(
     Expression<T> Function($$GamaeyasTableAnnotationComposer a) f,
   ) {
@@ -6919,6 +7441,7 @@ class $$TransactionsTableTableManager
             bool categoryId,
             bool debtPaymentsRefs,
             bool expectedIncomeReceiptsRefs,
+            bool expectedIncomeReceiptPartsRefs,
             bool gamaeyasRefs,
             bool gamaeyaPaymentsRefs,
           })
@@ -6995,6 +7518,7 @@ class $$TransactionsTableTableManager
                 categoryId = false,
                 debtPaymentsRefs = false,
                 expectedIncomeReceiptsRefs = false,
+                expectedIncomeReceiptPartsRefs = false,
                 gamaeyasRefs = false,
                 gamaeyaPaymentsRefs = false,
               }) {
@@ -7003,6 +7527,8 @@ class $$TransactionsTableTableManager
                   explicitlyWatchedTables: [
                     if (debtPaymentsRefs) db.debtPayments,
                     if (expectedIncomeReceiptsRefs) db.expectedIncomeReceipts,
+                    if (expectedIncomeReceiptPartsRefs)
+                      db.expectedIncomeReceiptParts,
                     if (gamaeyasRefs) db.gamaeyas,
                     if (gamaeyaPaymentsRefs) db.gamaeyaPayments,
                   ],
@@ -7082,6 +7608,26 @@ class $$TransactionsTableTableManager
                           referencedColumn: 'transaction_id',
                           typedResults: items,
                         ),
+                      if (expectedIncomeReceiptPartsRefs)
+                        await $_getPrefetchedDataByColumns<
+                          TransactionData,
+                          $TransactionsTable,
+                          ExpectedIncomeReceiptPartData,
+                          $ExpectedIncomeReceiptPartsTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$TransactionsTableReferences
+                              ._expectedIncomeReceiptPartsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$TransactionsTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).expectedIncomeReceiptPartsRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'transaction_id',
+                          typedResults: items,
+                        ),
                       if (gamaeyasRefs)
                         await $_getPrefetchedDataByColumns<
                           TransactionData,
@@ -7146,6 +7692,7 @@ typedef $$TransactionsTableProcessedTableManager =
         bool categoryId,
         bool debtPaymentsRefs,
         bool expectedIncomeReceiptsRefs,
+        bool expectedIncomeReceiptPartsRefs,
         bool gamaeyasRefs,
         bool gamaeyaPaymentsRefs,
       })
@@ -9634,6 +10181,7 @@ typedef $$ExpectedIncomeReceiptsTableCreateCompanionBuilder =
       Value<int?> receivedAmount,
       Value<DateTime?> receivedAt,
       Value<int?> transactionId,
+      Value<DateTime?> nextDueDate,
     });
 typedef $$ExpectedIncomeReceiptsTableUpdateCompanionBuilder =
     ExpectedIncomeReceiptsCompanion Function({
@@ -9644,6 +10192,7 @@ typedef $$ExpectedIncomeReceiptsTableUpdateCompanionBuilder =
       Value<int?> receivedAmount,
       Value<DateTime?> receivedAt,
       Value<int?> transactionId,
+      Value<DateTime?> nextDueDate,
     });
 
 final class $$ExpectedIncomeReceiptsTableReferences
@@ -9696,6 +10245,33 @@ final class $$ExpectedIncomeReceiptsTableReferences
       manager.$state.copyWith(prefetchedData: [item]),
     );
   }
+
+  static MultiTypedResultKey<
+    $ExpectedIncomeReceiptPartsTable,
+    List<ExpectedIncomeReceiptPartData>
+  >
+  _expectedIncomeReceiptPartsRefsTable(
+    _$AppDatabase db,
+  ) => MultiTypedResultKey.fromTable(
+    db.expectedIncomeReceiptParts,
+    aliasName:
+        'expected_income_receipts__id__expected_income_receipt_parts__receipt_id',
+  );
+
+  $$ExpectedIncomeReceiptPartsTableProcessedTableManager
+  get expectedIncomeReceiptPartsRefs {
+    final manager = $$ExpectedIncomeReceiptPartsTableTableManager(
+      $_db,
+      $_db.expectedIncomeReceiptParts,
+    ).filter((f) => f.receiptId.id.sqlEquals($_itemColumn<int>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(
+      _expectedIncomeReceiptPartsRefsTable($_db),
+    );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
 }
 
 class $$ExpectedIncomeReceiptsTableFilterComposer
@@ -9729,6 +10305,11 @@ class $$ExpectedIncomeReceiptsTableFilterComposer
 
   ColumnFilters<DateTime> get receivedAt => $composableBuilder(
     column: $table.receivedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get nextDueDate => $composableBuilder(
+    column: $table.nextDueDate,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -9777,6 +10358,33 @@ class $$ExpectedIncomeReceiptsTableFilterComposer
     );
     return composer;
   }
+
+  Expression<bool> expectedIncomeReceiptPartsRefs(
+    Expression<bool> Function($$ExpectedIncomeReceiptPartsTableFilterComposer f)
+    f,
+  ) {
+    final $$ExpectedIncomeReceiptPartsTableFilterComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.id,
+          referencedTable: $db.expectedIncomeReceiptParts,
+          getReferencedColumn: (t) => t.receiptId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$ExpectedIncomeReceiptPartsTableFilterComposer(
+                $db: $db,
+                $table: $db.expectedIncomeReceiptParts,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return f(composer);
+  }
 }
 
 class $$ExpectedIncomeReceiptsTableOrderingComposer
@@ -9810,6 +10418,11 @@ class $$ExpectedIncomeReceiptsTableOrderingComposer
 
   ColumnOrderings<DateTime> get receivedAt => $composableBuilder(
     column: $table.receivedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get nextDueDate => $composableBuilder(
+    column: $table.nextDueDate,
     builder: (column) => ColumnOrderings(column),
   );
 
@@ -9889,6 +10502,11 @@ class $$ExpectedIncomeReceiptsTableAnnotationComposer
     builder: (column) => column,
   );
 
+  GeneratedColumn<DateTime> get nextDueDate => $composableBuilder(
+    column: $table.nextDueDate,
+    builder: (column) => column,
+  );
+
   $$ExpectedIncomePlansTableAnnotationComposer get planId {
     final $$ExpectedIncomePlansTableAnnotationComposer composer =
         $composerBuilder(
@@ -9935,6 +10553,35 @@ class $$ExpectedIncomeReceiptsTableAnnotationComposer
     );
     return composer;
   }
+
+  Expression<T> expectedIncomeReceiptPartsRefs<T extends Object>(
+    Expression<T> Function(
+      $$ExpectedIncomeReceiptPartsTableAnnotationComposer a,
+    )
+    f,
+  ) {
+    final $$ExpectedIncomeReceiptPartsTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.id,
+          referencedTable: $db.expectedIncomeReceiptParts,
+          getReferencedColumn: (t) => t.receiptId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$ExpectedIncomeReceiptPartsTableAnnotationComposer(
+                $db: $db,
+                $table: $db.expectedIncomeReceiptParts,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return f(composer);
+  }
 }
 
 class $$ExpectedIncomeReceiptsTableTableManager
@@ -9950,7 +10597,11 @@ class $$ExpectedIncomeReceiptsTableTableManager
           $$ExpectedIncomeReceiptsTableUpdateCompanionBuilder,
           (ExpectedIncomeReceiptData, $$ExpectedIncomeReceiptsTableReferences),
           ExpectedIncomeReceiptData,
-          PrefetchHooks Function({bool planId, bool transactionId})
+          PrefetchHooks Function({
+            bool planId,
+            bool transactionId,
+            bool expectedIncomeReceiptPartsRefs,
+          })
         > {
   $$ExpectedIncomeReceiptsTableTableManager(
     _$AppDatabase db,
@@ -9983,6 +10634,7 @@ class $$ExpectedIncomeReceiptsTableTableManager
                 Value<int?> receivedAmount = const Value.absent(),
                 Value<DateTime?> receivedAt = const Value.absent(),
                 Value<int?> transactionId = const Value.absent(),
+                Value<DateTime?> nextDueDate = const Value.absent(),
               }) => ExpectedIncomeReceiptsCompanion(
                 id: id,
                 planId: planId,
@@ -9991,6 +10643,7 @@ class $$ExpectedIncomeReceiptsTableTableManager
                 receivedAmount: receivedAmount,
                 receivedAt: receivedAt,
                 transactionId: transactionId,
+                nextDueDate: nextDueDate,
               ),
           createCompanionCallback:
               ({
@@ -10001,6 +10654,7 @@ class $$ExpectedIncomeReceiptsTableTableManager
                 Value<int?> receivedAmount = const Value.absent(),
                 Value<DateTime?> receivedAt = const Value.absent(),
                 Value<int?> transactionId = const Value.absent(),
+                Value<DateTime?> nextDueDate = const Value.absent(),
               }) => ExpectedIncomeReceiptsCompanion.insert(
                 id: id,
                 planId: planId,
@@ -10009,6 +10663,7 @@ class $$ExpectedIncomeReceiptsTableTableManager
                 receivedAmount: receivedAmount,
                 receivedAt: receivedAt,
                 transactionId: transactionId,
+                nextDueDate: nextDueDate,
               ),
           withReferenceMapper: (p0) => p0
               .map(
@@ -10021,7 +10676,478 @@ class $$ExpectedIncomeReceiptsTableTableManager
                 ),
               )
               .toList(),
-          prefetchHooksCallback: ({planId = false, transactionId = false}) {
+          prefetchHooksCallback:
+              ({
+                planId = false,
+                transactionId = false,
+                expectedIncomeReceiptPartsRefs = false,
+              }) {
+                return PrefetchHooks(
+                  db: db,
+                  explicitlyWatchedTables: [
+                    if (expectedIncomeReceiptPartsRefs)
+                      db.expectedIncomeReceiptParts,
+                  ],
+                  addJoins:
+                      <
+                        T extends TableManagerState<
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic
+                        >
+                      >(state) {
+                        if (planId) {
+                          state =
+                              state.withJoin(
+                                    currentTable: table,
+                                    currentColumn: table.planId,
+                                    referencedTable:
+                                        $$ExpectedIncomeReceiptsTableReferences
+                                            ._planIdTable(db),
+                                    referencedColumn:
+                                        $$ExpectedIncomeReceiptsTableReferences
+                                            ._planIdTable(db)
+                                            .id,
+                                  )
+                                  as T;
+                        }
+                        if (transactionId) {
+                          state =
+                              state.withJoin(
+                                    currentTable: table,
+                                    currentColumn: table.transactionId,
+                                    referencedTable:
+                                        $$ExpectedIncomeReceiptsTableReferences
+                                            ._transactionIdTable(db),
+                                    referencedColumn:
+                                        $$ExpectedIncomeReceiptsTableReferences
+                                            ._transactionIdTable(db)
+                                            .id,
+                                  )
+                                  as T;
+                        }
+
+                        return state;
+                      },
+                  getPrefetchedDataCallback: (items) async {
+                    return [
+                      if (expectedIncomeReceiptPartsRefs)
+                        await $_getPrefetchedDataByColumns<
+                          ExpectedIncomeReceiptData,
+                          $ExpectedIncomeReceiptsTable,
+                          ExpectedIncomeReceiptPartData,
+                          $ExpectedIncomeReceiptPartsTable
+                        >(
+                          currentTable: table,
+                          referencedTable:
+                              $$ExpectedIncomeReceiptsTableReferences
+                                  ._expectedIncomeReceiptPartsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$ExpectedIncomeReceiptsTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).expectedIncomeReceiptPartsRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'receipt_id',
+                          typedResults: items,
+                        ),
+                    ];
+                  },
+                );
+              },
+        ),
+      );
+}
+
+typedef $$ExpectedIncomeReceiptsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $ExpectedIncomeReceiptsTable,
+      ExpectedIncomeReceiptData,
+      $$ExpectedIncomeReceiptsTableFilterComposer,
+      $$ExpectedIncomeReceiptsTableOrderingComposer,
+      $$ExpectedIncomeReceiptsTableAnnotationComposer,
+      $$ExpectedIncomeReceiptsTableCreateCompanionBuilder,
+      $$ExpectedIncomeReceiptsTableUpdateCompanionBuilder,
+      (ExpectedIncomeReceiptData, $$ExpectedIncomeReceiptsTableReferences),
+      ExpectedIncomeReceiptData,
+      PrefetchHooks Function({
+        bool planId,
+        bool transactionId,
+        bool expectedIncomeReceiptPartsRefs,
+      })
+    >;
+typedef $$ExpectedIncomeReceiptPartsTableCreateCompanionBuilder =
+    ExpectedIncomeReceiptPartsCompanion Function({
+      Value<int> id,
+      required int receiptId,
+      required int amount,
+      required DateTime receivedAt,
+      Value<int?> transactionId,
+    });
+typedef $$ExpectedIncomeReceiptPartsTableUpdateCompanionBuilder =
+    ExpectedIncomeReceiptPartsCompanion Function({
+      Value<int> id,
+      Value<int> receiptId,
+      Value<int> amount,
+      Value<DateTime> receivedAt,
+      Value<int?> transactionId,
+    });
+
+final class $$ExpectedIncomeReceiptPartsTableReferences
+    extends
+        BaseReferences<
+          _$AppDatabase,
+          $ExpectedIncomeReceiptPartsTable,
+          ExpectedIncomeReceiptPartData
+        > {
+  $$ExpectedIncomeReceiptPartsTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static $ExpectedIncomeReceiptsTable _receiptIdTable(
+    _$AppDatabase db,
+  ) => db.expectedIncomeReceipts.createAlias(
+    'expected_income_receipt_parts__receipt_id__expected_income_receipts__id',
+  );
+
+  $$ExpectedIncomeReceiptsTableProcessedTableManager get receiptId {
+    final $_column = $_itemColumn<int>('receipt_id')!;
+
+    final manager = $$ExpectedIncomeReceiptsTableTableManager(
+      $_db,
+      $_db.expectedIncomeReceipts,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_receiptIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+
+  static $TransactionsTable _transactionIdTable(_$AppDatabase db) =>
+      db.transactions.createAlias(
+        'expected_income_receipt_parts__transaction_id__transactions__id',
+      );
+
+  $$TransactionsTableProcessedTableManager? get transactionId {
+    final $_column = $_itemColumn<int>('transaction_id');
+    if ($_column == null) return null;
+    final manager = $$TransactionsTableTableManager(
+      $_db,
+      $_db.transactions,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_transactionIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$ExpectedIncomeReceiptPartsTableFilterComposer
+    extends Composer<_$AppDatabase, $ExpectedIncomeReceiptPartsTable> {
+  $$ExpectedIncomeReceiptPartsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get amount => $composableBuilder(
+    column: $table.amount,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get receivedAt => $composableBuilder(
+    column: $table.receivedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$ExpectedIncomeReceiptsTableFilterComposer get receiptId {
+    final $$ExpectedIncomeReceiptsTableFilterComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.receiptId,
+          referencedTable: $db.expectedIncomeReceipts,
+          getReferencedColumn: (t) => t.id,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$ExpectedIncomeReceiptsTableFilterComposer(
+                $db: $db,
+                $table: $db.expectedIncomeReceipts,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return composer;
+  }
+
+  $$TransactionsTableFilterComposer get transactionId {
+    final $$TransactionsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.transactionId,
+      referencedTable: $db.transactions,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$TransactionsTableFilterComposer(
+            $db: $db,
+            $table: $db.transactions,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$ExpectedIncomeReceiptPartsTableOrderingComposer
+    extends Composer<_$AppDatabase, $ExpectedIncomeReceiptPartsTable> {
+  $$ExpectedIncomeReceiptPartsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get amount => $composableBuilder(
+    column: $table.amount,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get receivedAt => $composableBuilder(
+    column: $table.receivedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$ExpectedIncomeReceiptsTableOrderingComposer get receiptId {
+    final $$ExpectedIncomeReceiptsTableOrderingComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.receiptId,
+          referencedTable: $db.expectedIncomeReceipts,
+          getReferencedColumn: (t) => t.id,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$ExpectedIncomeReceiptsTableOrderingComposer(
+                $db: $db,
+                $table: $db.expectedIncomeReceipts,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return composer;
+  }
+
+  $$TransactionsTableOrderingComposer get transactionId {
+    final $$TransactionsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.transactionId,
+      referencedTable: $db.transactions,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$TransactionsTableOrderingComposer(
+            $db: $db,
+            $table: $db.transactions,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$ExpectedIncomeReceiptPartsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $ExpectedIncomeReceiptPartsTable> {
+  $$ExpectedIncomeReceiptPartsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<int> get amount =>
+      $composableBuilder(column: $table.amount, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get receivedAt => $composableBuilder(
+    column: $table.receivedAt,
+    builder: (column) => column,
+  );
+
+  $$ExpectedIncomeReceiptsTableAnnotationComposer get receiptId {
+    final $$ExpectedIncomeReceiptsTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.receiptId,
+          referencedTable: $db.expectedIncomeReceipts,
+          getReferencedColumn: (t) => t.id,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$ExpectedIncomeReceiptsTableAnnotationComposer(
+                $db: $db,
+                $table: $db.expectedIncomeReceipts,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return composer;
+  }
+
+  $$TransactionsTableAnnotationComposer get transactionId {
+    final $$TransactionsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.transactionId,
+      referencedTable: $db.transactions,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$TransactionsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.transactions,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$ExpectedIncomeReceiptPartsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $ExpectedIncomeReceiptPartsTable,
+          ExpectedIncomeReceiptPartData,
+          $$ExpectedIncomeReceiptPartsTableFilterComposer,
+          $$ExpectedIncomeReceiptPartsTableOrderingComposer,
+          $$ExpectedIncomeReceiptPartsTableAnnotationComposer,
+          $$ExpectedIncomeReceiptPartsTableCreateCompanionBuilder,
+          $$ExpectedIncomeReceiptPartsTableUpdateCompanionBuilder,
+          (
+            ExpectedIncomeReceiptPartData,
+            $$ExpectedIncomeReceiptPartsTableReferences,
+          ),
+          ExpectedIncomeReceiptPartData,
+          PrefetchHooks Function({bool receiptId, bool transactionId})
+        > {
+  $$ExpectedIncomeReceiptPartsTableTableManager(
+    _$AppDatabase db,
+    $ExpectedIncomeReceiptPartsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$ExpectedIncomeReceiptPartsTableFilterComposer(
+                $db: db,
+                $table: table,
+              ),
+          createOrderingComposer: () =>
+              $$ExpectedIncomeReceiptPartsTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$ExpectedIncomeReceiptPartsTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<int> receiptId = const Value.absent(),
+                Value<int> amount = const Value.absent(),
+                Value<DateTime> receivedAt = const Value.absent(),
+                Value<int?> transactionId = const Value.absent(),
+              }) => ExpectedIncomeReceiptPartsCompanion(
+                id: id,
+                receiptId: receiptId,
+                amount: amount,
+                receivedAt: receivedAt,
+                transactionId: transactionId,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required int receiptId,
+                required int amount,
+                required DateTime receivedAt,
+                Value<int?> transactionId = const Value.absent(),
+              }) => ExpectedIncomeReceiptPartsCompanion.insert(
+                id: id,
+                receiptId: receiptId,
+                amount: amount,
+                receivedAt: receivedAt,
+                transactionId: transactionId,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<
+                    $ExpectedIncomeReceiptPartsTable,
+                    ExpectedIncomeReceiptPartData
+                  >(table),
+                  $$ExpectedIncomeReceiptPartsTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({receiptId = false, transactionId = false}) {
             return PrefetchHooks(
               db: db,
               explicitlyWatchedTables: [],
@@ -10041,17 +11167,17 @@ class $$ExpectedIncomeReceiptsTableTableManager
                       dynamic
                     >
                   >(state) {
-                    if (planId) {
+                    if (receiptId) {
                       state =
                           state.withJoin(
                                 currentTable: table,
-                                currentColumn: table.planId,
+                                currentColumn: table.receiptId,
                                 referencedTable:
-                                    $$ExpectedIncomeReceiptsTableReferences
-                                        ._planIdTable(db),
+                                    $$ExpectedIncomeReceiptPartsTableReferences
+                                        ._receiptIdTable(db),
                                 referencedColumn:
-                                    $$ExpectedIncomeReceiptsTableReferences
-                                        ._planIdTable(db)
+                                    $$ExpectedIncomeReceiptPartsTableReferences
+                                        ._receiptIdTable(db)
                                         .id,
                               )
                               as T;
@@ -10062,10 +11188,10 @@ class $$ExpectedIncomeReceiptsTableTableManager
                                 currentTable: table,
                                 currentColumn: table.transactionId,
                                 referencedTable:
-                                    $$ExpectedIncomeReceiptsTableReferences
+                                    $$ExpectedIncomeReceiptPartsTableReferences
                                         ._transactionIdTable(db),
                                 referencedColumn:
-                                    $$ExpectedIncomeReceiptsTableReferences
+                                    $$ExpectedIncomeReceiptPartsTableReferences
                                         ._transactionIdTable(db)
                                         .id,
                               )
@@ -10083,19 +11209,22 @@ class $$ExpectedIncomeReceiptsTableTableManager
       );
 }
 
-typedef $$ExpectedIncomeReceiptsTableProcessedTableManager =
+typedef $$ExpectedIncomeReceiptPartsTableProcessedTableManager =
     ProcessedTableManager<
       _$AppDatabase,
-      $ExpectedIncomeReceiptsTable,
-      ExpectedIncomeReceiptData,
-      $$ExpectedIncomeReceiptsTableFilterComposer,
-      $$ExpectedIncomeReceiptsTableOrderingComposer,
-      $$ExpectedIncomeReceiptsTableAnnotationComposer,
-      $$ExpectedIncomeReceiptsTableCreateCompanionBuilder,
-      $$ExpectedIncomeReceiptsTableUpdateCompanionBuilder,
-      (ExpectedIncomeReceiptData, $$ExpectedIncomeReceiptsTableReferences),
-      ExpectedIncomeReceiptData,
-      PrefetchHooks Function({bool planId, bool transactionId})
+      $ExpectedIncomeReceiptPartsTable,
+      ExpectedIncomeReceiptPartData,
+      $$ExpectedIncomeReceiptPartsTableFilterComposer,
+      $$ExpectedIncomeReceiptPartsTableOrderingComposer,
+      $$ExpectedIncomeReceiptPartsTableAnnotationComposer,
+      $$ExpectedIncomeReceiptPartsTableCreateCompanionBuilder,
+      $$ExpectedIncomeReceiptPartsTableUpdateCompanionBuilder,
+      (
+        ExpectedIncomeReceiptPartData,
+        $$ExpectedIncomeReceiptPartsTableReferences,
+      ),
+      ExpectedIncomeReceiptPartData,
+      PrefetchHooks Function({bool receiptId, bool transactionId})
     >;
 typedef $$GamaeyasTableCreateCompanionBuilder =
     GamaeyasCompanion Function({
@@ -11057,6 +12186,12 @@ class $AppDatabaseManager {
       $$ExpectedIncomeReceiptsTableTableManager(
         _db,
         _db.expectedIncomeReceipts,
+      );
+  $$ExpectedIncomeReceiptPartsTableTableManager
+  get expectedIncomeReceiptParts =>
+      $$ExpectedIncomeReceiptPartsTableTableManager(
+        _db,
+        _db.expectedIncomeReceiptParts,
       );
   $$GamaeyasTableTableManager get gamaeyas =>
       $$GamaeyasTableTableManager(_db, _db.gamaeyas);

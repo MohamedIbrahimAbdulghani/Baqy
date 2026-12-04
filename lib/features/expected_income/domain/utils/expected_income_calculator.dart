@@ -112,8 +112,9 @@ abstract final class ExpectedIncomeCalculator {
   }
 
   /// Computes the earliest occurrence date of [plan] at or after Jan 1 of [plan]'s creation year
-  /// that has no receipt record.
-  /// Returns null if the plan is soft-deleted or all valid occurrences have receipts.
+  /// that is not skipped and not yet completed.
+  /// A partially received occurrence remains the current occurrence until its remainder is received.
+  /// Returns null if the plan is soft-deleted or all valid occurrences are completed/skipped.
   static DateTime? calculateNextDueDate({
     required ExpectedIncomePlan plan,
     required List<ExpectedIncomeReceipt> planReceipts,
@@ -123,7 +124,9 @@ abstract final class ExpectedIncomeCalculator {
 
     final minYear = planStartYear(plan);
     final handledDates = <DateTime>{
-      for (final receipt in planReceipts) toCairoCalendarDate(receipt.dueDate),
+      for (final receipt in planReceipts)
+        if (receipt.isSkipped || receipt.isCompleteForPlan(plan.amount))
+          toCairoCalendarDate(receipt.dueDate),
     };
 
     if (plan.frequency == ExpectedIncomeFrequency.once) {
@@ -142,8 +145,8 @@ abstract final class ExpectedIncomeCalculator {
     return null;
   }
 
-  /// Builds the upcoming/overdue unreceived list for [targetYear] (defaults to current Cairo year).
-  /// Strictly ONE earliest unreceived occurrence per active plan, and ONLY for [targetYear].
+  /// Builds the upcoming/overdue uncompleted list for [targetYear] (defaults to current Cairo year).
+  /// Strictly ONE earliest uncompleted occurrence per active plan, and ONLY for [targetYear].
   /// Returns empty for past archive years (read-only).
   static List<ExpectedIncomeUpcomingItem> buildUpcomingList({
     required List<ExpectedIncomePlan> plans,
@@ -160,8 +163,10 @@ abstract final class ExpectedIncomeCalculator {
     final today = DateTime.utc(cairoNow.year, cairoNow.month, cairoNow.day);
 
     final receiptsByPlan = <int, List<ExpectedIncomeReceipt>>{};
+    final receiptByPlanAndDate = <(int, DateTime), ExpectedIncomeReceipt>{};
     for (final r in receipts) {
       receiptsByPlan.putIfAbsent(r.planId, () => []).add(r);
+      receiptByPlanAndDate[(r.planId, toCairoCalendarDate(r.dueDate))] = r;
     }
 
     final items = <ExpectedIncomeUpcomingItem>[];
@@ -174,6 +179,15 @@ abstract final class ExpectedIncomeCalculator {
       );
       if (nextDue == null || nextDue.year != effectiveYear) continue;
 
+      final partial = receiptByPlanAndDate[(plan.id, nextDue)];
+      final receivedAmount =
+          (partial != null && !partial.isSkipped) ? partial.totalReceivedAmount : 0;
+      final remainingDueDate = (partial != null &&
+              !partial.isSkipped &&
+              partial.nextDueDate != null)
+          ? toCairoCalendarDate(partial.nextDueDate!)
+          : null;
+
       final overdueDays = today.difference(nextDue).inDays;
       final canReceive = isDueInCurrentOrPastCairoMonth(nextDue, now: now);
       items.add(
@@ -182,6 +196,9 @@ abstract final class ExpectedIncomeCalculator {
           dueDate: nextDue,
           overdueDays: overdueDays,
           canReceive: canReceive,
+          receivedAmount: receivedAmount,
+          remainingDueDate: remainingDueDate,
+          parts: partial?.parts ?? const [],
         ),
       );
     }
@@ -196,7 +213,7 @@ abstract final class ExpectedIncomeCalculator {
   }
 
   /// Returns ascending sorted years that are valid to navigate to:
-  /// earlier years (< currentCairoYear) that actually have a receipt or skipped record,
+  /// earlier years (< currentCairoYear) that actually have a receipt, part, or skipped record,
   /// plus [currentCairoYear] itself. Never includes future years.
   static List<int> availableYears({
     required List<ExpectedIncomeReceipt> receipts,
@@ -206,11 +223,23 @@ abstract final class ExpectedIncomeCalculator {
     final years = <int>{currentYear};
 
     for (final r in receipts) {
-      final effectiveDate = r.isReceived
-          ? toCairoCalendarDate(r.receivedAt ?? r.dueDate)
-          : toCairoCalendarDate(r.dueDate);
-      if (effectiveDate.year < currentYear) {
-        years.add(effectiveDate.year);
+      if (r.isSkipped) {
+        final d = toCairoCalendarDate(r.dueDate);
+        if (d.year < currentYear) years.add(d.year);
+        continue;
+      }
+      if (r.parts.isNotEmpty) {
+        for (final part in r.parts) {
+          final d = toCairoCalendarDate(part.receivedAt);
+          if (d.year < currentYear) years.add(d.year);
+        }
+      } else {
+        final effectiveDate = r.isReceived
+            ? toCairoCalendarDate(r.receivedAt ?? r.dueDate)
+            : toCairoCalendarDate(r.dueDate);
+        if (effectiveDate.year < currentYear) {
+          years.add(effectiveDate.year);
+        }
       }
     }
 
@@ -218,12 +247,13 @@ abstract final class ExpectedIncomeCalculator {
     return sorted;
   }
 
-  /// Filters [entries] (received or skipped) belonging to [year] in Cairo local time.
+  /// Filters [entries] (completed or skipped) belonging to [year] in Cairo local time.
   static List<ExpectedIncomeReceivedEntry> entriesForYear({
     required int year,
     required List<ExpectedIncomeReceivedEntry> entries,
   }) {
     return entries.where((e) {
+      if (e.receipt.isPartial) return false;
       final effectiveDate = e.receipt.isReceived
           ? toCairoCalendarDate(e.receipt.receivedAt ?? e.receipt.dueDate)
           : toCairoCalendarDate(e.receipt.dueDate);
@@ -234,8 +264,10 @@ abstract final class ExpectedIncomeCalculator {
   /// Computes the 12-month summary and year total for [year] by Cairo local time.
   /// - Active plans contribute planned amounts for unreceipted occurrences in [year],
   ///   never before [planStartYear(plan)].
-  /// - Received receipts contribute their actual [receivedAmount] in the Cairo month of [receivedAt]
-  ///   (or [dueDate] if [receivedAt] is null), without duplicating the planned occurrence.
+  /// - Completed receipts contribute their parts (or legacy [receivedAmount]) in the Cairo month
+  ///   of each part's [receivedAt].
+  /// - Partial receipts contribute each recorded part in its [receivedAt] month, plus the remaining
+  ///   expected amount in the Cairo month of [nextDueDate] (or [dueDate] if not set) when active.
   /// - Skipped receipts contribute 0 and suppress the planned occurrence.
   static ExpectedIncomeYearSummary calculateYearSummary({
     required int year,
@@ -244,6 +276,9 @@ abstract final class ExpectedIncomeCalculator {
   }) {
     final monthly = List<int>.filled(12, 0);
     final activeSourcePlanIds = <int>{};
+    final plansById = <int, ExpectedIncomePlan>{
+      for (final p in plans) p.id: p,
+    };
     final activePlanIds = <int>{
       for (final p in plans)
         if (!p.isDeleted) p.id,
@@ -280,14 +315,41 @@ abstract final class ExpectedIncomeCalculator {
       }
     }
 
-    // 2. Add actual received amounts in Cairo local time (including receipts from deleted plans)
+    // 2. Add recorded parts (or legacy receivedAmount) and pending remainders for partial receipts
     for (final r in receipts) {
-      if (!r.isReceived || r.receivedAmount == null) continue;
-      final effectiveDate = toCairoCalendarDate(r.receivedAt ?? r.dueDate);
-      if (effectiveDate.year == year) {
-        monthly[effectiveDate.month - 1] += r.receivedAmount!;
-        if (activePlanIds.contains(r.planId)) {
-          activeSourcePlanIds.add(r.planId);
+      if (r.isSkipped) continue;
+
+      if (r.parts.isNotEmpty) {
+        for (final part in r.parts) {
+          final partDate = toCairoCalendarDate(part.receivedAt);
+          if (partDate.year == year) {
+            monthly[partDate.month - 1] += part.amount;
+            if (activePlanIds.contains(r.planId)) {
+              activeSourcePlanIds.add(r.planId);
+            }
+          }
+        }
+      } else if (r.isReceived && r.receivedAmount != null) {
+        final effectiveDate = toCairoCalendarDate(r.receivedAt ?? r.dueDate);
+        if (effectiveDate.year == year) {
+          monthly[effectiveDate.month - 1] += r.receivedAmount!;
+          if (activePlanIds.contains(r.planId)) {
+            activeSourcePlanIds.add(r.planId);
+          }
+        }
+      }
+
+      if (r.isPartial) {
+        final plan = plansById[r.planId];
+        if (plan != null && !plan.isDeleted) {
+          final remaining = r.remainingForPlan(plan.amount);
+          if (remaining > 0) {
+            final remDate = toCairoCalendarDate(r.nextDueDate ?? r.dueDate);
+            if (remDate.year == year) {
+              monthly[remDate.month - 1] += remaining;
+              activeSourcePlanIds.add(r.planId);
+            }
+          }
         }
       }
     }
@@ -302,7 +364,7 @@ abstract final class ExpectedIncomeCalculator {
   }
 
   /// Calculates the next local notification schedule (09:00 Africa/Cairo on dueDate - offsetDays)
-  /// for [plan], skipping occurrences before [planStartYear(plan)] or already receipted.
+  /// for [plan], respecting partial occurrences with an optional remaining due date.
   static ({DateTime notificationMoment, DateTime occurrenceDueDate})?
       calculateNotificationSchedule({
     required ExpectedIncomePlan plan,
@@ -310,7 +372,7 @@ abstract final class ExpectedIncomeCalculator {
     DateTime? now,
     bool allowCatchupToday = false,
   }) {
-    if (plan.isDeleted || !plan.reminderEnabled) return null;
+    if (plan.isDeleted) return null;
 
     final cairoNow = nowInCairo(now);
     final refWallClock = DateTime(
@@ -322,10 +384,43 @@ abstract final class ExpectedIncomeCalculator {
       cairoNow.second,
     );
     final refDay = DateTime(cairoNow.year, cairoNow.month, cairoNow.day);
-    final minYear = planStartYear(plan);
 
+    final nextDue = calculateNextDueDate(
+      plan: plan,
+      planReceipts: planReceipts,
+    );
+    if (nextDue == null) return null;
+
+    ExpectedIncomeReceipt? partialForCurrent;
+    for (final r in planReceipts) {
+      if (r.isPartial &&
+          !r.isCompleteForPlan(plan.amount) &&
+          toCairoCalendarDate(r.dueDate) == nextDue) {
+        partialForCurrent = r;
+        break;
+      }
+    }
+
+    // If the current occurrence has partial receipts, notification follows ONLY its chosen nextDueDate.
+    if (partialForCurrent != null) {
+      final remDue = partialForCurrent.nextDueDate;
+      if (remDue == null) return null;
+      return _checkNotificationWindow(
+        occUtc: toCairoCalendarDate(remDue),
+        offsetDays: plan.reminderEnabled ? plan.reminderOffsetDays : 0,
+        refWallClock: refWallClock,
+        refDay: refDay,
+        allowCatchupToday: allowCatchupToday,
+      );
+    }
+
+    if (!plan.reminderEnabled) return null;
+
+    final minYear = planStartYear(plan);
     final handledDates = <DateTime>{
-      for (final r in planReceipts) toCairoCalendarDate(r.dueDate),
+      for (final r in planReceipts)
+        if (r.isSkipped || r.isCompleteForPlan(plan.amount))
+          toCairoCalendarDate(r.dueDate),
     };
 
     if (plan.frequency == ExpectedIncomeFrequency.once) {

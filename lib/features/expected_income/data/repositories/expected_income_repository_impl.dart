@@ -1,9 +1,11 @@
 import 'package:drift/drift.dart';
 import '../../../../core/database/app_database.dart';
 import '../../../../core/services/notification_service.dart';
+import '../../../../core/utils/number_formatter.dart';
 import '../../domain/models/expected_income_frequency.dart';
 import '../../domain/models/expected_income_plan.dart';
 import '../../domain/models/expected_income_receipt.dart';
+import '../../domain/models/expected_income_receipt_part.dart';
 import '../../domain/models/expected_income_received_entry.dart';
 import '../../domain/repositories/expected_income_repository.dart';
 import '../../domain/utils/expected_income_calculator.dart';
@@ -20,6 +22,19 @@ class ExpectedIncomeRepositoryImpl implements ExpectedIncomeRepository {
   final AppDatabase _db;
   final NotificationService _notificationService;
   final DateTime Function() _clock;
+  final Map<int, Future<void>> _inFlightByPlan = {};
+
+  Future<T> _serializeForPlan<T>(int planId, Future<T> Function() action) {
+    final prev = _inFlightByPlan[planId] ?? Future<void>.value();
+    final future = prev.catchError((_) {}).then((_) => action());
+    final tracker = future.then((_) {}, onError: (_) {});
+    _inFlightByPlan[planId] = tracker;
+    return future.whenComplete(() {
+      if (identical(_inFlightByPlan[planId], tracker)) {
+        _inFlightByPlan.remove(planId);
+      }
+    });
+  }
 
   ExpectedIncomePlan _planToEntity(ExpectedIncomePlanData row) {
     return ExpectedIncomePlan(
@@ -35,7 +50,25 @@ class ExpectedIncomeRepositoryImpl implements ExpectedIncomeRepository {
     );
   }
 
-  ExpectedIncomeReceipt _receiptToEntity(ExpectedIncomeReceiptData row) {
+  ExpectedIncomeReceiptPart _partToEntity(ExpectedIncomeReceiptPartData row) {
+    return ExpectedIncomeReceiptPart(
+      id: row.id,
+      receiptId: row.receiptId,
+      amount: row.amount,
+      receivedAt: row.receivedAt.toUtc(),
+      transactionId: row.transactionId,
+    );
+  }
+
+  ExpectedIncomeReceipt _receiptToEntity(
+    ExpectedIncomeReceiptData row, {
+    List<ExpectedIncomeReceiptPart> parts = const [],
+  }) {
+    final sortedParts = List<ExpectedIncomeReceiptPart>.from(parts)
+      ..sort((a, b) {
+        final cmp = a.receivedAt.compareTo(b.receivedAt);
+        return cmp != 0 ? cmp : a.id.compareTo(b.id);
+      });
     return ExpectedIncomeReceipt(
       id: row.id,
       planId: row.planId,
@@ -44,6 +77,8 @@ class ExpectedIncomeRepositoryImpl implements ExpectedIncomeRepository {
       receivedAmount: row.receivedAmount,
       receivedAt: row.receivedAt?.toUtc(),
       transactionId: row.transactionId,
+      nextDueDate: row.nextDueDate?.toUtc(),
+      parts: sortedParts,
     );
   }
 
@@ -59,12 +94,45 @@ class ExpectedIncomeRepositoryImpl implements ExpectedIncomeRepository {
 
   @override
   Stream<List<ExpectedIncomeReceipt>> watchAllReceipts() {
-    final query = _db.select(_db.expectedIncomeReceipts)
+    final query = _db.select(_db.expectedIncomeReceipts).join([
+      leftOuterJoin(
+        _db.expectedIncomeReceiptParts,
+        _db.expectedIncomeReceiptParts.receiptId
+            .equalsExp(_db.expectedIncomeReceipts.id),
+      ),
+    ])
       ..orderBy([
-        (r) => OrderingTerm.desc(r.dueDate),
-        (r) => OrderingTerm.desc(r.id),
+        OrderingTerm.desc(_db.expectedIncomeReceipts.dueDate),
+        OrderingTerm.desc(_db.expectedIncomeReceipts.id),
+        OrderingTerm.asc(_db.expectedIncomeReceiptParts.receivedAt),
+        OrderingTerm.asc(_db.expectedIncomeReceiptParts.id),
       ]);
-    return query.watch().map((rows) => rows.map(_receiptToEntity).toList());
+
+    return query.watch().map((rows) {
+      final receiptRows = <int, ExpectedIncomeReceiptData>{};
+      final partsByReceipt = <int, List<ExpectedIncomeReceiptPart>>{};
+      final orderedIds = <int>[];
+
+      for (final row in rows) {
+        final r = row.readTable(_db.expectedIncomeReceipts);
+        if (!receiptRows.containsKey(r.id)) {
+          receiptRows[r.id] = r;
+          orderedIds.add(r.id);
+        }
+        final p = row.readTableOrNull(_db.expectedIncomeReceiptParts);
+        if (p != null) {
+          partsByReceipt.putIfAbsent(r.id, () => []).add(_partToEntity(p));
+        }
+      }
+
+      return [
+        for (final id in orderedIds)
+          _receiptToEntity(
+            receiptRows[id]!,
+            parts: partsByReceipt[id] ?? const [],
+          ),
+      ];
+    });
   }
 
   @override
@@ -74,23 +142,51 @@ class ExpectedIncomeRepositoryImpl implements ExpectedIncomeRepository {
         _db.expectedIncomePlans,
         _db.expectedIncomePlans.id.equalsExp(_db.expectedIncomeReceipts.planId),
       ),
+      leftOuterJoin(
+        _db.expectedIncomeReceiptParts,
+        _db.expectedIncomeReceiptParts.receiptId
+            .equalsExp(_db.expectedIncomeReceipts.id),
+      ),
     ])
       ..orderBy([
         OrderingTerm.desc(_db.expectedIncomeReceipts.receivedAt),
         OrderingTerm.desc(_db.expectedIncomeReceipts.dueDate),
         OrderingTerm.desc(_db.expectedIncomeReceipts.id),
+        OrderingTerm.asc(_db.expectedIncomeReceiptParts.receivedAt),
+        OrderingTerm.asc(_db.expectedIncomeReceiptParts.id),
       ]);
 
     return query.watch().map((rows) {
-      return rows.map((row) {
+      final receiptRows = <int, ExpectedIncomeReceiptData>{};
+      final planRows = <int, ExpectedIncomePlanData>{};
+      final partsByReceipt = <int, List<ExpectedIncomeReceiptPart>>{};
+      final orderedIds = <int>[];
+
+      for (final row in rows) {
         final r = row.readTable(_db.expectedIncomeReceipts);
-        final p = row.readTable(_db.expectedIncomePlans);
-        return ExpectedIncomeReceivedEntry(
-          receipt: _receiptToEntity(r),
-          planName: p.name,
-          plannedAmount: p.amount,
-        );
-      }).toList();
+        final plan = row.readTable(_db.expectedIncomePlans);
+        if (!receiptRows.containsKey(r.id)) {
+          receiptRows[r.id] = r;
+          planRows[r.id] = plan;
+          orderedIds.add(r.id);
+        }
+        final part = row.readTableOrNull(_db.expectedIncomeReceiptParts);
+        if (part != null) {
+          partsByReceipt.putIfAbsent(r.id, () => []).add(_partToEntity(part));
+        }
+      }
+
+      return [
+        for (final id in orderedIds)
+          ExpectedIncomeReceivedEntry(
+            receipt: _receiptToEntity(
+              receiptRows[id]!,
+              parts: partsByReceipt[id] ?? const [],
+            ),
+            planName: planRows[id]!.name,
+            plannedAmount: planRows[id]!.amount,
+          ),
+      ];
     });
   }
 
@@ -107,8 +203,15 @@ class ExpectedIncomeRepositoryImpl implements ExpectedIncomeRepository {
 
   @override
   Future<List<ExpectedIncomeReceipt>> getAllReceipts() async {
-    final rows = await _db.select(_db.expectedIncomeReceipts).get();
-    return rows.map(_receiptToEntity).toList();
+    final receiptRows = await _db.select(_db.expectedIncomeReceipts).get();
+    final partRows = await _db.select(_db.expectedIncomeReceiptParts).get();
+    final partsByReceipt = <int, List<ExpectedIncomeReceiptPart>>{};
+    for (final p in partRows) {
+      partsByReceipt.putIfAbsent(p.receiptId, () => []).add(_partToEntity(p));
+    }
+    return receiptRows
+        .map((r) => _receiptToEntity(r, parts: partsByReceipt[r.id] ?? const []))
+        .toList();
   }
 
   @override
@@ -214,66 +317,174 @@ class ExpectedIncomeRepositoryImpl implements ExpectedIncomeRepository {
     required DateTime dueDate,
     required int amount,
     required DateTime receivedAt,
-  }) async {
-    _validateAmount(amount);
+    DateTime? nextDueDate,
+  }) {
+    return _serializeForPlan(planId, () async {
+      _validateAmount(amount);
 
-    final calDue = ExpectedIncomeCalculator.toCairoCalendarDate(dueDate);
-    if (!ExpectedIncomeCalculator.isDueInCurrentOrPastCairoMonth(
-      calDue,
-      now: _clock(),
-    )) {
-      throw ArgumentError('لا يمكن استلام دخل لم يحن شهر استحقاقه بعد');
-    }
-    final storedDue = ExpectedIncomeCalculator.cairoDateToUtc(
-      calDue.year,
-      calDue.month,
-      calDue.day,
-    );
-
-    final receiptId = await _db.transaction(() async {
-      final planRow = await (_db.select(_db.expectedIncomePlans)
-            ..where((p) => p.id.equals(planId)))
-          .getSingleOrNull();
-      if (planRow == null || planRow.deletedAt != null) {
-        throw ArgumentError('مصدر الدخل غير موجود');
+      final now = _clock();
+      final calDue = ExpectedIncomeCalculator.toCairoCalendarDate(dueDate);
+      if (!ExpectedIncomeCalculator.isDueInCurrentOrPastCairoMonth(
+        calDue,
+        now: now,
+      )) {
+        throw ArgumentError('لا يمكن استلام دخل لم يحن شهر استحقاقه بعد');
       }
 
-      // Check that no receipt already exists for the same plan and same Cairo calendar date
-      final existingForPlan = await (_db.select(_db.expectedIncomeReceipts)
-            ..where((r) => r.planId.equals(planId)))
-          .get();
-      for (final row in existingForPlan) {
-        if (ExpectedIncomeCalculator.toCairoCalendarDate(row.dueDate) == calDue) {
-          return row.id;
+      final calReceived = ExpectedIncomeCalculator.toCairoCalendarDate(receivedAt);
+      final calToday = ExpectedIncomeCalculator.toCairoCalendarDate(now);
+      if (calReceived.isAfter(calToday)) {
+        throw ArgumentError('لا يمكن تسجيل استلام بتاريخ في المستقبل');
+      }
+
+      final storedDue = ExpectedIncomeCalculator.cairoDateToUtc(
+        calDue.year,
+        calDue.month,
+        calDue.day,
+      );
+
+      final DateTime? storedNextDue;
+      if (nextDueDate != null) {
+        final calNext = ExpectedIncomeCalculator.toCairoCalendarDate(nextDueDate);
+        storedNextDue = ExpectedIncomeCalculator.cairoDateToUtc(
+          calNext.year,
+          calNext.month,
+          calNext.day,
+        );
+      } else {
+        storedNextDue = null;
+      }
+
+      final receiptId = await _db.transaction(() async {
+        final planRow = await (_db.select(_db.expectedIncomePlans)
+              ..where((p) => p.id.equals(planId)))
+            .getSingleOrNull();
+        if (planRow == null || planRow.deletedAt != null) {
+          throw ArgumentError('مصدر الدخل غير موجود');
         }
-      }
 
-      final catId = await _resolveDefaultIncomeCategoryId();
-      final txId = await _db.into(_db.transactions).insert(
-            TransactionsCompanion.insert(
-              amount: amount,
-              description: planRow.name,
-              categoryId: catId,
-              kind: 'income',
-              source: 'expected_income',
-              createdAt: receivedAt.toUtc(),
-            ),
+        final existingForPlan = await (_db.select(_db.expectedIncomeReceipts)
+              ..where((r) => r.planId.equals(planId)))
+            .get();
+        ExpectedIncomeReceiptData? existingRow;
+        for (final row in existingForPlan) {
+          if (ExpectedIncomeCalculator.toCairoCalendarDate(row.dueDate) == calDue) {
+            existingRow = row;
+            break;
+          }
+        }
+
+        if (existingRow != null && existingRow.status == 'skipped') {
+          return existingRow.id;
+        }
+
+        List<ExpectedIncomeReceiptPartData> existingParts = const [];
+        int receivedSoFar = 0;
+        if (existingRow != null) {
+          existingParts = await (_db.select(_db.expectedIncomeReceiptParts)
+                ..where((p) => p.receiptId.equals(existingRow!.id))
+                ..orderBy([
+                  (p) => OrderingTerm.asc(p.receivedAt),
+                  (p) => OrderingTerm.asc(p.id),
+                ]))
+              .get();
+          receivedSoFar = existingParts.isNotEmpty
+              ? existingParts.fold<int>(0, (sum, p) => sum + p.amount)
+              : (existingRow.receivedAmount ?? 0);
+        }
+
+        final isAlreadyComplete = existingRow != null &&
+            (existingRow.status == 'received' || receivedSoFar >= planRow.amount);
+        final remainingBefore = isAlreadyComplete
+            ? 0
+            : (planRow.amount - receivedSoFar).clamp(0, planRow.amount);
+
+        if (remainingBefore == 0) {
+          // Preserve idempotent double-tap behavior when the occurrence is already complete
+          // with the exact same completion call, while rejecting extra over-remaining calls.
+          final isSameFullTap = amount == planRow.amount;
+          final isSameFinalPartTap = existingParts.isNotEmpty &&
+              existingParts.last.amount == amount &&
+              receivedAt
+                      .toUtc()
+                      .difference(existingParts.last.receivedAt.toUtc())
+                      .inSeconds
+                      .abs() <=
+                  5;
+          if (isSameFullTap || isSameFinalPartTap) {
+            return existingRow!.id;
+          }
+          throw ArgumentError(
+            'المبلغ أكبر من المتبقي (${NumberFormatter.formatCurrency(0, isArabic: true)} جنيه)',
           );
+        }
 
-      return await _db.into(_db.expectedIncomeReceipts).insert(
-            ExpectedIncomeReceiptsCompanion.insert(
-              planId: planId,
-              dueDate: storedDue,
-              status: 'received',
-              receivedAmount: Value(amount),
+        if (amount > remainingBefore) {
+          final remEgp = remainingBefore ~/ 100;
+          throw ArgumentError(
+            'المبلغ أكبر من المتبقي (${NumberFormatter.formatCurrency(remEgp, isArabic: true)} جنيه)',
+          );
+        }
+
+        final catId = await _resolveDefaultIncomeCategoryId();
+        final txId = await _db.into(_db.transactions).insert(
+              TransactionsCompanion.insert(
+                amount: amount,
+                description: planRow.name,
+                categoryId: catId,
+                kind: 'income',
+                source: 'expected_income',
+                createdAt: receivedAt.toUtc(),
+              ),
+            );
+
+        final newTotal = receivedSoFar + amount;
+        final isNowComplete = newTotal >= planRow.amount;
+        final newStatus = isNowComplete ? 'received' : 'partial';
+        final effectiveNextDue = isNowComplete ? null : storedNextDue;
+
+        final int targetReceiptId;
+        if (existingRow == null) {
+          targetReceiptId = await _db.into(_db.expectedIncomeReceipts).insert(
+                ExpectedIncomeReceiptsCompanion.insert(
+                  planId: planId,
+                  dueDate: storedDue,
+                  status: newStatus,
+                  receivedAmount: Value(newTotal),
+                  receivedAt: Value(receivedAt.toUtc()),
+                  transactionId: Value(txId),
+                  nextDueDate: Value(effectiveNextDue),
+                ),
+              );
+        } else {
+          targetReceiptId = existingRow.id;
+          await (_db.update(_db.expectedIncomeReceipts)
+                ..where((r) => r.id.equals(targetReceiptId)))
+              .write(
+            ExpectedIncomeReceiptsCompanion(
+              status: Value(newStatus),
+              receivedAmount: Value(newTotal),
               receivedAt: Value(receivedAt.toUtc()),
-              transactionId: Value(txId),
+              nextDueDate: Value(effectiveNextDue),
             ),
           );
-    });
+        }
 
-    await _rescheduleAllNotifications();
-    return receiptId;
+        await _db.into(_db.expectedIncomeReceiptParts).insert(
+              ExpectedIncomeReceiptPartsCompanion.insert(
+                receiptId: targetReceiptId,
+                amount: amount,
+                receivedAt: receivedAt.toUtc(),
+                transactionId: Value(txId),
+              ),
+            );
+
+        return targetReceiptId;
+      });
+
+      await _rescheduleAllNotifications();
+      return receiptId;
+    });
   }
 
   @override

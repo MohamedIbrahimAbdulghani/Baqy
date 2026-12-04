@@ -15,10 +15,12 @@ class ExpectedIncomeReceivedSection extends StatelessWidget {
     super.key,
     required this.entries,
     this.isArchiveMode = false,
+    this.onEntryTap,
   });
 
   final List<ExpectedIncomeReceivedEntry> entries;
   final bool isArchiveMode;
+  final ValueChanged<ExpectedIncomeReceivedEntry>? onEntryTap;
 
   @override
   Widget build(BuildContext context) {
@@ -78,6 +80,9 @@ class ExpectedIncomeReceivedSection extends StatelessWidget {
                   isArabic: isArabic,
                   currencyLabel: currencyLabel,
                   l10n: l10n,
+                  onTap: onEntryTap != null && entries[i].receipt.parts.length > 1
+                      ? () => onEntryTap!(entries[i])
+                      : null,
                 ),
               ],
             ],
@@ -94,12 +99,14 @@ class _ArchiveEntryRow extends StatelessWidget {
     required this.isArabic,
     required this.currencyLabel,
     required this.l10n,
+    this.onTap,
   });
 
   final ExpectedIncomeReceivedEntry entry;
   final bool isArabic;
   final String currencyLabel;
   final AppLocalizations? l10n;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -128,10 +135,14 @@ class _ArchiveEntryRow extends StatelessWidget {
     final dateStr = '$dayStr $monthStr $yearStr';
 
     final iconData = ExpectedIncomeIconHelper.resolveIcon(entry.planName);
+    final isMultiPartComplete = isReceived && entry.receipt.parts.length > 1;
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 14.0, vertical: 14.0),
-      child: Row(
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(20.0),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14.0, vertical: 14.0),
+        child: Row(
         children: [
           Container(
             width: 44.0,
@@ -190,7 +201,28 @@ class _ArchiveEntryRow extends StatelessWidget {
                   color: isReceived ? AppColors.darkGreen : AppColors.secondaryText,
                 ),
               ),
-              if (!isReceived) ...[
+              if (isMultiPartComplete) ...[
+                const SizedBox(height: 4.0),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8.0,
+                    vertical: 2.0,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppColors.lightGreen,
+                    borderRadius: BorderRadius.circular(8.0),
+                  ),
+                  child: Text(
+                    'اكتمل',
+                    style: TextStyle(
+                      fontFamily: AppTheme.fontFamily,
+                      fontSize: 11.0,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.darkGreen,
+                    ),
+                  ),
+                ),
+              ] else if (!isReceived) ...[
                 const SizedBox(height: 4.0),
                 Container(
                   padding: const EdgeInsets.symmetric(
@@ -215,6 +247,7 @@ class _ArchiveEntryRow extends StatelessWidget {
             ],
           ),
         ],
+      ),
       ),
     );
   }
