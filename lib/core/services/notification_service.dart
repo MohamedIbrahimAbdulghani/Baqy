@@ -608,8 +608,9 @@ class NotificationService {
       final catchupDate = partialForCurrent?.nextDueDate != null
           ? ExpectedIncomeCalculator.toCairoCalendarDate(partialForCurrent!.nextDueDate!)
           : nextDue;
-      final catchupKey =
-          'expected_income_catchup_${plan.id}_${catchupDate.year}_${catchupDate.month}_${catchupDate.day}';
+      final catchupKey = partialForCurrent != null
+          ? 'expected_income_partial_catchup_${plan.id}_${catchupDate.year}_${catchupDate.month}_${catchupDate.day}'
+          : 'expected_income_catchup_${plan.id}_${catchupDate.year}_${catchupDate.month}_${catchupDate.day}';
       final alreadySentCatchup = prefs?.getBool(catchupKey) ?? false;
 
       final schedule = ExpectedIncomeCalculator.calculateNotificationSchedule(

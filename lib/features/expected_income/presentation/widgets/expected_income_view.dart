@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/routing/app_router.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/utils/number_formatter.dart';
 import '../../../../core/widgets/action_feedback_dialog.dart';
 import '../../../../core/widgets/baqy_refresh.dart';
 import '../../../../core/widgets/empty_state_welcome_card.dart';
@@ -93,7 +94,64 @@ class ExpectedIncomeView extends ConsumerWidget {
     );
 
     if (confirmed == true) {
-      await ref.read(expectedIncomeRepositoryProvider).softDeletePlan(item.plan.id);
+      try {
+        await ref.read(expectedIncomeRepositoryProvider).softDeletePlan(item.plan.id);
+        try {
+          ref.read(backupSyncControllerProvider)?.flush();
+        } catch (_) {}
+
+        final targetContext =
+            rootNavigatorKey.currentContext ?? (context.mounted ? context : null);
+        if (targetContext != null && targetContext.mounted) {
+          await ActionFeedbackDialog.show(
+            context: targetContext,
+            type: ActionFeedbackType.deleted,
+            title: 'تم حذف الدخل المتوقع',
+            subtitle:
+                'تم حذف «${item.plan.name}» من المواعيد الجاية، وأي دخل اتسجّل قبل كده هيفضل زي ما هو.',
+          );
+        }
+      } on ArgumentError catch (e) {
+        final targetContext =
+            rootNavigatorKey.currentContext ?? (context.mounted ? context : null);
+        if (targetContext != null && targetContext.mounted) {
+          await ActionFeedbackDialog.show(
+            context: targetContext,
+            type: ActionFeedbackType.updated,
+            title: 'مينفعش يتحذف',
+            subtitle: e.message?.toString() ?? 'استلمت جزء من الدخل ده.',
+          );
+        }
+      }
+    }
+  }
+
+  Future<void> _handleClosePartial(
+    BuildContext context,
+    WidgetRef ref,
+    ExpectedIncomeUpcomingItem item,
+  ) async {
+    final isArabic = Localizations.localeOf(context).languageCode == 'ar';
+    final receivedStr = NumberFormatter.formatCurrency(
+      item.receivedEgp,
+      isArabic: isArabic,
+    );
+
+    final confirmed = await SmoothConfirmDialog.show(
+      context: context,
+      title: 'مش هستلم الباقي؟',
+      message: 'هيتقفل على اللي استلمته ($receivedStr جنيه) ومينفعش يتغيّر',
+      confirmText: 'قفل الدفعة',
+      cancelText: 'إلغاء',
+      isDestructive: false,
+      icon: Icons.lock_outline_rounded,
+    );
+
+    if (confirmed == true) {
+      await ref.read(expectedIncomeRepositoryProvider).closePartialOccurrence(
+            planId: item.plan.id,
+            dueDate: item.dueDate,
+          );
       try {
         ref.read(backupSyncControllerProvider)?.flush();
       } catch (_) {}
@@ -103,10 +161,9 @@ class ExpectedIncomeView extends ConsumerWidget {
       if (targetContext != null && targetContext.mounted) {
         await ActionFeedbackDialog.show(
           context: targetContext,
-          type: ActionFeedbackType.deleted,
-          title: 'تم حذف الدخل المتوقع',
-          subtitle:
-              'تم حذف «${item.plan.name}» من المواعيد الجاية، وأي دخل اتسجّل قبل كده هيفضل زي ما هو.',
+          type: ActionFeedbackType.updated,
+          title: 'تم قفل الدفعة',
+          subtitle: 'اتقفلت دفعة «${item.plan.name}» على $receivedStr جنيه.',
         );
       }
     }
@@ -137,7 +194,9 @@ class ExpectedIncomeView extends ConsumerWidget {
     );
     final visibleEntries = isPastYear
         ? yearEntries
-        : yearEntries.where((e) => e.receipt.isReceived).toList();
+        : yearEntries
+            .where((e) => e.receipt.isReceived || e.receipt.isClosed)
+            .toList();
 
     final currentIdx = availableYears.indexOf(selectedYear);
     final canGoBack = currentIdx > 0;
@@ -262,6 +321,8 @@ class ExpectedIncomeView extends ConsumerWidget {
                             context.push('/add-expected-income', extra: item.plan);
                           },
                           onSkipTap: (item) => _handleSkip(context, ref, item),
+                          onClosePartialTap: (item) =>
+                              _handleClosePartial(context, ref, item),
                           onDeleteTap: (item) =>
                               _handleDelete(context, ref, item),
                           onCardTap: (item) {

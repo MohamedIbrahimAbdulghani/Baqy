@@ -125,7 +125,9 @@ abstract final class ExpectedIncomeCalculator {
     final minYear = planStartYear(plan);
     final handledDates = <DateTime>{
       for (final receipt in planReceipts)
-        if (receipt.isSkipped || receipt.isCompleteForPlan(plan.amount))
+        if (receipt.isSkipped ||
+            receipt.isClosed ||
+            receipt.isCompleteForPlan(plan.amount))
           toCairoCalendarDate(receipt.dueDate),
     };
 
@@ -234,7 +236,7 @@ abstract final class ExpectedIncomeCalculator {
           if (d.year < currentYear) years.add(d.year);
         }
       } else {
-        final effectiveDate = r.isReceived
+        final effectiveDate = (r.isReceived || r.isClosed)
             ? toCairoCalendarDate(r.receivedAt ?? r.dueDate)
             : toCairoCalendarDate(r.dueDate);
         if (effectiveDate.year < currentYear) {
@@ -247,14 +249,14 @@ abstract final class ExpectedIncomeCalculator {
     return sorted;
   }
 
-  /// Filters [entries] (completed or skipped) belonging to [year] in Cairo local time.
+  /// Filters [entries] (completed, closed, or skipped) belonging to [year] in Cairo local time.
   static List<ExpectedIncomeReceivedEntry> entriesForYear({
     required int year,
     required List<ExpectedIncomeReceivedEntry> entries,
   }) {
     return entries.where((e) {
       if (e.receipt.isPartial) return false;
-      final effectiveDate = e.receipt.isReceived
+      final effectiveDate = (e.receipt.isReceived || e.receipt.isClosed)
           ? toCairoCalendarDate(e.receipt.receivedAt ?? e.receipt.dueDate)
           : toCairoCalendarDate(e.receipt.dueDate);
       return effectiveDate.year == year;
@@ -329,7 +331,7 @@ abstract final class ExpectedIncomeCalculator {
             }
           }
         }
-      } else if (r.isReceived && r.receivedAmount != null) {
+      } else if ((r.isReceived || r.isClosed) && r.receivedAmount != null) {
         final effectiveDate = toCairoCalendarDate(r.receivedAt ?? r.dueDate);
         if (effectiveDate.year == year) {
           monthly[effectiveDate.month - 1] += r.receivedAmount!;
@@ -401,13 +403,14 @@ abstract final class ExpectedIncomeCalculator {
       }
     }
 
-    // If the current occurrence has partial receipts, notification follows ONLY its chosen nextDueDate.
+    // If the current occurrence has partial receipts, notification follows ONLY its chosen nextDueDate
+    // on that exact day (09:00 Africa/Cairo, offset 0).
     if (partialForCurrent != null) {
       final remDue = partialForCurrent.nextDueDate;
       if (remDue == null) return null;
       return _checkNotificationWindow(
         occUtc: toCairoCalendarDate(remDue),
-        offsetDays: plan.reminderEnabled ? plan.reminderOffsetDays : 0,
+        offsetDays: 0,
         refWallClock: refWallClock,
         refDay: refDay,
         allowCatchupToday: allowCatchupToday,

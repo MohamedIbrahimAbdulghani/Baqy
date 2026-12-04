@@ -80,7 +80,9 @@ class ExpectedIncomeReceivedSection extends StatelessWidget {
                   isArabic: isArabic,
                   currencyLabel: currencyLabel,
                   l10n: l10n,
-                  onTap: onEntryTap != null && entries[i].receipt.parts.length > 1
+                  onTap: onEntryTap != null &&
+                          (entries[i].receipt.parts.length > 1 ||
+                              entries[i].receipt.isClosed)
                       ? () => onEntryTap!(entries[i])
                       : null,
                 ),
@@ -111,8 +113,10 @@ class _ArchiveEntryRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isReceived = entry.receipt.isReceived;
-    final amountPiastres = isReceived
-        ? (entry.receipt.receivedAmount ?? 0)
+    final isClosed = entry.receipt.isClosed;
+    final hasIncome = isReceived || isClosed;
+    final amountPiastres = hasIncome
+        ? entry.receipt.totalReceivedAmount
         : entry.plannedAmount;
     final amountEgp = amountPiastres ~/ 100;
     final amountStr = NumberFormatter.formatCurrency(
@@ -121,7 +125,7 @@ class _ArchiveEntryRow extends StatelessWidget {
     );
 
     final effectiveDate = ExpectedIncomeCalculator.toCairoCalendarDate(
-      isReceived
+      hasIncome
           ? (entry.receipt.receivedAt ?? entry.receipt.dueDate)
           : entry.receipt.dueDate,
     );
@@ -144,19 +148,19 @@ class _ArchiveEntryRow extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 14.0, vertical: 14.0),
         child: Row(
         children: [
-          Container(
-            width: 44.0,
-            height: 44.0,
-            decoration: BoxDecoration(
-              color: isReceived ? AppColors.lightGreen : AppColors.subtleBox,
-              borderRadius: BorderRadius.circular(12.0),
+            Container(
+              width: 44.0,
+              height: 44.0,
+              decoration: BoxDecoration(
+                color: hasIncome ? AppColors.lightGreen : AppColors.subtleBox,
+                borderRadius: BorderRadius.circular(12.0),
+              ),
+              child: Icon(
+                iconData,
+                color: hasIncome ? AppColors.mainGreen : AppColors.secondaryText,
+                size: 22.0,
+              ),
             ),
-            child: Icon(
-              iconData,
-              color: isReceived ? AppColors.mainGreen : AppColors.secondaryText,
-              size: 22.0,
-            ),
-          ),
           const SizedBox(width: 12.0),
           Expanded(
             child: Column(
@@ -193,15 +197,36 @@ class _ArchiveEntryRow extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(
-                isReceived ? '+$amountStr $currencyLabel' : '$amountStr $currencyLabel',
+                hasIncome ? '+$amountStr $currencyLabel' : '$amountStr $currencyLabel',
                 style: TextStyle(
                   fontFamily: AppTheme.fontFamily,
                   fontSize: 15.0,
                   fontWeight: FontWeight.bold,
-                  color: isReceived ? AppColors.darkGreen : AppColors.secondaryText,
+                  color: hasIncome ? AppColors.darkGreen : AppColors.secondaryText,
                 ),
               ),
-              if (isMultiPartComplete) ...[
+              if (isClosed) ...[
+                const SizedBox(height: 4.0),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8.0,
+                    vertical: 2.0,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppColors.subtleBox,
+                    borderRadius: BorderRadius.circular(8.0),
+                  ),
+                  child: Text(
+                    'اتقفل',
+                    style: TextStyle(
+                      fontFamily: AppTheme.fontFamily,
+                      fontSize: 11.0,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.secondaryText,
+                    ),
+                  ),
+                ),
+              ] else if (isMultiPartComplete) ...[
                 const SizedBox(height: 4.0),
                 Container(
                   padding: const EdgeInsets.symmetric(
@@ -222,7 +247,7 @@ class _ArchiveEntryRow extends StatelessWidget {
                     ),
                   ),
                 ),
-              ] else if (!isReceived) ...[
+              ] else if (!hasIncome) ...[
                 const SizedBox(height: 4.0),
                 Container(
                   padding: const EdgeInsets.symmetric(

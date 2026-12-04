@@ -107,9 +107,10 @@ class ExpectedIncomePartsScreen extends ConsumerWidget {
 
     final totalPiastres = plan.amount;
     final receivedPiastres = receipt?.totalReceivedAmount ?? 0;
-    final isComplete = receipt != null && receipt.isCompleteForPlan(totalPiastres);
+    final isClosed = receipt?.isClosed ?? false;
+    final isComplete = receipt != null && receipt.isReceived;
     final remainingPiastres =
-        isComplete ? 0 : math.max(0, totalPiastres - receivedPiastres);
+        (isComplete || isClosed) ? 0 : math.max(0, totalPiastres - receivedPiastres);
     final parts = receipt?.parts ?? const [];
     final progress = totalPiastres > 0
         ? (receivedPiastres / totalPiastres).clamp(0.0, 1.0)
@@ -136,6 +137,7 @@ class ExpectedIncomePartsScreen extends ConsumerWidget {
     final overdueDays = cairoToday.difference(targetDue).inDays;
     final canReceive = !plan.isDeleted &&
         !isComplete &&
+        !isClosed &&
         ExpectedIncomeCalculator.isDueInCurrentOrPastCairoMonth(
           targetDue,
           now: now,
@@ -267,7 +269,27 @@ class ExpectedIncomePartsScreen extends ConsumerWidget {
                                   ],
                                 ),
                               ),
-                              if (isComplete)
+                              if (isClosed)
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10.0,
+                                    vertical: 4.0,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: AppColors.subtleBox,
+                                    borderRadius: BorderRadius.circular(10.0),
+                                  ),
+                                  child: Text(
+                                    'اتقفل',
+                                    style: TextStyle(
+                                      fontFamily: AppTheme.fontFamily,
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.bold,
+                                      color: AppColors.secondaryText,
+                                    ),
+                                  ),
+                                )
+                              else if (isComplete)
                                 Container(
                                   padding: const EdgeInsets.symmetric(
                                     horizontal: 10.0,
@@ -441,7 +463,7 @@ class ExpectedIncomePartsScreen extends ConsumerWidget {
                               ),
                             ),
                           ],
-                          if (!isComplete && remainingPiastres > 0) ...[
+                          if (!isComplete && !isClosed && remainingPiastres > 0) ...[
                             if (parts.isNotEmpty)
                               Divider(
                                 height: 1.0,

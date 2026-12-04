@@ -17,6 +17,7 @@ class ExpectedIncomeUpcomingCard extends StatelessWidget {
     required this.onEditTap,
     required this.onSkipTap,
     required this.onDeleteTap,
+    this.onClosePartialTap,
     this.onCardTap,
   });
 
@@ -25,6 +26,7 @@ class ExpectedIncomeUpcomingCard extends StatelessWidget {
   final ValueChanged<ExpectedIncomeUpcomingItem> onEditTap;
   final ValueChanged<ExpectedIncomeUpcomingItem> onSkipTap;
   final ValueChanged<ExpectedIncomeUpcomingItem> onDeleteTap;
+  final ValueChanged<ExpectedIncomeUpcomingItem>? onClosePartialTap;
   final ValueChanged<ExpectedIncomeUpcomingItem>? onCardTap;
 
   static String frequencyLabel(
@@ -81,6 +83,9 @@ class ExpectedIncomeUpcomingCard extends StatelessWidget {
               onEditTap: () => onEditTap(items[i]),
               onSkipTap: () => onSkipTap(items[i]),
               onDeleteTap: () => onDeleteTap(items[i]),
+              onClosePartialTap: onClosePartialTap != null
+                  ? () => onClosePartialTap!(items[i])
+                  : null,
               onCardTap: onCardTap != null ? () => onCardTap!(items[i]) : null,
             ),
           ],
@@ -97,6 +102,7 @@ class _UpcomingRow extends StatelessWidget {
     required this.onEditTap,
     required this.onSkipTap,
     required this.onDeleteTap,
+    this.onClosePartialTap,
     this.onCardTap,
   });
 
@@ -105,6 +111,7 @@ class _UpcomingRow extends StatelessWidget {
   final VoidCallback onEditTap;
   final VoidCallback onSkipTap;
   final VoidCallback onDeleteTap;
+  final VoidCallback? onClosePartialTap;
   final VoidCallback? onCardTap;
 
   String _localizedMonthName(int month, AppLocalizations? l10n, bool isArabic) {
@@ -387,6 +394,8 @@ class _UpcomingRow extends StatelessWidget {
                           onEditTap();
                         } else if (value == 'skip') {
                           onSkipTap();
+                        } else if (value == 'close_partial') {
+                          onClosePartialTap?.call();
                         } else if (value == 'delete') {
                           onDeleteTap();
                         }
@@ -408,7 +417,28 @@ class _UpcomingRow extends StatelessWidget {
                             ],
                           ),
                         ),
-                        if (!isPartial)
+                        if (isPartial)
+                          PopupMenuItem<String>(
+                            value: 'close_partial',
+                            child: Row(
+                              children: [
+                                Icon(
+                                  Icons.lock_outline_rounded,
+                                  size: 18.0,
+                                  color: AppColors.secondaryText,
+                                ),
+                                const SizedBox(width: 10.0),
+                                Text(
+                                  'مش هستلم الباقي',
+                                  style: TextStyle(
+                                    fontFamily: AppTheme.fontFamily,
+                                    color: AppColors.text,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          )
+                        else ...[
                           PopupMenuItem<String>(
                             value: 'skip',
                             child: Row(
@@ -429,26 +459,27 @@ class _UpcomingRow extends StatelessWidget {
                               ],
                             ),
                           ),
-                        PopupMenuItem<String>(
-                          value: 'delete',
-                          child: Row(
-                            children: [
-                              const Icon(
-                                Icons.delete_outline_rounded,
-                                size: 18.0,
-                                color: AppColors.errorRed,
-                              ),
-                              const SizedBox(width: 10.0),
-                              Text(
-                                l10n?.expectedIncomeMenuDelete ?? 'حذف',
-                                style: const TextStyle(
-                                  fontFamily: AppTheme.fontFamily,
+                          PopupMenuItem<String>(
+                            value: 'delete',
+                            child: Row(
+                              children: [
+                                const Icon(
+                                  Icons.delete_outline_rounded,
+                                  size: 18.0,
                                   color: AppColors.errorRed,
                                 ),
-                              ),
-                            ],
+                                const SizedBox(width: 10.0),
+                                Text(
+                                  l10n?.expectedIncomeMenuDelete ?? 'حذف',
+                                  style: const TextStyle(
+                                    fontFamily: AppTheme.fontFamily,
+                                    color: AppColors.errorRed,
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
-                        ),
+                        ],
                       ],
                     ),
                   ],

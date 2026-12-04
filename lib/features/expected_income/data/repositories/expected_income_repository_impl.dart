@@ -1,4 +1,5 @@
 import 'package:drift/drift.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../../../../core/database/app_database.dart';
 import '../../../../core/services/notification_service.dart';
 import '../../../../core/utils/number_formatter.dart';
@@ -267,6 +268,8 @@ class ExpectedIncomeRepositoryImpl implements ExpectedIncomeRepository {
     required DateTime firstDueDate,
     required bool reminderEnabled,
     required int reminderOffsetDays,
+    DateTime? partialNextDueDate,
+    bool updatePartialNextDueDate = false,
   }) async {
     final sanitizedName = _validateAndSanitizeName(name);
     _validateAmount(amount);
@@ -284,23 +287,83 @@ class ExpectedIncomeRepositoryImpl implements ExpectedIncomeRepository {
       calDate.day,
     );
 
-    await (_db.update(_db.expectedIncomePlans)..where((p) => p.id.equals(id)))
-        .write(
-      ExpectedIncomePlansCompanion(
-        name: Value(sanitizedName),
-        amount: Value(amount),
-        frequency: Value(frequency.value),
-        firstDueDate: Value(storedDue),
-        reminderEnabled: Value(reminderEnabled),
-        reminderOffsetDays: Value(reminderOffsetDays),
-      ),
-    );
+    final DateTime? storedPartialNextDue;
+    if (updatePartialNextDueDate && partialNextDueDate != null) {
+      final calNext =
+          ExpectedIncomeCalculator.toCairoCalendarDate(partialNextDueDate);
+      storedPartialNextDue = ExpectedIncomeCalculator.cairoDateToUtc(
+        calNext.year,
+        calNext.month,
+        calNext.day,
+      );
+    } else {
+      storedPartialNextDue = null;
+    }
+
+    await _db.transaction(() async {
+      final partialReceipts = await (_db.select(_db.expectedIncomeReceipts)
+            ..where((r) => r.planId.equals(id) & r.status.equals('partial')))
+          .get();
+
+      if (partialReceipts.isNotEmpty && amount != existing.amount) {
+        throw ArgumentError('مينفعش تعدّل المبلغ بعد ما استلمت جزء منه');
+      }
+
+      await (_db.update(_db.expectedIncomePlans)..where((p) => p.id.equals(id)))
+          .write(
+        ExpectedIncomePlansCompanion(
+          name: Value(sanitizedName),
+          amount: Value(amount),
+          frequency: Value(frequency.value),
+          firstDueDate: Value(storedDue),
+          reminderEnabled: Value(reminderEnabled),
+          reminderOffsetDays: Value(reminderOffsetDays),
+        ),
+      );
+
+      if (updatePartialNextDueDate && partialReceipts.isNotEmpty) {
+        for (final pr in partialReceipts) {
+          await (_db.update(_db.expectedIncomeReceipts)
+                ..where((r) => r.id.equals(pr.id)))
+              .write(
+            ExpectedIncomeReceiptsCompanion(
+              nextDueDate: Value(storedPartialNextDue),
+            ),
+          );
+        }
+      }
+    });
+
+    if (updatePartialNextDueDate && storedPartialNextDue != null) {
+      await _clearPartialCatchupFlag(id, storedPartialNextDue);
+    }
 
     await _rescheduleAllNotifications();
   }
 
   @override
   Future<void> softDeletePlan(int id) async {
+    final partialReceipts = await (_db.select(_db.expectedIncomeReceipts)
+          ..where((r) => r.planId.equals(id) & r.status.equals('partial')))
+        .get();
+
+    if (partialReceipts.isNotEmpty) {
+      int totalReceivedPiastres = 0;
+      for (final pr in partialReceipts) {
+        final parts = await (_db.select(_db.expectedIncomeReceiptParts)
+              ..where((p) => p.receiptId.equals(pr.id)))
+            .get();
+        totalReceivedPiastres += parts.isNotEmpty
+            ? parts.fold<int>(0, (sum, p) => sum + p.amount)
+            : (pr.receivedAmount ?? 0);
+      }
+      final receivedStr = NumberFormatter.formatCurrency(
+        totalReceivedPiastres ~/ 100,
+        isArabic: true,
+      );
+      throw ArgumentError('استلمت منه $receivedStr جنيه، مينفعش يتحذف');
+    }
+
     await (_db.update(_db.expectedIncomePlans)..where((p) => p.id.equals(id)))
         .write(
       ExpectedIncomePlansCompanion(
@@ -374,7 +437,8 @@ class ExpectedIncomeRepositoryImpl implements ExpectedIncomeRepository {
           }
         }
 
-        if (existingRow != null && existingRow.status == 'skipped') {
+        if (existingRow != null &&
+            (existingRow.status == 'skipped' || existingRow.status == 'closed')) {
           return existingRow.id;
         }
 
@@ -394,7 +458,9 @@ class ExpectedIncomeRepositoryImpl implements ExpectedIncomeRepository {
         }
 
         final isAlreadyComplete = existingRow != null &&
-            (existingRow.status == 'received' || receivedSoFar >= planRow.amount);
+            (existingRow.status == 'received' ||
+                existingRow.status == 'closed' ||
+                receivedSoFar >= planRow.amount);
         final remainingBefore = isAlreadyComplete
             ? 0
             : (planRow.amount - receivedSoFar).clamp(0, planRow.amount);
@@ -482,9 +548,77 @@ class ExpectedIncomeRepositoryImpl implements ExpectedIncomeRepository {
         return targetReceiptId;
       });
 
+      if (storedNextDue != null) {
+        await _clearPartialCatchupFlag(planId, storedNextDue);
+      }
       await _rescheduleAllNotifications();
       return receiptId;
     });
+  }
+
+  @override
+  Future<int> closePartialOccurrence({
+    required int planId,
+    required DateTime dueDate,
+  }) {
+    return _serializeForPlan(planId, () async {
+      final calDue = ExpectedIncomeCalculator.toCairoCalendarDate(dueDate);
+      final receiptId = await _db.transaction(() async {
+        final planRow = await (_db.select(_db.expectedIncomePlans)
+              ..where((p) => p.id.equals(planId)))
+            .getSingleOrNull();
+        if (planRow == null || planRow.deletedAt != null) {
+          throw ArgumentError('مصدر الدخل غير موجود');
+        }
+
+        final existingForPlan = await (_db.select(_db.expectedIncomeReceipts)
+              ..where((r) => r.planId.equals(planId)))
+            .get();
+        ExpectedIncomeReceiptData? existingRow;
+        for (final row in existingForPlan) {
+          if (ExpectedIncomeCalculator.toCairoCalendarDate(row.dueDate) == calDue) {
+            existingRow = row;
+            break;
+          }
+        }
+
+        if (existingRow == null || existingRow.status != 'partial') {
+          throw ArgumentError('لا توجد دفعة جزئية مفتوحة لهذا الميعاد');
+        }
+
+        final parts = await (_db.select(_db.expectedIncomeReceiptParts)
+              ..where((p) => p.receiptId.equals(existingRow!.id)))
+            .get();
+        final receivedTotal = parts.isNotEmpty
+            ? parts.fold<int>(0, (sum, p) => sum + p.amount)
+            : (existingRow.receivedAmount ?? 0);
+
+        await (_db.update(_db.expectedIncomeReceipts)
+              ..where((r) => r.id.equals(existingRow!.id)))
+            .write(
+          ExpectedIncomeReceiptsCompanion(
+            status: const Value('closed'),
+            receivedAmount: Value(receivedTotal),
+            nextDueDate: const Value(null),
+          ),
+        );
+
+        return existingRow.id;
+      });
+
+      await _rescheduleAllNotifications();
+      return receiptId;
+    });
+  }
+
+  Future<void> _clearPartialCatchupFlag(int planId, DateTime nextDueUtc) async {
+    try {
+      final cal = ExpectedIncomeCalculator.toCairoCalendarDate(nextDueUtc);
+      final key =
+          'expected_income_partial_catchup_${planId}_${cal.year}_${cal.month}_${cal.day}';
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove(key);
+    } catch (_) {}
   }
 
   @override

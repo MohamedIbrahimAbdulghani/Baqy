@@ -29,6 +29,8 @@ abstract class ExpectedIncomeRepository {
     required DateTime firstDueDate,
     required bool reminderEnabled,
     required int reminderOffsetDays,
+    DateTime? partialNextDueDate,
+    bool updatePartialNextDueDate = false,
   });
 
   /// Soft-deletes the plan so future occurrences disappear while preserving past receipts and linked income transactions.
@@ -45,8 +47,15 @@ abstract class ExpectedIncomeRepository {
     DateTime? nextDueDate,
   });
 
-  /// Marks an occurrence as skipped without creating any income transaction.
+  /// Marks an occurrence with no parts as skipped without creating any income transaction.
   Future<int> skipOccurrence({
+    required int planId,
+    required DateTime dueDate,
+  });
+
+  /// Closes a partially received occurrence at its received total without creating any transaction.
+  /// Final, no undo. Recurring plans advance to their next occurrence.
+  Future<int> closePartialOccurrence({
     required int planId,
     required DateTime dueDate,
   });

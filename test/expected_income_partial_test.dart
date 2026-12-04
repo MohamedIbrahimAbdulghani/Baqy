@@ -861,4 +861,356 @@ void main() {
       expect(find.text('اكتمل'), findsOneWidget);
     });
   });
+
+  group('Part B & Part C - Edit Lock, Delete Refusal, Close Partial & Reminder Fixes', () {
+    late AppDatabase db;
+    late _FakeNotificationService fakeNotif;
+    late ExpectedIncomeRepositoryImpl expectedRepo;
+    late ExpenseRepositoryImpl expenseRepo;
+    DateTime fixedClock() => DateTime.utc(2026, 6, 15, 15, 0); // 18:00 Cairo (after 09:00)
+
+    setUp(() async {
+      SharedPreferences.setMockInitialValues({});
+      db = AppDatabase(NativeDatabase.memory());
+      fakeNotif = _FakeNotificationService();
+      NotificationService.testInstance = fakeNotif;
+      expectedRepo = ExpectedIncomeRepositoryImpl(
+        db,
+        notificationService: fakeNotif,
+        clock: fixedClock,
+      );
+      expenseRepo = ExpenseRepositoryImpl(db);
+      await expenseRepo.setMonthBudget(yearMonth: '2026-06', amount: 1000000);
+    });
+
+    tearDown(() async {
+      await db.close();
+    });
+
+    Widget wrapApp(ProviderContainer container, Widget child) {
+      return UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          locale: const Locale('ar'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: child,
+        ),
+      );
+    }
+
+    test('editing amount is rejected after a part, while name and remaining due date can be edited', () async {
+      final planId = await expectedRepo.addPlan(
+        name: 'إيجار الأرض',
+        amount: 1400000,
+        frequency: ExpectedIncomeFrequency.yearly,
+        firstDueDate: DateTime(2026, 6, 15),
+        reminderEnabled: true,
+        reminderOffsetDays: 1,
+      );
+
+      await expectedRepo.confirmReceipt(
+        planId: planId,
+        dueDate: DateTime.utc(2026, 6, 15),
+        amount: 700000,
+        receivedAt: DateTime.utc(2026, 6, 15, 10),
+        nextDueDate: DateTime.utc(2026, 12, 15),
+      );
+
+      // Attempt to change amount -> rejected
+      await expectLater(
+        () => expectedRepo.updatePlan(
+          id: planId,
+          name: 'إيجار الأرض',
+          amount: 1600000,
+          frequency: ExpectedIncomeFrequency.yearly,
+          firstDueDate: DateTime(2026, 6, 15),
+          reminderEnabled: true,
+          reminderOffsetDays: 1,
+        ),
+        throwsArgumentError,
+      );
+
+      // Edit name and remaining due date (keeping same amount) -> succeeds and reschedules reminder
+      await expectedRepo.updatePlan(
+        id: planId,
+        name: 'إيجار الأرض الجديد',
+        amount: 1400000,
+        frequency: ExpectedIncomeFrequency.yearly,
+        firstDueDate: DateTime(2026, 6, 15),
+        reminderEnabled: true,
+        reminderOffsetDays: 1,
+        partialNextDueDate: DateTime.utc(2026, 12, 20),
+        updatePartialNextDueDate: true,
+      );
+
+      final updatedPlan = (await expectedRepo.getPlanById(planId))!;
+      expect(updatedPlan.name, equals('إيجار الأرض الجديد'));
+      final receipts = await expectedRepo.getAllReceipts();
+      expect(
+        ExpectedIncomeCalculator.toCairoCalendarDate(receipts.single.nextDueDate!),
+        equals(DateTime.utc(2026, 12, 20)),
+      );
+      expect(
+        fakeNotif.scheduledReminders.any(
+          (e) =>
+              e.$1 == NotificationService.expectedIncomeNotificationId(planId) &&
+              e.$2 == DateTime(2026, 12, 20, 9, 0, 0),
+        ),
+        isTrue,
+      );
+    });
+
+    test('softDeletePlan is rejected after a part with exact Arabic message', () async {
+      final planId = await expectedRepo.addPlan(
+        name: 'إيجار الأرض',
+        amount: 1400000,
+        frequency: ExpectedIncomeFrequency.yearly,
+        firstDueDate: DateTime(2026, 6, 15),
+        reminderEnabled: false,
+        reminderOffsetDays: 0,
+      );
+
+      await expectedRepo.confirmReceipt(
+        planId: planId,
+        dueDate: DateTime.utc(2026, 6, 15),
+        amount: 700000,
+        receivedAt: DateTime.utc(2026, 6, 15, 10),
+      );
+
+      await expectLater(
+        () => expectedRepo.softDeletePlan(planId),
+        throwsA(
+          isA<ArgumentError>().having(
+            (e) => e.message,
+            'message',
+            equals('استلمت منه ٧,٠٠٠ جنيه، مينفعش يتحذف'),
+          ),
+        ),
+      );
+
+      final plan = await expectedRepo.getPlanById(planId);
+      expect(plan!.isDeleted, isFalse);
+    });
+
+    test('"مش هستلم الباقي" closes occurrence at received total, drops remainder, advances recurring plan, and cancels reminder', () async {
+      final planId = await expectedRepo.addPlan(
+        name: 'إيجار الأرض',
+        amount: 1400000,
+        frequency: ExpectedIncomeFrequency.yearly,
+        firstDueDate: DateTime(2026, 6, 15),
+        reminderEnabled: false,
+        reminderOffsetDays: 0,
+      );
+
+      await expectedRepo.confirmReceipt(
+        planId: planId,
+        dueDate: DateTime.utc(2026, 6, 15),
+        amount: 700000,
+        receivedAt: DateTime.utc(2026, 6, 15, 10),
+        nextDueDate: DateTime.utc(2026, 12, 15),
+      );
+
+      final remBefore = await expenseRepo.getRemainingOfMonth('2026-06');
+      expect(remBefore.remaining, equals(1700000));
+
+      await expectedRepo.closePartialOccurrence(
+        planId: planId,
+        dueDate: DateTime.utc(2026, 6, 15),
+      );
+
+      // No new transaction, balance unchanged
+      final txs = await db.select(db.transactions).get();
+      expect(txs.length, equals(1));
+      final remAfter = await expenseRepo.getRemainingOfMonth('2026-06');
+      expect(remAfter.remaining, equals(1700000));
+
+      // Occurrence is closed, recurring plan advances to 2027-06-15
+      final receipts = await expectedRepo.getAllReceipts();
+      expect(receipts.single.isClosed, isTrue);
+      expect(receipts.single.nextDueDate, isNull);
+      final plan = (await expectedRepo.getPlanById(planId))!;
+      expect(
+        ExpectedIncomeCalculator.calculateNextDueDate(
+          plan: plan,
+          planReceipts: receipts,
+        ),
+        equals(DateTime.utc(2027, 6, 15)),
+      );
+
+      // Remainder reminder cancelled
+      expect(
+        fakeNotif.scheduledReminders.where(
+          (e) => e.$1 == NotificationService.expectedIncomeNotificationId(planId),
+        ),
+        isEmpty,
+      );
+
+      // Editing recurring plan's amount now does NOT change the closed occurrence
+      await expectedRepo.updatePlan(
+        id: planId,
+        name: 'إيجار الأرض',
+        amount: 2000000,
+        frequency: ExpectedIncomeFrequency.yearly,
+        firstDueDate: DateTime(2026, 6, 15),
+        reminderEnabled: false,
+        reminderOffsetDays: 0,
+      );
+      final summary2026 = ExpectedIncomeCalculator.calculateYearSummary(
+        year: 2026,
+        plans: await expectedRepo.getAllPlans(),
+        receipts: await expectedRepo.getAllReceipts(),
+      );
+      expect(summary2026.totalExpectedPiastres, equals(700000));
+    });
+
+    test('remainder reminder fires on chosen date (offset 0) and handles today after 09:00 even if original catchup ran', () async {
+      final planId = await expectedRepo.addPlan(
+        name: 'إيجار الأرض',
+        amount: 1400000,
+        frequency: ExpectedIncomeFrequency.yearly,
+        firstDueDate: DateTime(2026, 6, 15),
+        reminderEnabled: true,
+        reminderOffsetDays: 1, // Plan has 1-day offset, but remainder uses exact chosen date (offset 0)
+      );
+
+      // Simulate catchup already sent for original occurrence today (2026-06-15)
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool('expected_income_catchup_${planId}_2026_6_15', true);
+
+      // User records partial and chooses TODAY (2026-06-15) at 18:00 Cairo (past 09:00)
+      await expectedRepo.confirmReceipt(
+        planId: planId,
+        dueDate: DateTime.utc(2026, 6, 15),
+        amount: 700000,
+        receivedAt: DateTime.utc(2026, 6, 15, 15),
+        nextDueDate: DateTime.utc(2026, 6, 15),
+      );
+
+      final plan = (await expectedRepo.getPlanById(planId))!;
+      final receipts = await expectedRepo.getAllReceipts();
+      final partialCatchupKey = 'expected_income_partial_catchup_${planId}_2026_6_15';
+      final sched = ExpectedIncomeCalculator.calculateNotificationSchedule(
+        plan: plan,
+        planReceipts: receipts,
+        now: DateTime.utc(2026, 6, 15, 15, 0), // 18:00 Cairo
+        allowCatchupToday: !(prefs.getBool(partialCatchupKey) ?? false),
+      );
+
+      // Should schedule catchup +3 seconds in Cairo!
+      expect(sched, isNotNull);
+      expect(sched!.notificationMoment, equals(DateTime(2026, 6, 15, 18, 0, 3)));
+
+      // Completing the occurrence cancels the partial reminder
+      await expectedRepo.confirmReceipt(
+        planId: planId,
+        dueDate: DateTime.utc(2026, 6, 15),
+        amount: 700000,
+        receivedAt: DateTime.utc(2026, 6, 15, 15, 5),
+      );
+      expect(
+        fakeNotif.scheduledReminders.where(
+          (e) => e.$1 == NotificationService.expectedIncomeNotificationId(planId),
+        ),
+        isEmpty,
+      );
+    });
+
+    testWidgets('AddExpectedIncomeScreen locks amount field with note when plan has partial receipt', (tester) async {
+      final planId = await expectedRepo.addPlan(
+        name: 'إيجار الأرض',
+        amount: 1400000,
+        frequency: ExpectedIncomeFrequency.yearly,
+        firstDueDate: DateTime(2026, 6, 15),
+        reminderEnabled: false,
+        reminderOffsetDays: 0,
+      );
+      await expectedRepo.confirmReceipt(
+        planId: planId,
+        dueDate: DateTime.utc(2026, 6, 15),
+        amount: 700000,
+        receivedAt: DateTime.utc(2026, 6, 15, 10),
+        nextDueDate: DateTime.utc(2026, 12, 15),
+      );
+      final plan = (await expectedRepo.getPlanById(planId))!;
+
+      final container = ProviderContainer(
+        overrides: [
+          appDatabaseProvider.overrideWithValue(db),
+          expectedIncomeRepositoryProvider.overrideWithValue(expectedRepo),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      await tester.pumpWidget(
+        wrapApp(container, AddExpectedIncomeScreen(planToEdit: plan)),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('المبلغ مقفول عشان استلمت جزء منه'), findsOneWidget);
+      expect(find.text('ميعاد استلام الباقي'), findsOneWidget);
+      final amountField = tester.widget<TextFormField>(find.byType(TextFormField).at(1));
+      expect(amountField.enabled, isFalse);
+    });
+
+    testWidgets('ExpectedIncomeView menu hides delete, shows "مش هستلم الباقي", and shows "اتقفل" after closing', (tester) async {
+      await tester.binding.setSurfaceSize(const Size(800, 1200));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      final planId = await expectedRepo.addPlan(
+        name: 'إيجار الأرض',
+        amount: 1400000,
+        frequency: ExpectedIncomeFrequency.once,
+        firstDueDate: DateTime(2026, 6, 15),
+        reminderEnabled: false,
+        reminderOffsetDays: 0,
+      );
+      await expectedRepo.confirmReceipt(
+        planId: planId,
+        dueDate: DateTime.utc(2026, 6, 15),
+        amount: 700000,
+        receivedAt: DateTime.utc(2026, 6, 15, 10),
+      );
+
+      final container = ProviderContainer(
+        overrides: [
+          appDatabaseProvider.overrideWithValue(db),
+          expectedIncomeClockProvider.overrideWithValue(fixedClock),
+          expectedIncomeRepositoryProvider.overrideWithValue(expectedRepo),
+          expenseRepositoryProvider.overrideWithValue(expenseRepo),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      await tester.pumpWidget(
+        wrapApp(container, const Scaffold(body: ExpectedIncomeView())),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byIcon(Icons.more_vert_rounded));
+      await tester.pumpAndSettle();
+
+      expect(find.text('حذف'), findsNothing);
+      expect(find.text('تخطّي هذه المرة'), findsNothing);
+      expect(find.text('مش هستلم الباقي'), findsOneWidget);
+
+      await tester.tap(find.text('مش هستلم الباقي'));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text('هيتقفل على اللي استلمته (٧,٠٠٠ جنيه) ومينفعش يتغيّر'),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.text('قفل الدفعة'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
+      expect(find.text('تم قفل الدفعة'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pumpAndSettle();
+
+      expect(find.text('اتقفل'), findsOneWidget);
+      expect(find.text('اكتمل'), findsNothing);
+    });
+  });
 }

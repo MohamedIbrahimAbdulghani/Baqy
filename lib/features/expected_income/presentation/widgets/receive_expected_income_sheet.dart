@@ -2,7 +2,9 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/services/notification_service.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/arabic_date_helper.dart';
 import '../../../../core/utils/number_formatter.dart';
@@ -227,6 +229,15 @@ class _ReceiveExpectedIncomeSheetState
           _nextDueDate.month,
           _nextDueDate.day,
         );
+        try {
+          final prefs = await SharedPreferences.getInstance();
+          final hasAsked =
+              prefs.getBool('has_prompted_first_reminder_permission') ?? false;
+          if (!hasAsked) {
+            await prefs.setBool('has_prompted_first_reminder_permission', true);
+            await NotificationService.instance.requestPermissions();
+          }
+        } catch (_) {}
       } else {
         nextDueUtc = null;
       }

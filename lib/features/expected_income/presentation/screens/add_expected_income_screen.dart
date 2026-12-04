@@ -44,6 +44,8 @@ class _AddExpectedIncomeScreenState
   String? _nameError;
   String? _amountError;
   bool _isSaving = false;
+  bool _hasActivePartial = false;
+  DateTime? _partialNextDueDate;
 
   bool get _isEdit => widget.planToEdit != null;
 
@@ -63,12 +65,78 @@ class _AddExpectedIncomeScreenState
       _firstDueDate = DateTime(cal.year, cal.month, cal.day);
       _reminderEnabled = edit.reminderEnabled;
       _reminderOffsetDays = edit.reminderOffsetDays;
+      _loadPartialState(edit.id);
     } else {
       final cairoNow = ExpectedIncomeCalculator.nowInCairo();
       _frequency = ExpectedIncomeFrequency.monthly;
       _firstDueDate = DateTime(cairoNow.year, cairoNow.month, cairoNow.day);
       _reminderEnabled = true;
       _reminderOffsetDays = 1;
+    }
+  }
+
+  Future<void> _loadPartialState(int planId) async {
+    try {
+      final receipts = await ref.read(expectedIncomeRepositoryProvider).getAllReceipts();
+      for (final r in receipts) {
+        if (r.planId == planId && r.isPartial && r.parts.isNotEmpty) {
+          if (mounted) {
+            setState(() {
+              _hasActivePartial = true;
+              if (r.nextDueDate != null) {
+                final cal = ExpectedIncomeCalculator.toCairoCalendarDate(r.nextDueDate!);
+                _partialNextDueDate = DateTime(cal.year, cal.month, cal.day);
+              } else {
+                _partialNextDueDate = null;
+              }
+            });
+          }
+          return;
+        }
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _pickPartialNextDueDate() async {
+    final cairoNow = ExpectedIncomeCalculator.nowInCairo();
+    final today = DateTime(cairoNow.year, cairoNow.month, cairoNow.day);
+    final initial = (_partialNextDueDate != null && !_partialNextDueDate!.isBefore(today))
+        ? _partialNextDueDate!
+        : today;
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: initial,
+      firstDate: today,
+      lastDate: DateTime(today.year + 5, 12, 31),
+      builder: (context, child) {
+        return Theme(
+          data: Theme.of(context).copyWith(
+            colorScheme: AppColors.isDark
+                ? ColorScheme.dark(
+                    primary: AppColors.mainGreen,
+                    onPrimary: Colors.white,
+                    surface: AppColors.card,
+                    onSurface: AppColors.text,
+                  )
+                : ColorScheme.light(
+                    primary: AppColors.mainGreen,
+                    onPrimary: Colors.white,
+                    surface: AppColors.card,
+                    onSurface: AppColors.text,
+                  ),
+          ),
+          child: Directionality(
+            textDirection: TextDirection.rtl,
+            child: child!,
+          ),
+        );
+      },
+    );
+
+    if (picked != null && mounted) {
+      setState(() {
+        _partialNextDueDate = DateTime(picked.year, picked.month, picked.day);
+      });
     }
   }
 
@@ -173,7 +241,8 @@ class _AddExpectedIncomeScreenState
       }
 
       final repo = ref.read(expectedIncomeRepositoryProvider);
-      final amountPiastres = parsedEgp! * 100;
+      final amountPiastres =
+          _hasActivePartial ? widget.planToEdit!.amount : (parsedEgp! * 100);
 
       if (_isEdit) {
         await repo.updatePlan(
@@ -184,6 +253,8 @@ class _AddExpectedIncomeScreenState
           firstDueDate: _firstDueDate,
           reminderEnabled: _reminderEnabled,
           reminderOffsetDays: _reminderOffsetDays,
+          partialNextDueDate: _partialNextDueDate,
+          updatePartialNextDueDate: _hasActivePartial,
         );
       } else {
         await repo.addPlan(
@@ -399,6 +470,8 @@ class _AddExpectedIncomeScreenState
                             const SizedBox(height: 6.0),
                             TextFormField(
                               controller: _amountController,
+                              enabled: !_hasActivePartial,
+                              readOnly: _hasActivePartial,
                               keyboardType: TextInputType.number,
                               inputFormatters: [
                                 FilteringTextInputFormatter.allow(
@@ -410,7 +483,9 @@ class _AddExpectedIncomeScreenState
                                 fontFamily: AppTheme.fontFamily,
                                 fontSize: 18.0,
                                 fontWeight: FontWeight.bold,
-                                color: AppColors.darkGreen,
+                                color: _hasActivePartial
+                                    ? AppColors.secondaryText
+                                    : AppColors.darkGreen,
                               ),
                               decoration: InputDecoration(
                                 suffixText: l10n?.currencyEgp ?? 'جنيه',
@@ -418,7 +493,9 @@ class _AddExpectedIncomeScreenState
                                   fontFamily: AppTheme.fontFamily,
                                   fontSize: 15.0,
                                   fontWeight: FontWeight.bold,
-                                  color: AppColors.darkGreen,
+                                  color: _hasActivePartial
+                                      ? AppColors.secondaryText
+                                      : AppColors.darkGreen,
                                 ),
                                 errorText: _amountError,
                                 filled: true,
@@ -431,6 +508,10 @@ class _AddExpectedIncomeScreenState
                                   borderRadius: BorderRadius.circular(14.0),
                                   borderSide: BorderSide(color: AppColors.subtleBorder),
                                 ),
+                                disabledBorder: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(14.0),
+                                  borderSide: BorderSide(color: AppColors.subtleBorder),
+                                ),
                                 focusedBorder: OutlineInputBorder(
                                   borderRadius: BorderRadius.circular(14.0),
                                   borderSide: const BorderSide(
@@ -440,6 +521,18 @@ class _AddExpectedIncomeScreenState
                                 ),
                               ),
                             ),
+                            if (_hasActivePartial) ...[
+                              const SizedBox(height: 6.0),
+                              Text(
+                                'المبلغ مقفول عشان استلمت جزء منه',
+                                style: TextStyle(
+                                  fontFamily: AppTheme.fontFamily,
+                                  fontSize: 12.0,
+                                  fontWeight: FontWeight.w500,
+                                  color: AppColors.secondaryText,
+                                ),
+                              ),
+                            ],
                             const SizedBox(height: 16.0),
 
                             Text(
@@ -540,6 +633,79 @@ class _AddExpectedIncomeScreenState
                                 ),
                               ),
                             ),
+                            if (_hasActivePartial) ...[
+                              const SizedBox(height: 16.0),
+                              Text(
+                                'ميعاد استلام الباقي',
+                                style: TextStyle(
+                                  fontFamily: AppTheme.fontFamily,
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.secondaryText,
+                                ),
+                              ),
+                              const SizedBox(height: 6.0),
+                              InkWell(
+                                onTap: _pickPartialNextDueDate,
+                                borderRadius: BorderRadius.circular(14.0),
+                                child: Container(
+                                  constraints: const BoxConstraints(minHeight: 50.0),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 14.0,
+                                    vertical: 12.0,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: AppColors.subtleBox,
+                                    borderRadius: BorderRadius.circular(14.0),
+                                    border: Border.all(color: AppColors.subtleBorder),
+                                  ),
+                                  child: Row(
+                                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                    children: [
+                                      Text(
+                                        _partialNextDueDate != null
+                                            ? '${isArabic ? _partialNextDueDate!.day.toArabicDigits() : _partialNextDueDate!.day} ${ArabicDateHelper.getMonthName(_partialNextDueDate!.month)} ${isArabic ? _partialNextDueDate!.year.toArabicDigits() : _partialNextDueDate!.year}'
+                                            : 'مش دلوقتي (بدون ميعاد)',
+                                        style: TextStyle(
+                                          fontFamily: AppTheme.fontFamily,
+                                          fontSize: 15.5,
+                                          fontWeight: FontWeight.w600,
+                                          color: _partialNextDueDate != null
+                                              ? AppColors.text
+                                              : AppColors.secondaryText,
+                                        ),
+                                      ),
+                                      if (_partialNextDueDate != null)
+                                        TextButton(
+                                          onPressed: () {
+                                            setState(() {
+                                              _partialNextDueDate = null;
+                                            });
+                                          },
+                                          style: TextButton.styleFrom(
+                                            minimumSize: const Size(44.0, 36.0),
+                                            padding: const EdgeInsets.symmetric(horizontal: 8.0),
+                                          ),
+                                          child: Text(
+                                            'مش دلوقتي',
+                                            style: TextStyle(
+                                              fontFamily: AppTheme.fontFamily,
+                                              fontSize: 13.0,
+                                              color: AppColors.secondaryText,
+                                            ),
+                                          ),
+                                        )
+                                      else
+                                        Icon(
+                                          Icons.calendar_today_outlined,
+                                          size: 18.0,
+                                          color: AppColors.secondaryText,
+                                        ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ],
                           ],
                         ),
                       ),
@@ -633,6 +799,79 @@ class _AddExpectedIncomeScreenState
                                     ),
                                   ),
                                 ],
+                              ),
+                            ],
+                            if (_hasActivePartial) ...[
+                              const SizedBox(height: 16.0),
+                              Text(
+                                'ميعاد استلام الباقي',
+                                style: TextStyle(
+                                  fontFamily: AppTheme.fontFamily,
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.secondaryText,
+                                ),
+                              ),
+                              const SizedBox(height: 6.0),
+                              InkWell(
+                                onTap: _pickPartialNextDueDate,
+                                borderRadius: BorderRadius.circular(14.0),
+                                child: Container(
+                                  constraints: const BoxConstraints(minHeight: 50.0),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 14.0,
+                                    vertical: 12.0,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: AppColors.subtleBox,
+                                    borderRadius: BorderRadius.circular(14.0),
+                                    border: Border.all(color: AppColors.subtleBorder),
+                                  ),
+                                  child: Row(
+                                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                    children: [
+                                      Text(
+                                        _partialNextDueDate != null
+                                            ? '${isArabic ? _partialNextDueDate!.day.toArabicDigits() : _partialNextDueDate!.day} ${ArabicDateHelper.getMonthName(_partialNextDueDate!.month)} ${isArabic ? _partialNextDueDate!.year.toArabicDigits() : _partialNextDueDate!.year}'
+                                            : 'مش دلوقتي (بدون ميعاد)',
+                                        style: TextStyle(
+                                          fontFamily: AppTheme.fontFamily,
+                                          fontSize: 15.5,
+                                          fontWeight: FontWeight.w600,
+                                          color: _partialNextDueDate != null
+                                              ? AppColors.text
+                                              : AppColors.secondaryText,
+                                        ),
+                                      ),
+                                      if (_partialNextDueDate != null)
+                                        TextButton(
+                                          onPressed: () {
+                                            setState(() {
+                                              _partialNextDueDate = null;
+                                            });
+                                          },
+                                          style: TextButton.styleFrom(
+                                            minimumSize: const Size(44.0, 36.0),
+                                            padding: const EdgeInsets.symmetric(horizontal: 8.0),
+                                          ),
+                                          child: Text(
+                                            'مش دلوقتي',
+                                            style: TextStyle(
+                                              fontFamily: AppTheme.fontFamily,
+                                              fontSize: 13.0,
+                                              color: AppColors.secondaryText,
+                                            ),
+                                          ),
+                                        )
+                                      else
+                                        Icon(
+                                          Icons.calendar_today_outlined,
+                                          size: 18.0,
+                                          color: AppColors.secondaryText,
+                                        ),
+                                    ],
+                                  ),
+                                ),
                               ),
                             ],
                           ],

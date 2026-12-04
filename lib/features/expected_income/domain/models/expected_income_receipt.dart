@@ -17,7 +17,7 @@ class ExpectedIncomeReceipt {
   final int id;
   final int planId;
   final DateTime dueDate; // UTC
-  final String status; // 'received' | 'partial' | 'skipped'
+  final String status; // 'received' | 'partial' | 'skipped' | 'closed'
   final int? receivedAmount; // piastres
   final DateTime? receivedAt; // UTC
   final int? transactionId;
@@ -27,6 +27,7 @@ class ExpectedIncomeReceipt {
   bool get isReceived => status == 'received';
   bool get isPartial => status == 'partial';
   bool get isSkipped => status == 'skipped';
+  bool get isClosed => status == 'closed';
 
   /// Total received piastres across all parts, falling back to [receivedAmount] when parts are empty.
   int get totalReceivedAmount {
@@ -38,7 +39,7 @@ class ExpectedIncomeReceipt {
 
   bool isCompleteForPlan(int plannedAmount) {
     if (isSkipped) return false;
-    if (isReceived) return true;
+    if (isReceived || isClosed) return true;
     return totalReceivedAmount >= plannedAmount;
   }
 
