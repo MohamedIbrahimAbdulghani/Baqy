@@ -1,5 +1,6 @@
 package com.mohamedibrahim.baqy
 
+import android.Manifest
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -7,10 +8,16 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.content.pm.ServiceInfo
 import android.media.MediaRecorder
 import android.os.Build
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
+import android.widget.Toast
 import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
 import java.io.File
 import java.io.FileOutputStream
 
@@ -34,6 +41,82 @@ class WidgetRecordingService : Service() {
 
         const val CHANNEL_ID = "baqy_widget_recording"
         const val NOTIFICATION_ID = 7819  // Arbitrary unique ID
+        const val PERMISSION_NOTIFICATION_ID = 7820
+
+        /** Checks whether microphone recording permission is granted. */
+        fun hasRecordAudioPermission(context: Context): Boolean {
+            return ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.RECORD_AUDIO
+            ) == PackageManager.PERMISSION_GRANTED
+        }
+
+        /** Ensures the widget notification channel exists. */
+        fun createNotificationChannel(context: Context) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                val channel = NotificationChannel(
+                    CHANNEL_ID,
+                    "Baqy Voice Recording",
+                    NotificationManager.IMPORTANCE_LOW
+                ).apply {
+                    description = "Used while recording from the home screen widget"
+                    setSound(null, null)
+                }
+                val manager = context.getSystemService(NotificationManager::class.java)
+                manager?.createNotificationChannel(channel)
+            }
+        }
+
+        /**
+         * Informs the user to open the app and grant microphone permission,
+         * using both a notification (if allowed) and a Toast without throwing.
+         */
+        fun showMicPermissionRequiredNotice(context: Context) {
+            val appContext = context.applicationContext
+            val message = "افتح تطبيق باقي واسمح بإذن الميكروفون للتسجيل"
+
+            try {
+                Handler(Looper.getMainLooper()).post {
+                    try {
+                        Toast.makeText(appContext, message, Toast.LENGTH_LONG).show()
+                    } catch (_: Exception) {}
+                }
+            } catch (_: Exception) {}
+
+            try {
+                val canNotify = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    ContextCompat.checkSelfPermission(
+                        appContext,
+                        Manifest.permission.POST_NOTIFICATIONS
+                    ) == PackageManager.PERMISSION_GRANTED
+                } else {
+                    true
+                }
+                if (!canNotify) return
+
+                createNotificationChannel(appContext)
+                val launchIntent = Intent(appContext, MainActivity::class.java).apply {
+                    flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                }
+                val contentPendingIntent = PendingIntent.getActivity(
+                    appContext,
+                    2,
+                    launchIntent,
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                )
+                val notification = NotificationCompat.Builder(appContext, CHANNEL_ID)
+                    .setContentTitle("باقي – مطلوب إذن الميكروفون")
+                    .setContentText("افتح التطبيق واسمح باستخدام الميكروفون للتسجيل من الويدجت")
+                    .setSmallIcon(R.drawable.ic_notification)
+                    .setContentIntent(contentPendingIntent)
+                    .setAutoCancel(true)
+                    .setSilent(true)
+                    .build()
+
+                val manager = appContext.getSystemService(NotificationManager::class.java)
+                manager?.notify(PERMISSION_NOTIFICATION_ID, notification)
+            } catch (_: Exception) {}
+        }
 
         /** Shared prefs key – mirrors what PendingRecordingStorage in Flutter writes */
         const val PENDING_AUDIO_PREFS = "baqy_widget_prefs"
@@ -73,7 +156,7 @@ class WidgetRecordingService : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        createNotificationChannel()
+        createNotificationChannel(this)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -96,10 +179,45 @@ class WidgetRecordingService : Service() {
         // If already recording (service restarted), ignore.
         if (mediaRecorder != null) return
 
-        val file = createOutputFile() ?: run { stopSelf(); return }
+        // Check RECORD_AUDIO permission BEFORE calling startForeground() (required on Android 14+)
+        if (!hasRecordAudioPermission(this)) {
+            BaqyVoiceWidget.updateAll(this, isRecording = false)
+            showMicPermissionRequiredNotice(this)
+            stopSelf()
+            return
+        }
+
+        val file = createOutputFile() ?: run {
+            BaqyVoiceWidget.updateAll(this, isRecording = false)
+            stopSelf()
+            return
+        }
         outputFile = file
 
-        startForeground(NOTIFICATION_ID, buildRecordingNotification())
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                startForeground(
+                    NOTIFICATION_ID,
+                    buildRecordingNotification(),
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+                )
+            } else {
+                startForeground(NOTIFICATION_ID, buildRecordingNotification())
+            }
+        } catch (se: SecurityException) {
+            BaqyVoiceWidget.updateAll(this, isRecording = false)
+            showMicPermissionRequiredNotice(this)
+            outputFile?.delete()
+            outputFile = null
+            stopSelf()
+            return
+        } catch (_: Exception) {
+            BaqyVoiceWidget.updateAll(this, isRecording = false)
+            outputFile?.delete()
+            outputFile = null
+            stopSelf()
+            return
+        }
 
         try {
             @Suppress("DEPRECATION")
@@ -127,6 +245,8 @@ class WidgetRecordingService : Service() {
             releaseRecorder()
             outputFile?.delete()
             outputFile = null
+            BaqyVoiceWidget.updateAll(this, isRecording = false)
+            stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf()
         }
     }
@@ -225,21 +345,6 @@ class WidgetRecordingService : Service() {
     }
 
     // ─── Notification ─────────────────────────────────────────────────────────
-
-    private fun createNotificationChannel() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val channel = NotificationChannel(
-                CHANNEL_ID,
-                "Baqy Voice Recording",
-                NotificationManager.IMPORTANCE_LOW
-            ).apply {
-                description = "Used while recording from the home screen widget"
-                setSound(null, null)
-            }
-            val manager = getSystemService(NotificationManager::class.java)
-            manager?.createNotificationChannel(channel)
-        }
-    }
 
     private fun buildRecordingNotification(): Notification {
         val stopIntent = Intent(this, WidgetRecordingService::class.java).apply {

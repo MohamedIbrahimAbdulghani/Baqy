@@ -25,33 +25,14 @@ void main() {
     test('Default categories are seeded once on creation', () async {
       final categories = await repository.getCategories();
 
-      expect(categories.length, equals(23));
+      expect(
+        categories.length,
+        equals(AppDatabase.defaultCategoryDefinitions.length),
+      );
 
-      final expectedNames = [
-        'أكل',
-        'مشروبات وكافيهات',
-        'سوبر ماركت',
-        'مواصلات',
-        'سيارة',
-        'ملابس',
-        'إلكترونيات',
-        'بيت وأثاث',
-        'إيجار',
-        'فواتير واتصالات',
-        'اشتراكات',
-        'صحة',
-        'عناية شخصية',
-        'تعليم',
-        'ترفيه',
-        'سفر',
-        'أطفال',
-        'حيوانات أليفة',
-        'هدايا ومناسبات',
-        'صدقات',
-        'استثمار وادخار',
-        'ديون وأقساط',
-        'أخرى',
-      ];
+      final expectedNames = AppDatabase.defaultCategoryDefinitions
+          .map((d) => d.name)
+          .toList();
 
       for (final name in expectedNames) {
         final cat = categories.firstWhere((c) => c.name == name);

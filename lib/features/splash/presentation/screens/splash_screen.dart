@@ -138,7 +138,9 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
                 ref.read(activeUserIdProvider.notifier).setUserId(e.accountId);
               } catch (_) {
                 await newDb?.close();
-                debugPrint('[KEY_RECOVERY_ERROR] Restore failed');
+                if (kDebugMode) {
+                  debugPrint('[KEY_RECOVERY_ERROR] Restore failed');
+                }
                 rethrow;
               }
             },
@@ -157,7 +159,9 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
         }
         return;
       } catch (e, stack) {
-        debugPrint('[AUTH_ERROR] SplashScreen failed to open account DB: $e\n$stack');
+        if (kDebugMode) {
+          debugPrint('[AUTH_ERROR] SplashScreen failed to open account DB: $e\n$stack');
+        }
       }
 
       if (mounted) {

@@ -12,6 +12,7 @@ import '../../domain/utils/expected_income_calculator.dart';
 enum AppointmentsSection {
   subscriptions,
   expectedIncome,
+  gamaeya,
 }
 
 class AppointmentsSectionNotifier extends Notifier<AppointmentsSection> {

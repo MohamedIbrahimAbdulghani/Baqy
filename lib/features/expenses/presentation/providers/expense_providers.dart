@@ -13,8 +13,10 @@ import '../../../../core/database/app_database.dart';
 import '../../../../core/services/notification_service.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/arabic_date_helper.dart';
+import '../../../../core/utils/cairo_time_helper.dart';
 import '../../../../core/utils/category_matcher.dart';
 import '../../../../core/utils/goal_icon_helper.dart';
+import '../../../../core/widgets/insufficient_balance_dialog.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../data/repositories/expense_repository_impl.dart';
 import '../../data/services/audio_recording_service.dart';
@@ -32,6 +34,7 @@ import '../widgets/voice_expense_review_sheet.dart';
 import '../../../goals/data/repositories/goal_repository_impl.dart';
 import '../../../goals/domain/parser/egyptian_goal_parser.dart';
 import '../../../goals/presentation/providers/goal_providers.dart';
+import '../../../gamaeya/presentation/providers/gamaeya_providers.dart';
 import '../../domain/usecases/add_category_usecase.dart';
 import '../../domain/usecases/add_expense_usecase.dart';
 import '../../domain/usecases/archive_category_usecase.dart';
@@ -187,7 +190,8 @@ final updateCategoryUseCaseProvider = Provider<UpdateCategoryUseCase>((ref) {
 
 final addExpenseUseCaseProvider = Provider<AddExpenseUseCase>((ref) {
   final repo = ref.watch(expenseRepositoryProvider);
-  return AddExpenseUseCase(repo);
+  final gamaeyaRepo = ref.watch(gamaeyaRepositoryProvider);
+  return AddExpenseUseCase(repo, gamaeyaRepo);
 });
 
 final updateTransactionUseCaseProvider = Provider<UpdateTransactionUseCase>((
@@ -856,7 +860,9 @@ class VoiceRecordingNotifier extends Notifier<bool> {
           }
         }
       } catch (e) {
-        debugPrint('[VOICE_CANCEL] Error deleting audio file: $e');
+        if (kDebugMode) {
+          debugPrint('[VOICE_CANCEL] Error deleting audio file: $e');
+        }
       }
     }
 
@@ -1199,6 +1205,17 @@ class VoiceRecordingNotifier extends Notifier<bool> {
 
     final saveSw = Stopwatch()..start();
     if (isFromShortcut && isClear) {
+      final safeCtx =
+          (activeContext != null && activeContext.mounted) ? activeContext : null;
+      final hasBalance = await _checkVoiceBalanceOrNotify(
+        expenses: result.operations,
+        // ignore: use_build_context_synchronously
+        context: safeCtx,
+      );
+      if (!hasBalance) {
+        await _deleteAudioAfterSuccess(audioPath);
+        return;
+      }
       // Shortcut / widget auto-save: persist through repository, delete audio, show undo snackbar
       final insertedIds = await _saveExpenses(
         expenses: result.operations,
@@ -1232,6 +1249,17 @@ class VoiceRecordingNotifier extends Notifier<bool> {
       }
     } else if (isClear &&
         (skipReview || activeContext == null || !activeContext.mounted)) {
+      final safeCtx =
+          (activeContext != null && activeContext.mounted) ? activeContext : null;
+      final hasBalance = await _checkVoiceBalanceOrNotify(
+        expenses: result.operations,
+        // ignore: use_build_context_synchronously
+        context: safeCtx,
+      );
+      if (!hasBalance) {
+        await _deleteAudioAfterSuccess(audioPath);
+        return;
+      }
       await _saveExpenses(expenses: result.operations, categories: categories);
       await _deleteAudioAfterSuccess(audioPath);
     } else if (activeContext != null && activeContext.mounted) {
@@ -1445,6 +1473,44 @@ class VoiceRecordingNotifier extends Notifier<bool> {
     }
 
     return '$cTrim $nTrim';
+  }
+
+  Future<bool> _checkVoiceBalanceOrNotify({
+    required List<ParsedExpense> expenses,
+    BuildContext? context,
+  }) async {
+    final totalRequestedPiastres = expenses.fold<int>(
+      0,
+      (sum, exp) => sum + ((exp.amount != null && exp.amount! > 0) ? exp.amountInPiastres : 0),
+    );
+    if (totalRequestedPiastres <= 0) return true;
+
+    final nowCairo = CairoTimeHelper.toCairo(DateTime.now());
+    final currentYm = ArabicDateHelper.formatYearMonthKey(
+      nowCairo.year,
+      nowCairo.month,
+    );
+    final monthRemaining =
+        await ref.read(getMonthRemainingUseCaseProvider)(currentYm);
+    if (totalRequestedPiastres <= monthRemaining.remaining) {
+      return true;
+    }
+
+    if (context != null && context.mounted) {
+      await InsufficientBalanceDialog.show(
+        context: context,
+        requestedPiastres: totalRequestedPiastres,
+        availablePiastres: monthRemaining.remaining,
+      );
+    } else {
+      try {
+        await NotificationService.instance.showExpenseNotSavedNotification(
+          title: 'باقي',
+          body: 'لم يتم حفظ المصروف، افتح التطبيق للمراجعة',
+        );
+      } catch (_) {}
+    }
+    return false;
   }
 
   Future<List<int>> _saveExpenses({

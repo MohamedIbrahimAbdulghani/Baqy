@@ -360,6 +360,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                       remainingPiastres: remaining.remaining,
                       spentPiastres: remaining.expenses,
                       monthMoneyPiastres: remaining.monthMoney,
+                      budgetPiastres: remaining.budget,
                       savedPiastres: remaining.goalSavings,
                       year: year,
                       month: month,

@@ -426,6 +426,89 @@ void main() {
         expect((catNameCell as TextCellValue).value.text, equals('أكل'));
       },
     );
+
+    test(
+      'Formats large Excel numbers with #,##0 commas and English digits in header',
+      () {
+        final largeData = MonthExportData(
+          yearMonth: '2026-12',
+          monthTitle: 'ديسمبر ٢٠٢٦',
+          expenses: 100000 * 100,
+          income: 50000 * 100,
+          budget: 100000 * 100,
+          remaining: 50000 * 100,
+          operationsCount: 1200,
+          createdAt: DateTime(2026, 12, 2, 10, 30),
+          categories: const [
+            MonthExportCategory(
+              categoryId: 1,
+              name: 'أكل',
+              colorHex: '#4E8B7A',
+              totalAmount: 100000 * 100,
+              transactionCount: 1200,
+              percentage: 100.0,
+            ),
+          ],
+          dailyExpenses: [
+            MonthExportDay(
+              dayNumber: 2,
+              dayName: 'الأربعاء',
+              date: DateTime(2026, 12, 2),
+              totalAmount: 100000 * 100,
+            ),
+          ],
+          transactions: [
+            MonthExportTransaction(
+              id: 1,
+              dateText: '٢٠٢٦/١٢/٠٢',
+              dayName: 'الأربعاء',
+              timeText: '١٠:٣٠ ص',
+              categoryName: 'أكل',
+              categoryColorHex: '#4E8B7A',
+              description: 'تجهيزات',
+              typeText: 'مصروف',
+              kind: 'expense',
+              amount: 100000 * 100,
+              createdAt: DateTime(2026, 12, 2, 10, 30),
+            ),
+          ],
+        );
+
+        final excelBytes = ExcelExportService.generate(
+          data: largeData,
+          labels: testArabicLabels,
+        );
+        final excel = Excel.decodeBytes(excelBytes);
+        final summarySheet = excel.tables['ملخص']!;
+        final opsSheet = excel.tables['العمليات']!;
+
+        final subtitleText =
+            (summarySheet.rows[1][0]?.value as TextCellValue).value.text ?? '';
+        expect(subtitleText, contains('1,200'));
+        expect(subtitleText, contains('100,000'));
+        expect(RegExp(r'[٠-٩]').hasMatch(subtitleText), isFalse);
+
+        // Numeric KPI & transaction cells have #,##0 display format
+        expect(
+          summarySheet.rows[4][0]?.cellStyle?.numberFormat,
+          equals(NumFormat.standard_3),
+        );
+        expect(
+          opsSheet.rows[2][6]?.cellStyle?.numberFormat,
+          equals(NumFormat.standard_3),
+        );
+
+        // Date & time converted to English digits
+        expect(
+          (opsSheet.rows[2][0]?.value as TextCellValue).value.text,
+          equals('2026-12-02'),
+        );
+        expect(
+          (opsSheet.rows[2][2]?.value as TextCellValue).value.text,
+          equals('10:30 ص'),
+        );
+      },
+    );
   });
 
   group('4. Temporary File Deletion & Privacy Tests', () {

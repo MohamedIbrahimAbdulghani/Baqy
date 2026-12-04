@@ -69,8 +69,20 @@ void main() {
       final v3Db = AppDatabase(NativeDatabase(dbFile));
 
       // Check categories: 'قهوة وكافيهات' -> 'مشروبات وكافيهات' with same id=2
+      // Note: v2->v3 seeds defaultCategoryDefinitions + keeps renamed legacy rows ('مشروبات' & 'ديون' in v6->v7)
       final cats = await v3Db.select(v3Db.categories).get();
-      expect(cats.length, equals(25), reason: 'All default categories should exist');
+      expect(
+        cats.length,
+        equals(AppDatabase.defaultCategoryDefinitions.length + 2),
+        reason: 'All default categories should exist',
+      );
+      for (final def in AppDatabase.defaultCategoryDefinitions) {
+        expect(
+          cats.any((c) => c.name == def.name),
+          isTrue,
+          reason: 'Default category ${def.name} must exist after migration',
+        );
+      }
 
       final coffeeCat = cats.firstWhere((c) => c.id == 2);
       expect(coffeeCat.name, equals('مشروبات وكافيهات'));
@@ -105,7 +117,11 @@ void main() {
       // 3. Test Idempotency: Open the same database again
       final v3DbAgain = AppDatabase(NativeDatabase(dbFile));
       final catsAgain = await v3DbAgain.select(v3DbAgain.categories).get();
-      expect(catsAgain.length, equals(25), reason: 'Re-opening must not duplicate categories');
+      expect(
+        catsAgain.length,
+        equals(cats.length),
+        reason: 'Re-opening must not duplicate categories',
+      );
 
       final txsAgain = await v3DbAgain.select(v3DbAgain.transactions).get();
       expect(txsAgain.length, equals(3), reason: 'Re-opening must not duplicate or lose transactions');

@@ -9,6 +9,8 @@ import '../../features/debts/domain/models/debt_item.dart';
 import '../../features/expected_income/domain/models/expected_income_plan.dart';
 import '../../features/expected_income/domain/models/expected_income_receipt.dart';
 import '../../features/expected_income/domain/utils/expected_income_calculator.dart';
+import '../../features/gamaeya/domain/models/gamaeya_item.dart';
+import '../../features/gamaeya/domain/utils/gamaeya_notification_calculator.dart';
 import '../../features/reminders/domain/models/reminder_item.dart';
 import '../../features/reminders/domain/utils/reminder_date_calculator.dart';
 import '../utils/number_formatter.dart';
@@ -84,7 +86,7 @@ class NotificationService {
     await _notificationsPlugin.initialize(
       initSettings,
       onDidReceiveNotificationResponse: (NotificationResponse response) {
-        if (response.payload == 'reminders') {
+        if (response.payload == 'reminders' || response.payload == 'gamaeya') {
           if (onSelectTab != null) {
             onSelectTab!(2);
           } else {
@@ -105,9 +107,10 @@ class NotificationService {
       final launchDetails = await _notificationsPlugin
           .getNotificationAppLaunchDetails();
       if (launchDetails != null && launchDetails.didNotificationLaunchApp) {
-        if (launchDetails.notificationResponse?.payload == 'reminders') {
+        final payload = launchDetails.notificationResponse?.payload;
+        if (payload == 'reminders' || payload == 'gamaeya') {
           pendingTabSelection = 2;
-        } else if (launchDetails.notificationResponse?.payload == 'debts') {
+        } else if (payload == 'debts') {
           pendingTabSelection = 3;
         }
       }
@@ -376,7 +379,9 @@ class NotificationService {
       cairoLocation = tz.getLocation('Africa/Cairo');
     } catch (e) {
       if (kDebugMode) {
-        debugPrint('[NOTIFICATION] Timezone not available for scheduling debts: $e');
+        debugPrint(
+          '[NOTIFICATION] Timezone not available for scheduling debts: $e',
+        );
       }
       return;
     }
@@ -410,12 +415,13 @@ class NotificationService {
           'debt_catchup_sent_${debt.id}_${dueDate.year}_${dueDate.month}_${dueDate.day}';
       final alreadySentCatchup = prefs?.getBool(catchupKey) ?? false;
 
-      final notifMoment = ReminderDateCalculator.calculateDebtNotificationMoment(
-        dueDate: dueDate,
-        leadDays: debt.leadDays,
-        now: nowDateTime,
-        allowCatchupToday: !alreadySentCatchup,
-      );
+      final notifMoment =
+          ReminderDateCalculator.calculateDebtNotificationMoment(
+            dueDate: dueDate,
+            leadDays: debt.leadDays,
+            now: nowDateTime,
+            allowCatchupToday: !alreadySentCatchup,
+          );
 
       if (notifMoment == null) {
         try {
@@ -425,7 +431,8 @@ class NotificationService {
         continue;
       }
 
-      if (notifMoment.difference(nowDateTime).inSeconds <= 10 && prefs != null) {
+      if (notifMoment.difference(nowDateTime).inSeconds <= 10 &&
+          prefs != null) {
         await prefs.setBool(catchupKey, true);
       }
 
@@ -630,10 +637,7 @@ class NotificationService {
         showWhen: true,
         enableVibration: true,
         playSound: true,
-        styleInformation: BigTextStyleInformation(
-          body,
-          contentTitle: title,
-        ),
+        styleInformation: BigTextStyleInformation(body, contentTitle: title),
       );
 
       const iosDetails = DarwinNotificationDetails(
@@ -684,6 +688,152 @@ class NotificationService {
     }
   }
 
+  /// Notification ID offset for Gamaeya payout reminders (400000 + gamaeya.id).
+  static int gamaeyaNotificationId(int gamaeyaId) => 400000 + gamaeyaId;
+
+  /// Cancels scheduled notification for a specific Gamaeya ID.
+  Future<void> cancelGamaeyaNotification(int gamaeyaId) async {
+    try {
+      await _notificationsPlugin.cancel(gamaeyaNotificationId(gamaeyaId));
+    } catch (_) {}
+  }
+
+  /// Reschedules local notifications for Gamaeya payout turns.
+  /// Uses ONLY the Gamaeya name in the notification text (no amounts or sensitive details).
+  Future<void> rescheduleGamaeyas(List<GamaeyaItem> gamaeyas) async {
+    final scheduledDetails = <({int id, DateTime dateTime})>[];
+    tz.Location cairoLocation;
+    try {
+      tz.initializeTimeZones();
+      cairoLocation = tz.getLocation('Africa/Cairo');
+    } catch (_) {
+      return;
+    }
+
+    final nowInCairo = tz.TZDateTime.now(cairoLocation);
+    final nowDateTime = DateTime(
+      nowInCairo.year,
+      nowInCairo.month,
+      nowInCairo.day,
+      nowInCairo.hour,
+      nowInCairo.minute,
+      nowInCairo.second,
+    );
+
+    SharedPreferences? prefs;
+    try {
+      prefs = await SharedPreferences.getInstance();
+    } catch (_) {}
+
+    for (final gamaeya in gamaeyas) {
+      final notifId = gamaeyaNotificationId(gamaeya.id);
+      if (gamaeya.isCancelled || gamaeya.hasReceivedPayout || !gamaeya.reminderEnabled) {
+        try {
+          await _notificationsPlugin.cancel(notifId);
+        } catch (_) {}
+        continue;
+      }
+
+      final dueDate = gamaeya.payoutDueDate;
+      final catchupKey =
+          'gamaeya_payout_catchup_${gamaeya.id}_${dueDate.year}_${dueDate.month}_${dueDate.day}';
+      final alreadySentCatchup = prefs?.getBool(catchupKey) ?? false;
+
+      final moment =
+          GamaeyaNotificationCalculator.calculatePayoutNotificationMoment(
+            gamaeya: gamaeya,
+            now: nowDateTime,
+            allowCatchupToday: !alreadySentCatchup,
+          );
+
+      if (moment == null) {
+        try {
+          await _notificationsPlugin.cancel(notifId);
+        } catch (_) {}
+        continue;
+      }
+
+      if (moment.difference(nowDateTime).inSeconds <= 10 && prefs != null) {
+        await prefs.setBool(catchupKey, true);
+      }
+
+      final tzMoment = tz.TZDateTime(
+        cairoLocation,
+        moment.year,
+        moment.month,
+        moment.day,
+        moment.hour,
+        moment.minute,
+        moment.second,
+      );
+
+      // Strictly name-based — no amounts or sensitive details.
+      const String title = 'Baqy';
+      final String body = 'موعد قبض جمعية ${gamaeya.name}';
+
+      final androidDetails = AndroidNotificationDetails(
+        remindersChannelId,
+        remindersChannelName,
+        channelDescription: remindersChannelDescription,
+        importance: Importance.high,
+        priority: Priority.high,
+        icon: '@mipmap/ic_launcher',
+        largeIcon: const DrawableResourceAndroidBitmap('@mipmap/ic_launcher'),
+        color: const Color(0xFF2F6B5A),
+        showWhen: true,
+        enableVibration: true,
+        playSound: true,
+        styleInformation: BigTextStyleInformation(body, contentTitle: title),
+      );
+
+      const iosDetails = DarwinNotificationDetails(
+        presentAlert: true,
+        presentBadge: true,
+        presentSound: true,
+      );
+
+      try {
+        await _notificationsPlugin.zonedSchedule(
+          notifId,
+          title,
+          body,
+          tzMoment,
+          NotificationDetails(android: androidDetails, iOS: iosDetails),
+          androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+          uiLocalNotificationDateInterpretation:
+              UILocalNotificationDateInterpretation.absoluteTime,
+          payload: 'gamaeya',
+        );
+        scheduledDetails.add((id: gamaeya.id, dateTime: moment));
+      } catch (_) {
+        try {
+          await _notificationsPlugin.zonedSchedule(
+            notifId,
+            title,
+            body,
+            tzMoment,
+            NotificationDetails(android: androidDetails, iOS: iosDetails),
+            androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+            uiLocalNotificationDateInterpretation:
+                UILocalNotificationDateInterpretation.absoluteTime,
+            payload: 'gamaeya',
+          );
+          scheduledDetails.add((id: gamaeya.id, dateTime: moment));
+        } catch (_) {}
+      }
+    }
+
+    if (kDebugMode) {
+      final count = scheduledDetails.length;
+      final detailsStr = scheduledDetails
+          .map((e) => 'id: ${e.id}, date: ${e.dateTime.toString()}')
+          .join('; ');
+      debugPrint(
+        '[GAMAEYA] Scheduled $count notifications${count > 0 ? ': [$detailsStr]' : ''}',
+      );
+    }
+  }
+
   /// Dispatches an immediate local push notification warning that remaining budget is low.
   Future<void> showBudgetWarningNotification({
     double? totalBudget,
@@ -697,8 +847,8 @@ class NotificationService {
 
     final String bodyText = (remainingAmount != null && totalBudget != null)
         ? (remainingAmount <= 0
-            ? 'وصلت لميزانية الشهر بالكامل (${NumberFormatter.formatCurrency(totalBudget.toInt())} جنيه).'
-            : 'باقي لك ${NumberFormatter.formatCurrency(remainingAmount.toInt())} جنيه من أصل ${NumberFormatter.formatCurrency(totalBudget.toInt())} جنيه في الميزانية. قربت تخلص مصاريف الشهر ده!')
+              ? 'وصلت لميزانية الشهر بالكامل (${NumberFormatter.formatCurrency(totalBudget.toInt())} جنيه).'
+              : 'باقي لك ${NumberFormatter.formatCurrency(remainingAmount.toInt())} جنيه من أصل ${NumberFormatter.formatCurrency(totalBudget.toInt())} جنيه في الميزانية. قربت تخلص مصاريف الشهر ده!')
         : 'خد بالك انت قربت تخلص مصاريف الشهر ده';
 
     final AndroidNotificationDetails androidDetails =
@@ -744,25 +894,23 @@ class NotificationService {
     );
   }
 
-  /// Displays an instant confirmation notification when an expense is recorded via the home screen widget.
-  /// Automatically disappears after 5 seconds as requested.
-  Future<void> showExpenseRecordedNotification({
-    required String title,
-    required String body,
-  }) async {
-    final AndroidNotificationDetails androidDetails = AndroidNotificationDetails(
-      'expense_recording_channel',
-      'تسجيل المصاريف',
-      channelDescription: 'إشعارات تأكيد تسجيل المصاريف بالصوت من الودجت',
-      importance: Importance.high,
-      priority: Priority.high,
-      icon: '@mipmap/ic_launcher',
-      color: const Color(0xFF2F6B5A),
-      showWhen: true,
-      enableVibration: true,
-      playSound: true,
-      timeoutAfter: 5000,
-    );
+  NotificationDetails _expenseRecordingNotificationDetails({
+    int? timeoutAfterMs,
+  }) {
+    final AndroidNotificationDetails androidDetails =
+        AndroidNotificationDetails(
+          'expense_recording_channel',
+          'تسجيل المصاريف',
+          channelDescription: 'إشعارات تأكيد تسجيل المصاريف بالصوت من الودجت',
+          importance: Importance.high,
+          priority: Priority.high,
+          icon: '@mipmap/ic_launcher',
+          color: const Color(0xFF2F6B5A),
+          showWhen: true,
+          enableVibration: true,
+          playSound: true,
+          timeoutAfter: timeoutAfterMs,
+        );
 
     const DarwinNotificationDetails iosDetails = DarwinNotificationDetails(
       presentAlert: true,
@@ -770,9 +918,20 @@ class NotificationService {
       presentSound: true,
     );
 
-    final NotificationDetails notificationDetails = NotificationDetails(
+    return NotificationDetails(
       android: androidDetails,
       iOS: iosDetails,
+    );
+  }
+
+  /// Displays an instant confirmation notification when an expense is recorded via the home screen widget.
+  /// Automatically disappears after 5 seconds as requested.
+  Future<void> showExpenseRecordedNotification({
+    required String title,
+    required String body,
+  }) async {
+    final notificationDetails = _expenseRecordingNotificationDetails(
+      timeoutAfterMs: 5000,
     );
 
     try {
@@ -788,6 +947,25 @@ class NotificationService {
       Future.delayed(const Duration(seconds: 5), () {
         _notificationsPlugin.cancel(202).catchError((_) {});
       });
+    } catch (_) {}
+  }
+
+  /// Displays a notification when a background voice expense was not saved.
+  /// Must only receive generic text (no amounts or names).
+  Future<void> showExpenseNotSavedNotification({
+    required String title,
+    required String body,
+  }) async {
+    final notificationDetails = _expenseRecordingNotificationDetails();
+
+    try {
+      await _notificationsPlugin.show(
+        203,
+        title,
+        body,
+        notificationDetails,
+        payload: 'home',
+      );
     } catch (_) {}
   }
 }

@@ -786,7 +786,7 @@ void main() {
 
       expect(await backupRepo.hasUserData(db), isTrue);
       final snapshot = await backupRepo.exportSnapshot(db);
-      expect(snapshot.schemaVersion, equals(10));
+      expect(snapshot.schemaVersion, equals(db.schemaVersion));
       expect(snapshot.tables['expected_income_plans']!.length, equals(1));
       expect(snapshot.tables['expected_income_receipts']!.length, equals(1));
 

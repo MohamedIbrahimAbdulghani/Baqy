@@ -7,6 +7,9 @@ import '../utils/arabic_date_helper.dart';
 import '../../features/debts/domain/models/debt_item.dart';
 import '../../features/debts/presentation/screens/add_debt_screen.dart';
 import '../../features/debts/presentation/screens/debt_details_screen.dart';
+import '../../features/gamaeya/presentation/screens/add_gamaeya_screen.dart';
+import '../../features/gamaeya/presentation/screens/gamaeya_details_screen.dart';
+import '../../features/gamaeya/presentation/screens/gamaeya_list_screen.dart';
 import '../../features/expenses/domain/models/category_details_args.dart';
 import '../../features/expenses/domain/models/category_item.dart';
 import '../../features/expenses/presentation/screens/add_expense_screen.dart';
@@ -353,6 +356,33 @@ final GoRouter appRouter = GoRouter(
           key: state.pageKey,
           style: PageTransitionStyle.slideHorizontal,
           child: DebtDetailsScreen(debtId: debtId),
+        );
+      },
+    ),
+    GoRoute(
+      path: '/gamaeyas',
+      pageBuilder: (context, state) => buildSmoothPage(
+        key: state.pageKey,
+        style: PageTransitionStyle.slideHorizontal,
+        child: const GamaeyaListScreen(),
+      ),
+    ),
+    GoRoute(
+      path: '/add-gamaeya',
+      pageBuilder: (context, state) => buildSmoothPage(
+        key: state.pageKey,
+        style: PageTransitionStyle.slideUp,
+        child: const AddGamaeyaScreen(),
+      ),
+    ),
+    GoRoute(
+      path: '/gamaeya-details',
+      pageBuilder: (context, state) {
+        final gamaeyaId = state.extra as int;
+        return buildSmoothPage(
+          key: state.pageKey,
+          style: PageTransitionStyle.slideHorizontal,
+          child: GamaeyaDetailsScreen(gamaeyaId: gamaeyaId),
         );
       },
     ),

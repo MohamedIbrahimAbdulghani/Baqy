@@ -1,3 +1,5 @@
+import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 /// Service that communicates with the native Android widget channel.
@@ -36,8 +38,11 @@ class WidgetRecordingService {
 
   /// Tells the native side that Flutter finished processing the widget recording.
   static Future<void> clearWidgetPendingAudio() async {
+    if (kIsWeb || !Platform.isAndroid) return;
     try {
-      await _channel.invokeMethod<void>('clearWidgetPendingAudio');
+      await _channel
+          .invokeMethod<void>('clearWidgetPendingAudio')
+          .timeout(const Duration(seconds: 1));
     } catch (_) {}
   }
 

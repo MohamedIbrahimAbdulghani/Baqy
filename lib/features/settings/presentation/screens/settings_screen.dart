@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -98,7 +99,9 @@ class SettingsScreen extends ConsumerWidget {
         },
       );
     } catch (e) {
-      debugPrint('[SETTINGS] Error showing budget sheet: $e');
+      if (kDebugMode) {
+        debugPrint('[SETTINGS] Error showing budget sheet: $e');
+      }
     }
 
     if (savedBudgetPiastres != null) {
@@ -156,7 +159,11 @@ class SettingsScreen extends ConsumerWidget {
         if (syncController != null) {
           await syncController.handleDataReset().timeout(
             const Duration(seconds: 5),
-            onTimeout: () => debugPrint('[SETTINGS] handleDataReset timed out'),
+            onTimeout: () {
+              if (kDebugMode) {
+                debugPrint('[SETTINGS] handleDataReset timed out');
+              }
+            },
           );
         } else {
           final uid = ref.read(activeUserIdProvider);
@@ -1157,11 +1164,11 @@ class SettingsScreen extends ConsumerWidget {
                         await syncController.flush();
                       }
                     } catch (_) {}
-                    // Navigate immediately with smooth fade animation
-                    appRouter.go('/sign-in');
-                    ref.read(authControllerProvider.notifier).signOut();
+                    // Await sign-out cleanup before navigating to /sign-in
+                    await ref.read(authControllerProvider.notifier).signOut();
                     ref.read(hasAutoOpenedBudgetForMonthProvider.notifier).reset();
                     appAuthNotifier.notifyAuthChanged();
+                    appRouter.go('/sign-in');
                   },
                   borderRadius: BorderRadius.circular(16.0),
                   child: Container(

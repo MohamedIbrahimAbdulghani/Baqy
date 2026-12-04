@@ -24,7 +24,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? e]) : super(e ?? openEncryptedConnection());
 
   @override
-  int get schemaVersion => 11;
+  int get schemaVersion => 12;
 
   static const List<({String name, String icon, String color, int sortOrder})>
       defaultCategoryDefinitions = [
@@ -51,7 +51,7 @@ class AppDatabase extends _$AppDatabase {
     (name: 'استثمار وادخار', icon: 'investment', color: '#3D7A68', sortOrder: 21),
     (name: 'ديون وأقساط', icon: 'debts', color: '#C0644B', sortOrder: 22),
     (name: 'أخرى', icon: 'other', color: '#9A9488', sortOrder: 23),
-    (name: 'جمعيات', icon: 'savings', color: '#2A9D8F', sortOrder: 24),
+    (name: 'جمعيات', icon: 'gamaeya', color: '#2A9D8F', sortOrder: 24),
   ];
 
   @override
@@ -260,6 +260,9 @@ class AppDatabase extends _$AppDatabase {
           await customStatement(
             "UPDATE categories SET name = 'سفر', icon = 'travel' WHERE name = 'سفر وسياحة';",
           );
+          await customStatement(
+            "UPDATE categories SET icon = 'gamaeya' WHERE name = 'جمعيات' AND icon = 'savings';",
+          );
 
           final existingRows = await customSelect('SELECT name FROM categories;').get();
           final existingNames = existingRows.map((c) => c.read<String>('name').trim()).toSet();
@@ -378,6 +381,50 @@ class AppDatabase extends _$AppDatabase {
           }
         }
 
+        if (from < 12) {
+          if (kDebugMode) {
+            debugPrint('[DB_DEBUG] onUpgrade (v11->v12): adding payout_transaction_id and cancelled_at to gamaeyas');
+          }
+          if (await tableExists('gamaeyas')) {
+            final gamaeyaCols = await getColumns('gamaeyas');
+            if (!gamaeyaCols.contains('payout_transaction_id')) {
+              await m.addColumn(gamaeyas, gamaeyas.payoutTransactionId);
+            }
+            if (!gamaeyaCols.contains('cancelled_at')) {
+              await m.addColumn(gamaeyas, gamaeyas.cancelledAt);
+            }
+
+            if (await tableExists('transactions')) {
+              final updatedGamaeyaCols = await getColumns('gamaeyas');
+              if (updatedGamaeyaCols.contains('payout_transaction_id') &&
+                  updatedGamaeyaCols.contains('cancelled_at')) {
+                await customStatement('''
+                  UPDATE gamaeyas
+                  SET payout_transaction_id = (
+                    SELECT t.id
+                    FROM transactions t
+                    WHERE t.kind = 'income'
+                      AND t.description = ('قبض جمعية ' || gamaeyas.name)
+                    LIMIT 1
+                  )
+                  WHERE payout_transaction_id IS NULL
+                    AND (
+                      SELECT COUNT(*) FROM gamaeyas g2
+                      WHERE g2.name = gamaeyas.name
+                    ) = 1
+                    AND (
+                      SELECT COUNT(*) FROM transactions t
+                      WHERE t.kind = 'income'
+                        AND t.description = ('قبض جمعية ' || gamaeyas.name)
+                    ) = 1;
+                ''');
+              }
+            }
+          } else {
+            await m.createTable(gamaeyas);
+          }
+        }
+
         if (kDebugMode) {
           debugPrint('[DB_DEBUG] onUpgrade: finished migration successfully in ${sw.elapsedMilliseconds}ms');
         }
@@ -399,6 +446,9 @@ class AppDatabase extends _$AppDatabase {
           );
           await customStatement(
             "UPDATE categories SET name = 'سفر', icon = 'travel' WHERE name = 'سفر وسياحة';",
+          );
+          await customStatement(
+            "UPDATE categories SET icon = 'gamaeya' WHERE name = 'جمعيات' AND icon = 'savings';",
           );
 
           final existingRows = await customSelect('SELECT name FROM categories;').get();

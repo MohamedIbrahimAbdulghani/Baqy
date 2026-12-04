@@ -10,6 +10,7 @@ import '../../../expected_income/presentation/providers/expected_income_provider
 import '../../../expected_income/presentation/widgets/appointments_section_switch.dart';
 import '../../../expected_income/presentation/widgets/expected_income_view.dart';
 import '../../../expenses/presentation/providers/expense_providers.dart';
+import '../../../gamaeya/presentation/widgets/gamaeya_view.dart';
 import '../../../reminders/presentation/providers/reminder_providers.dart';
 import '../../../reminders/presentation/widgets/reminder_card.dart';
 
@@ -50,7 +51,7 @@ class AppointmentsTab extends ConsumerWidget {
                 ),
               ),
 
-              // Two-option switch: "اشتراكات | دخل متوقع"
+              // Three-option switch: "اشتراكات | دخل متوقع | جمعيات"
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 20.0),
                 child: AppointmentsSectionSwitch(
@@ -59,6 +60,7 @@ class AppointmentsTab extends ConsumerWidget {
                       l10n?.expectedIncomeSwitchSubscriptions ?? 'اشتراكات',
                   expectedIncomeLabel:
                       l10n?.expectedIncomeSwitchExpectedIncome ?? 'دخل متوقع',
+                  gamaeyaLabel: l10n?.gamaeyaTitle ?? 'جمعيات',
                   onChanged: (next) {
                     ref.read(appointmentsSectionProvider.notifier).select(next);
                   },
@@ -68,6 +70,8 @@ class AppointmentsTab extends ConsumerWidget {
 
               if (section == AppointmentsSection.expectedIncome)
                 const Expanded(child: ExpectedIncomeView())
+              else if (section == AppointmentsSection.gamaeya)
+                const Expanded(child: GamaeyaView())
               else
                 // Existing Subscriptions / Reminders List or Empty State (unchanged)
                 Expanded(

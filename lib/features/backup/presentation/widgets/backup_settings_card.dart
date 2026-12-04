@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/constants/app_colors.dart';
@@ -71,7 +72,9 @@ class _BackupSettingsCardState extends ConsumerState<BackupSettingsCard> {
         l10n?.backupSavedSuccess ?? 'تم حفظ النسخة',
       );
     } catch (e, st) {
-      debugPrint('[BACKUP_SETTINGS_ERROR] _handleSaveNow failed: $e\n$st');
+      if (kDebugMode) {
+        debugPrint('[BACKUP_SETTINGS_ERROR] _handleSaveNow failed: $e\n$st');
+      }
       _showSnackbar(
         l10n?.backupSaveFailed ?? 'مقدرتش أحفظ النسخة، جرّب تاني',
       );
@@ -134,7 +137,9 @@ class _BackupSettingsCardState extends ConsumerState<BackupSettingsCard> {
         );
       }
     } catch (e, st) {
-      debugPrint('[BACKUP_SETTINGS_RESTORE_ERROR] $e\n$st');
+      if (kDebugMode) {
+        debugPrint('[BACKUP_SETTINGS_RESTORE_ERROR] $e\n$st');
+      }
       if (mounted) {
         Navigator.of(context, rootNavigator: true).pop(); // dismiss loading
         _showSnackbar(

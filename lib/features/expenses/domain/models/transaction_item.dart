@@ -13,6 +13,8 @@ class TransactionItem {
     this.foreignAmount,
     this.foreignCurrency,
     this.category,
+    this.isGamaeyaLinked = false,
+    this.isGamaeyaPayoutLinked = false,
   });
 
   final int id;
@@ -26,6 +28,8 @@ class TransactionItem {
   final String? foreignCurrency;
   final DateTime createdAt; // UTC timestamp
   final CategoryItem? category;
+  final bool isGamaeyaLinked;
+  final bool isGamaeyaPayoutLinked;
 
   /// Whether this item represents a debt movement row (borrowed, lent, repaid, received).
   bool get isDebtMovement => kind.startsWith('debt_');
@@ -33,13 +37,24 @@ class TransactionItem {
   /// Whether this item originates from Expected Income ("دخل متوقع").
   bool get isExpectedIncome => source == 'expected_income';
 
-  /// Whether this transaction originates from debts, goals, or expected income, and therefore
-  /// cannot be edited or deleted from general expense views (Home or Month/Category Details).
+  /// Whether this item represents a Gamaeya payout received ("قبض جمعية").
+  bool get isGamaeyaPayout =>
+      isGamaeyaPayoutLinked ||
+      (kind == 'income' && description.startsWith('قبض جمعية '));
+
+  /// Whether this item belongs to Gamaeya (installment payment, payout, or category).
+  bool get isGamaeyaMovement =>
+      isGamaeyaLinked || isGamaeyaPayout || category?.name.trim() == 'جمعيات';
+
+  /// Whether this transaction originates from debts, goals, expected income, or linked gamaeya,
+  /// and therefore cannot be edited or deleted from general expense views.
   bool get isLockedFromExpenses =>
       id < 0 ||
       source == 'debt' ||
       source == 'goal' ||
       source == 'expected_income' ||
+      isGamaeyaLinked ||
+      isGamaeyaPayout ||
       kind == 'saving' ||
       isDebtMovement ||
       categoryId < 0 ||
@@ -73,6 +88,8 @@ class TransactionItem {
     String? foreignCurrency,
     DateTime? createdAt,
     CategoryItem? category,
+    bool? isGamaeyaLinked,
+    bool? isGamaeyaPayoutLinked,
   }) {
     return TransactionItem(
       id: id ?? this.id,
@@ -86,6 +103,9 @@ class TransactionItem {
       foreignCurrency: foreignCurrency ?? this.foreignCurrency,
       createdAt: createdAt ?? this.createdAt,
       category: category ?? this.category,
+      isGamaeyaLinked: isGamaeyaLinked ?? this.isGamaeyaLinked,
+      isGamaeyaPayoutLinked:
+          isGamaeyaPayoutLinked ?? this.isGamaeyaPayoutLinked,
     );
   }
 }

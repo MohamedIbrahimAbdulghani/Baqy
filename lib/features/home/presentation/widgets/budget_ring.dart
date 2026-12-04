@@ -12,6 +12,7 @@ class BudgetRing extends StatelessWidget {
     required this.remainingPiastres,
     required this.spentPiastres,
     required this.monthMoneyPiastres,
+    this.budgetPiastres,
     this.savedPiastres = 0,
     this.year,
     this.month,
@@ -22,6 +23,7 @@ class BudgetRing extends StatelessWidget {
   final int remainingPiastres;
   final int spentPiastres;
   final int monthMoneyPiastres;
+  final int? budgetPiastres;
   final int savedPiastres;
   final int? year;
   final int? month;
@@ -68,6 +70,7 @@ class BudgetRing extends StatelessWidget {
     final int remainingEgp = remainingPiastres ~/ 100;
     final int spentEgp = spentPiastres ~/ 100;
     final int monthMoneyEgp = monthMoneyPiastres ~/ 100;
+    final int displayBudgetEgp = (budgetPiastres ?? monthMoneyPiastres) ~/ 100;
 
     final bool isOverBudget = remainingEgp < 0;
 
@@ -145,8 +148,8 @@ class BudgetRing extends StatelessWidget {
                         children: [
                           Flexible(
                             child: Text(
-                              monthMoneyEgp > 0
-                                  ? '${NumberFormatter.formatCurrency(monthMoneyEgp)} جنيه'
+                              displayBudgetEgp > 0
+                                  ? '${NumberFormatter.formatCurrency(displayBudgetEgp)} جنيه'
                                   : 'غير محددة',
                               style: TextStyle(
                                 fontFamily: AppTheme.fontFamily,

@@ -12,6 +12,7 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/arabic_date_helper.dart';
 import '../../../../core/utils/category_icon_helper.dart';
 import '../../../../core/utils/number_formatter.dart';
+import '../../../../core/utils/transaction_icon_helper.dart';
 import '../../../../core/widgets/baqy_refresh.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../data/services/excel_export_service.dart';
@@ -1027,8 +1028,9 @@ class _MonthDetailsScreenState extends ConsumerState<MonthDetailsScreen> {
                           mainAxisSize: MainAxisSize.min,
                           children: dayTotals.map((item) {
                             final int amountEgp = item.totalAmount ~/ 100;
-                            final iconData = CategoryIconHelper.getIcon(
-                              item.category.icon,
+                            final iconData =
+                                TransactionIconHelper.resolveCategoryIcon(
+                              item.category,
                             );
                             final categoryColor = CategoryIconHelper.parseColor(
                               item.category.color,

@@ -22,6 +22,7 @@ import 'package:baqy/features/debts/domain/models/debt_item.dart';
 import 'package:baqy/features/expenses/data/repositories/expense_repository_impl.dart';
 import 'package:baqy/features/expenses/data/services/excel_export_service.dart';
 import 'package:baqy/features/expenses/data/services/pdf_export_service.dart';
+import 'package:baqy/features/expenses/domain/models/month_export_data.dart';
 import 'package:baqy/features/expenses/domain/usecases/build_month_export_data_usecase.dart';
 import 'package:baqy/features/expenses/presentation/providers/expense_providers.dart';
 import 'package:baqy/features/expenses/presentation/screens/month_details_screen.dart';
@@ -620,6 +621,93 @@ void main() {
       expect(extractedPdfText.contains('MONEY_SUMMARY_MARKER'), isFalse);
       expect('EXPORT_SUMMARY_MARKER'.allMatches(extractedPdfText).length, equals(1));
       expect('DEBT_MOVEMENTS_MARKER'.allMatches(extractedPdfText).length, equals(1));
+    });
+
+    test('5b. PDF export renders all amounts with commas and English digits (e.g. 100,000)', () async {
+      final exportData = MonthExportData(
+        yearMonth: '2026-12',
+        monthTitle: 'ديسمبر ٢٠٢٦',
+        expenses: 100000 * 100,
+        income: 50000 * 100,
+        budget: 200000 * 100,
+        remaining: 150000 * 100,
+        operationsCount: 1000,
+        createdAt: DateTime(2026, 12, 2, 10, 30),
+        categories: const [
+          MonthExportCategory(
+            categoryId: 1,
+            name: 'CAT_A',
+            colorHex: '#4E8B7A',
+            totalAmount: 100000 * 100,
+            transactionCount: 1000,
+            percentage: 100.0,
+          ),
+        ],
+        dailyExpenses: [
+          MonthExportDay(
+            dayNumber: 2,
+            dayName: 'WED',
+            date: DateTime(2026, 12, 2),
+            totalAmount: 100000 * 100,
+          ),
+        ],
+        transactions: [
+          MonthExportTransaction(
+            id: 1,
+            dateText: '٢٠٢٦/١٢/٠٢',
+            dayName: 'WED',
+            timeText: '١٠:٣٠',
+            categoryName: 'CAT_A',
+            categoryColorHex: '#4E8B7A',
+            description: 'ITEM_DESC',
+            typeText: 'EXP',
+            kind: 'expense',
+            amount: 100000 * 100,
+            createdAt: DateTime(2026, 12, 2, 10, 30),
+          ),
+        ],
+      );
+
+      final pdfBytes = await PdfExportService.generate(
+        data: exportData,
+        fontRegularBytes: cairoRegularBytes,
+        fontBoldBytes: cairoBoldBytes,
+        labels: const {
+          'appTitle': 'BAQY',
+          'currencyEgp': 'EGP',
+          'exportCreatedAt': 'CREATED',
+          'exportSummaryTitle': 'SUMMARY',
+          'exportTotalExpenses': 'EXPENSES',
+          'exportRemainingAmount': 'REMAINING',
+          'exportMonthBudget': 'BUDGET',
+          'exportTotalIncome': 'INCOME',
+          'exportOperationsCount': 'COUNT',
+          'exportChartCategoryExpenses': 'CAT_CHART',
+          'exportChartDailyExpenses': 'DAILY_CHART',
+          'exportChartCategoryPercentage': 'PCT_CHART',
+          'exportColCategory': 'CAT',
+          'exportColOperationsCount': 'OPS',
+          'exportColTotal': 'TOTAL',
+          'exportColPercentage': 'PCT',
+          'exportSheetOperations': 'OPS_SHEET',
+          'exportColDate': 'DATE',
+          'exportColDay': 'DAY',
+          'exportColTime': 'TIME',
+          'exportColDescription': 'DESC',
+          'exportColType': 'TYPE',
+          'exportColAmount': 'AMOUNT',
+          'exportPageOf': '{current}/{total}',
+        },
+        isArabic: true,
+      );
+
+      final text = _extractPdfText(pdfBytes);
+      expect(text, contains('100,000'));
+      expect(text, contains('200,000'));
+      expect(text, contains('150,000'));
+      expect(text, contains('1,000'));
+      expect(text, contains('EGP'));
+      expect(RegExp(r'[٠-٩]').hasMatch(text), isFalse);
     });
 
     test('6. ARB files app_ar.arb and app_en.arb contain identical keys', () {

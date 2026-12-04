@@ -103,6 +103,8 @@ class BackupRepositoryImpl implements BackupRepository {
   final BackupRemoteDataSource _remoteDataSource;
   bool _isRestoring = false;
 
+  bool get isRestoring => _isRestoring;
+
   static const List<String> userTableNames = [
     'categories',
     'transactions',
@@ -274,9 +276,11 @@ class BackupRepositoryImpl implements BackupRepository {
     BackupMeta? remoteMeta,
   }) async {
     if (_isRestoring) {
-      debugPrint(
-        '[BACKUP_REPO] restoreBackup already in progress, skipping duplicate call.',
-      );
+      if (kDebugMode) {
+        debugPrint(
+          '[BACKUP_REPO] restoreBackup already in progress, skipping duplicate call.',
+        );
+      }
       return;
     }
     _isRestoring = true;
@@ -299,7 +303,9 @@ class BackupRepositoryImpl implements BackupRepository {
 
       await restoreFromSnapshot(snapshot: snapshot, db: db);
     } catch (e, st) {
-      debugPrint('[BACKUP_REPO_ERROR] restoreBackup failed: $e\n$st');
+      if (kDebugMode) {
+        debugPrint('[BACKUP_REPO_ERROR] restoreBackup failed: $e\n$st');
+      }
       rethrow;
     } finally {
       _isRestoring = false;
@@ -603,6 +609,14 @@ class BackupRepositoryImpl implements BackupRepository {
 
   @override
   Future<void> deleteCloudBackup(String uid) async {
+    if (_isRestoring) {
+      if (kDebugMode) {
+        debugPrint(
+          '[BACKUP_REPO] Skipping deleteCloudBackup while restore is running.',
+        );
+      }
+      return;
+    }
     await _remoteDataSource.deleteBackup(uid);
   }
 

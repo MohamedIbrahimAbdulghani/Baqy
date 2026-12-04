@@ -135,6 +135,9 @@ class Gamaeyas extends Table {
   IntColumn get payoutTurn => integer()(); // 1..totalMonths
   DateTimeColumn get startDate => dateTime()();
   RealColumn get payoutAmount => real()();
+  IntColumn get payoutTransactionId =>
+      integer().nullable().references(Transactions, #id)();
+  DateTimeColumn get cancelledAt => dateTime().nullable()();
   DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
 }
 

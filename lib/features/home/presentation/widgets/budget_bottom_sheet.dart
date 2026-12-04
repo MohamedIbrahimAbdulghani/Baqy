@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../../../core/constants/app_colors.dart';
@@ -87,7 +88,9 @@ class _BudgetBottomSheetState extends State<BudgetBottomSheet> {
         Navigator.of(context).pop();
       }
     } catch (e, st) {
-      debugPrint('[BUDGET_SHEET_ERROR] Error saving budget: $e\n$st');
+      if (kDebugMode) {
+        debugPrint('[BUDGET_SHEET_ERROR] Error saving budget: $e\n$st');
+      }
       if (mounted) {
         setState(() {
           _isSaving = false;

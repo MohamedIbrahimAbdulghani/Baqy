@@ -8,6 +8,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:baqy/core/database/app_database.dart';
+import 'package:baqy/core/services/notification_service.dart';
+import 'package:baqy/core/utils/arabic_date_helper.dart';
+import 'package:baqy/core/utils/cairo_time_helper.dart';
+import 'package:baqy/features/expenses/data/repositories/expense_repository_impl.dart';
 import 'package:baqy/features/expenses/data/services/audio_recording_service.dart';
 import 'package:baqy/features/expenses/data/services/gemini_expense_parser.dart';
 import 'package:baqy/features/expenses/domain/models/category_item.dart';
@@ -41,6 +45,20 @@ class _FakeAudioRecordingService implements AudioRecordingService {
 
   @override
   Future<String?> stopRecording() async => null;
+}
+
+class _FakeVoiceNotificationService extends NotificationService {
+  _FakeVoiceNotificationService() : super.test();
+
+  final List<({String title, String body})> notSavedCalls = [];
+
+  @override
+  Future<void> showExpenseNotSavedNotification({
+    required String title,
+    required String body,
+  }) async {
+    notSavedCalls.add((title: title, body: body));
+  }
 }
 
 http.Response _utf8JsonResponse(Map<String, dynamic> body, [int status = 200]) {
@@ -530,8 +548,15 @@ void main() {
     late Directory tempDir;
     late File audioFile;
 
-    setUp(() {
+    setUp(() async {
       db = AppDatabase(NativeDatabase.memory());
+      final nowCairo = CairoTimeHelper.toCairo(DateTime.now());
+      final currentYm =
+          ArabicDateHelper.formatYearMonthKey(nowCairo.year, nowCairo.month);
+      await ExpenseRepositoryImpl(db).setMonthBudget(
+        yearMonth: currentYm,
+        amount: 1000000, // 10,000 EGP
+      );
       tempDir = Directory.systemTemp.createTempSync();
       audioFile = File('${tempDir.path}/test_voice_ui.m4a');
       audioFile.writeAsBytesSync(List.filled(200, 1));
@@ -983,7 +1008,8 @@ void main() {
                 audioFile.path,
                 context: hostContext,
                 isFromShortcut: true,
-              );
+              )
+              .timeout(const Duration(seconds: 5));
         });
         await tester.pump();
 
@@ -998,6 +1024,102 @@ void main() {
         await tester.pump(const Duration(seconds: 5));
         await tester.pumpAndSettle();
         expect(find.text('تراجع'), findsNothing);
+      },
+    );
+
+    testWidgets(
+      '13c. Shortcut auto-save shows insufficient balance dialog when budget is too low, skips save, and dismisses cleanly',
+      (tester) async {
+        final nowCairo = CairoTimeHelper.toCairo(DateTime.now());
+        final currentYm =
+            ArabicDateHelper.formatYearMonthKey(nowCairo.year, nowCairo.month);
+        await ExpenseRepositoryImpl(db).setMonthBudget(
+          yearMonth: currentYm,
+          amount: 2000, // 20 EGP < 50 EGP
+        );
+
+        final mockClient = MockClient((request) async {
+          return _utf8JsonResponse({
+            'candidates': [
+              {
+                'finishReason': 'STOP',
+                'content': {
+                  'parts': [
+                    {
+                      'text': jsonEncode({
+                        'transcript': 'قهوة بخمسين جنيه',
+                        'operations': [
+                          {
+                            'amount_egp': 50,
+                            'description': 'قهوة',
+                            'category_name': 'مشروبات وكافيهات',
+                            'is_new_category': false,
+                            'source_text': 'قهوة بخمسين جنيه',
+                            'confidence': 0.99,
+                            'needs_review': false,
+                          },
+                        ],
+                      }),
+                    },
+                  ],
+                },
+              },
+            ],
+          });
+        });
+
+        final parser = GeminiExpenseParser(
+          client: mockClient,
+          apiKey: 'test_key',
+        );
+
+        final container = ProviderContainer(
+          overrides: [
+            appDatabaseProvider.overrideWithValue(db),
+            geminiExpenseParserProvider.overrideWithValue(parser),
+            audioRecordingServiceProvider.overrideWithValue(
+              _FakeAudioRecordingService(),
+            ),
+          ],
+        );
+        addTearDown(container.dispose);
+
+        late BuildContext hostContext;
+        await tester.pumpWidget(
+          buildHost(
+            container,
+            child: Builder(
+              builder: (context) {
+                hostContext = context;
+                return const SizedBox.shrink();
+              },
+            ),
+          ),
+        );
+        await tester.pump();
+
+        late Future<void> processFuture;
+        await tester.runAsync(() async {
+          processFuture = container
+              .read(voiceRecordingProvider.notifier)
+              .processAudioFile(
+                audioFile.path,
+                context: hostContext,
+                isFromShortcut: true,
+              );
+          await Future<void>.delayed(const Duration(milliseconds: 250));
+        });
+        await tester.pumpAndSettle();
+
+        expect(find.text('المبلغ أكبر من الإجمالي المتوفر'), findsOneWidget);
+        expect(await db.select(db.transactions).get(), isEmpty);
+
+        await tester.tap(find.text('تمام، فهمت'));
+        await tester.pumpAndSettle();
+        await tester.runAsync(
+          () => processFuture.timeout(const Duration(seconds: 5)),
+        );
+        expect(find.text('المبلغ أكبر من الإجمالي المتوفر'), findsNothing);
       },
     );
 
@@ -1074,7 +1196,8 @@ void main() {
                 audioFile.path,
                 context: hostContext,
                 isFromShortcut: true,
-              );
+              )
+              .timeout(const Duration(seconds: 5));
         });
         await tester.pump();
 
@@ -1085,6 +1208,186 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text('تراجع'), findsNothing);
+      },
+    );
+
+    testWidgets(
+      '13c. Shortcut auto-save shows insufficient balance dialog when budget is too low, skips save, and dismisses cleanly',
+      (tester) async {
+        final nowCairo = CairoTimeHelper.toCairo(DateTime.now());
+        final currentYm =
+            ArabicDateHelper.formatYearMonthKey(nowCairo.year, nowCairo.month);
+        await ExpenseRepositoryImpl(db).setMonthBudget(
+          yearMonth: currentYm,
+          amount: 2000, // 20 EGP < 50 EGP
+        );
+
+        final mockClient = MockClient((request) async {
+          return _utf8JsonResponse({
+            'candidates': [
+              {
+                'finishReason': 'STOP',
+                'content': {
+                  'parts': [
+                    {
+                      'text': jsonEncode({
+                        'transcript': 'قهوة بخمسين جنيه',
+                        'operations': [
+                          {
+                            'amount_egp': 50,
+                            'description': 'قهوة',
+                            'category_name': 'مشروبات وكافيهات',
+                            'is_new_category': false,
+                            'source_text': 'قهوة بخمسين جنيه',
+                            'confidence': 0.99,
+                            'needs_review': false,
+                          },
+                        ],
+                      }),
+                    },
+                  ],
+                },
+              },
+            ],
+          });
+        });
+
+        final parser = GeminiExpenseParser(
+          client: mockClient,
+          apiKey: 'test_key',
+        );
+
+        final container = ProviderContainer(
+          overrides: [
+            appDatabaseProvider.overrideWithValue(db),
+            geminiExpenseParserProvider.overrideWithValue(parser),
+            audioRecordingServiceProvider.overrideWithValue(
+              _FakeAudioRecordingService(),
+            ),
+          ],
+        );
+        addTearDown(container.dispose);
+
+        late BuildContext hostContext;
+        await tester.pumpWidget(
+          buildHost(
+            container,
+            child: Builder(
+              builder: (context) {
+                hostContext = context;
+                return const SizedBox.shrink();
+              },
+            ),
+          ),
+        );
+        await tester.pump();
+
+        late Future<void> processFuture;
+        await tester.runAsync(() async {
+          processFuture = container
+              .read(voiceRecordingProvider.notifier)
+              .processAudioFile(
+                audioFile.path,
+                context: hostContext,
+                isFromShortcut: true,
+              );
+          await Future<void>.delayed(const Duration(milliseconds: 250));
+        });
+        await tester.pumpAndSettle();
+
+        expect(find.text('المبلغ أكبر من الإجمالي المتوفر'), findsOneWidget);
+        expect(await db.select(db.transactions).get(), isEmpty);
+
+        await tester.tap(find.text('تمام، فهمت'));
+        await tester.pumpAndSettle();
+        await tester.runAsync(
+          () => processFuture.timeout(const Duration(seconds: 5)),
+        );
+        expect(find.text('المبلغ أكبر من الإجمالي المتوفر'), findsNothing);
+      },
+    );
+
+    testWidgets(
+      '13d. Background auto-save without context sends generic notification without amount or name when save is skipped',
+      (tester) async {
+        final fakeNotif = _FakeVoiceNotificationService();
+        NotificationService.testInstance = fakeNotif;
+        addTearDown(() {
+          NotificationService.testInstance = NotificationService.test();
+        });
+
+        final nowCairo = CairoTimeHelper.toCairo(DateTime.now());
+        final currentYm =
+            ArabicDateHelper.formatYearMonthKey(nowCairo.year, nowCairo.month);
+        await ExpenseRepositoryImpl(db).setMonthBudget(
+          yearMonth: currentYm,
+          amount: 2000, // 20 EGP < 50 EGP
+        );
+
+        final mockClient = MockClient((request) async {
+          return _utf8JsonResponse({
+            'candidates': [
+              {
+                'finishReason': 'STOP',
+                'content': {
+                  'parts': [
+                    {
+                      'text': jsonEncode({
+                        'transcript': 'قهوة بخمسين جنيه',
+                        'operations': [
+                          {
+                            'amount_egp': 50,
+                            'description': 'قهوة',
+                            'category_name': 'مشروبات وكافيهات',
+                            'is_new_category': false,
+                            'source_text': 'قهوة بخمسين جنيه',
+                            'confidence': 0.99,
+                            'needs_review': false,
+                          },
+                        ],
+                      }),
+                    },
+                  ],
+                },
+              },
+            ],
+          });
+        });
+
+        final parser = GeminiExpenseParser(
+          client: mockClient,
+          apiKey: 'test_key',
+        );
+
+        final container = ProviderContainer(
+          overrides: [
+            appDatabaseProvider.overrideWithValue(db),
+            geminiExpenseParserProvider.overrideWithValue(parser),
+            audioRecordingServiceProvider.overrideWithValue(
+              _FakeAudioRecordingService(),
+            ),
+          ],
+        );
+        addTearDown(container.dispose);
+
+        await tester.runAsync(() async {
+          await container
+              .read(voiceRecordingProvider.notifier)
+              .processAudioFile(
+                audioFile.path,
+                context: null,
+                isFromShortcut: true,
+              )
+              .timeout(const Duration(seconds: 5));
+        });
+
+        expect(await db.select(db.transactions).get(), isEmpty);
+        expect(fakeNotif.notSavedCalls.length, equals(1));
+        final notif = fakeNotif.notSavedCalls.single;
+        expect(notif.body, contains('لم يتم حفظ المصروف'));
+        expect(notif.body, contains('افتح التطبيق'));
+        expect(RegExp(r'\d').hasMatch(notif.body), isFalse);
+        expect(notif.body, isNot(contains('قهوة')));
       },
     );
 

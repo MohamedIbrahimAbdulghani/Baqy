@@ -97,6 +97,12 @@ class BaqyVoiceWidget : AppWidgetProvider() {
             val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             val isRecording = prefs.getBoolean(KEY_IS_RECORDING, false)
 
+            if (!isRecording && !WidgetRecordingService.hasRecordAudioPermission(context)) {
+                updateAll(context, isRecording = false)
+                WidgetRecordingService.showMicPermissionRequiredNotice(context)
+                return
+            }
+
             val serviceIntent = Intent(context, WidgetRecordingService::class.java).apply {
                 action = if (isRecording) {
                     WidgetRecordingService.ACTION_STOP
@@ -105,10 +111,14 @@ class BaqyVoiceWidget : AppWidgetProvider() {
                 }
             }
 
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                context.startForegroundService(serviceIntent)
-            } else {
-                context.startService(serviceIntent)
+            try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    context.startForegroundService(serviceIntent)
+                } else {
+                    context.startService(serviceIntent)
+                }
+            } catch (_: Exception) {
+                updateAll(context, isRecording = false)
             }
         }
     }

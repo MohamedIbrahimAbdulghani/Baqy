@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:baqy/core/database/app_database.dart';
 import 'package:baqy/features/backup/data/datasources/backup_remote_data_source.dart';
 import 'package:baqy/features/backup/data/repositories/backup_repository_impl.dart';
+import 'package:baqy/features/backup/domain/exceptions/backup_exceptions.dart';
 import 'package:baqy/features/backup/domain/models/backup_meta.dart';
 import 'package:baqy/features/backup/domain/models/backup_snapshot.dart';
 
@@ -336,7 +337,7 @@ void main() {
 
       final gamaeyat = cats.where((c) => c.name == 'جمعيات').toList();
       expect(gamaeyat.length, equals(1));
-      expect(gamaeyat.first.icon, equals('savings'));
+      expect(gamaeyat.first.icon, equals('gamaeya'));
       expect(gamaeyat.first.isDefault, isTrue);
       expect(gamaeyat.first.sortOrder, equals(24));
 
@@ -384,6 +385,303 @@ void main() {
       expect((await db.select(db.categories).get()).length, equals(24));
 
       await db.close();
+    });
+
+    test('6. Migration 11 -> 12 keeps every row and backfills only unambiguous payout links', () async {
+      final db = AppDatabase(
+        NativeDatabase.memory(
+          setup: (rawDb) {
+            rawDb.execute('''
+              CREATE TABLE categories (
+                id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL,
+                icon TEXT NOT NULL,
+                color TEXT NOT NULL,
+                is_default INTEGER NOT NULL DEFAULT 0,
+                is_archived INTEGER NOT NULL DEFAULT 0,
+                sort_order INTEGER NOT NULL DEFAULT 0,
+                created_by_ai INTEGER NOT NULL DEFAULT 0,
+                created_at INTEGER NOT NULL DEFAULT 0
+              );
+            ''');
+            rawDb.execute('''
+              CREATE TABLE transactions (
+                id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+                amount INTEGER NOT NULL,
+                description TEXT NOT NULL,
+                category_id INTEGER NOT NULL REFERENCES categories(id),
+                kind TEXT NOT NULL,
+                source TEXT NOT NULL,
+                note TEXT NULL,
+                foreign_amount REAL NULL,
+                foreign_currency TEXT NULL,
+                created_at INTEGER NOT NULL
+              );
+            ''');
+            rawDb.execute('''
+              CREATE TABLE gamaeyas (
+                id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL,
+                monthly_amount REAL NOT NULL,
+                total_months INTEGER NOT NULL,
+                payout_turn INTEGER NOT NULL,
+                start_date INTEGER NOT NULL,
+                payout_amount REAL NOT NULL,
+                created_at INTEGER NOT NULL DEFAULT 0
+              );
+            ''');
+            rawDb.execute('''
+              CREATE TABLE gamaeya_payments (
+                id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+                gamaeya_id INTEGER NOT NULL REFERENCES gamaeyas(id),
+                month_number INTEGER NOT NULL,
+                transaction_id INTEGER NULL REFERENCES transactions(id),
+                paid_at INTEGER NOT NULL,
+                UNIQUE(gamaeya_id, month_number)
+              );
+            ''');
+
+            rawDb.execute(
+              "INSERT INTO categories (id, name, icon, color, is_default, sort_order, created_at) "
+              "VALUES (1, 'أكل', 'food', '#4E8B7A', 1, 1, 1716000000);",
+            );
+
+            // 1. Unambiguous group: unique name + 1 matching income transaction (id=101)
+            rawDb.execute(
+              "INSERT INTO gamaeyas (id, name, monthly_amount, total_months, payout_turn, start_date, payout_amount, created_at) "
+              "VALUES (1, 'جمعية واضحة', 1000, 5, 1, 1733011200, 5000, 1733011200);",
+            );
+            rawDb.execute(
+              "INSERT INTO transactions (id, amount, description, category_id, kind, source, created_at) "
+              "VALUES (101, 500000, 'قبض جمعية جمعية واضحة', 1, 'income', 'text', 1733097600);",
+            );
+
+            // 2. Ambiguous: two groups share the same name 'جمعية مكررة' + 1 matching income tx
+            rawDb.execute(
+              "INSERT INTO gamaeyas (id, name, monthly_amount, total_months, payout_turn, start_date, payout_amount, created_at) "
+              "VALUES (2, 'جمعية مكررة', 500, 4, 1, 1733011200, 2000, 1733011200);",
+            );
+            rawDb.execute(
+              "INSERT INTO gamaeyas (id, name, monthly_amount, total_months, payout_turn, start_date, payout_amount, created_at) "
+              "VALUES (3, 'جمعية مكررة', 500, 4, 2, 1733011200, 2000, 1733011200);",
+            );
+            rawDb.execute(
+              "INSERT INTO transactions (id, amount, description, category_id, kind, source, created_at) "
+              "VALUES (102, 200000, 'قبض جمعية جمعية مكررة', 1, 'income', 'text', 1733097600);",
+            );
+
+            // 3. Ambiguous: single group 'جمعية قبضين' with 2 matching income txs
+            rawDb.execute(
+              "INSERT INTO gamaeyas (id, name, monthly_amount, total_months, payout_turn, start_date, payout_amount, created_at) "
+              "VALUES (4, 'جمعية قبضين', 800, 3, 1, 1733011200, 2400, 1733011200);",
+            );
+            rawDb.execute(
+              "INSERT INTO transactions (id, amount, description, category_id, kind, source, created_at) "
+              "VALUES (103, 240000, 'قبض جمعية جمعية قبضين', 1, 'income', 'text', 1733097600);",
+            );
+            rawDb.execute(
+              "INSERT INTO transactions (id, amount, description, category_id, kind, source, created_at) "
+              "VALUES (104, 240000, 'قبض جمعية جمعية قبضين', 1, 'income', 'text', 1733184000);",
+            );
+
+            // 4. Unpaid payout group: 0 matching income txs
+            rawDb.execute(
+              "INSERT INTO gamaeyas (id, name, monthly_amount, total_months, payout_turn, start_date, payout_amount, created_at) "
+              "VALUES (5, 'جمعية لسه', 1000, 6, 3, 1733011200, 6000, 1733011200);",
+            );
+            rawDb.execute(
+              "INSERT INTO gamaeya_payments (id, gamaeya_id, month_number, paid_at) "
+              "VALUES (1, 5, 1, 1733011200);",
+            );
+
+            rawDb.execute('PRAGMA user_version = 11;');
+          },
+        ),
+      );
+
+      final cols = await db
+          .customSelect("PRAGMA table_info('gamaeyas');")
+          .get();
+      final colNames = cols.map((r) => r.read<String>('name')).toSet();
+      expect(colNames, containsAll(['payout_transaction_id', 'cancelled_at']));
+
+      final gamaeyas = await (db.select(db.gamaeyas)
+            ..orderBy([(g) => OrderingTerm.asc(g.id)]))
+          .get();
+      expect(gamaeyas.length, equals(5));
+
+      // Group 1 backfilled to 101
+      expect(gamaeyas[0].id, equals(1));
+      expect(gamaeyas[0].payoutTransactionId, equals(101));
+      expect(gamaeyas[0].cancelledAt, isNull);
+
+      // Groups 2, 3, 4, 5 left null
+      expect(gamaeyas[1].payoutTransactionId, isNull);
+      expect(gamaeyas[2].payoutTransactionId, isNull);
+      expect(gamaeyas[3].payoutTransactionId, isNull);
+      expect(gamaeyas[4].payoutTransactionId, isNull);
+
+      // Existing payments and transactions preserved intact
+      expect((await db.select(db.transactions).get()).length, equals(4));
+      expect((await db.select(db.gamaeyaPayments).get()).length, equals(1));
+
+      await db.close();
+    });
+
+    test('7. Backup roundtrip preserves payout_transaction_id & cancelled_at, restores v11 snapshot, rejects newer schema', () async {
+      final remote = _InMemoryBackupRemoteDataSource();
+      final repo = BackupRepositoryImpl(remote);
+      final sourceDb = AppDatabase(NativeDatabase.memory());
+
+      final cat = await (sourceDb.select(sourceDb.categories)
+            ..where((c) => c.name.equals('أكل')))
+          .getSingle();
+
+      final payoutTxId = await sourceDb.into(sourceDb.transactions).insert(
+            TransactionsCompanion.insert(
+              amount: 600000,
+              description: 'قبض جمعية جمعية الوفا',
+              categoryId: cat.id,
+              kind: 'income',
+              source: 'text',
+              createdAt: DateTime.utc(2026, 12, 10),
+            ),
+          );
+
+      final cancelledAt = DateTime.utc(2026, 12, 15, 9, 30);
+      final gId = await sourceDb.into(sourceDb.gamaeyas).insert(
+            GamaeyasCompanion.insert(
+              name: 'جمعية الوفا',
+              monthlyAmount: 1000.0,
+              totalMonths: 6,
+              payoutTurn: 2,
+              startDate: DateTime.utc(2026, 11, 1),
+              payoutAmount: 6000.0,
+              payoutTransactionId: Value(payoutTxId),
+              cancelledAt: Value(cancelledAt),
+            ),
+          );
+
+      await repo.uploadBackup(uid: 'u_v12', db: sourceDb);
+
+      final targetDb = AppDatabase(NativeDatabase.memory());
+      await repo.restoreBackup(uid: 'u_v12', db: targetDb);
+
+      final restored = await targetDb.select(targetDb.gamaeyas).get();
+      expect(restored.length, equals(1));
+      expect(restored.first.id, equals(gId));
+      expect(restored.first.payoutTransactionId, equals(payoutTxId));
+      expect(restored.first.cancelledAt?.toUtc(), equals(cancelledAt));
+
+      // Older v11 snapshot (missing payout_transaction_id & cancelled_at) restores cleanly
+      final oldV11Snapshot = BackupSnapshot(
+        schemaVersion: 11,
+        createdAt: DateTime.utc(2026, 12, 1),
+        tables: {
+          'categories': [
+            {
+              'id': 1,
+              'name': 'أكل',
+              'icon': 'food',
+              'color': '#4E8B7A',
+              'is_default': 1,
+              'is_archived': 0,
+              'sort_order': 1,
+              'created_by_ai': 0,
+              'created_at': 1716000000,
+            },
+          ],
+          'gamaeyas': [
+            {
+              'id': 10,
+              'name': 'جمعية قديمة',
+              'monthly_amount': 500.0,
+              'total_months': 4,
+              'payout_turn': 2,
+              'start_date': 1733011200,
+              'payout_amount': 2000.0,
+              'created_at': 1733011200,
+            },
+          ],
+        },
+      );
+      await repo.restoreFromSnapshot(snapshot: oldV11Snapshot, db: targetDb);
+      final restoredOld = await targetDb.select(targetDb.gamaeyas).get();
+      expect(restoredOld.length, equals(1));
+      expect(restoredOld.first.name, equals('جمعية قديمة'));
+      expect(restoredOld.first.payoutTransactionId, isNull);
+      expect(restoredOld.first.cancelledAt, isNull);
+
+      // Newer schema version is still rejected
+      final newerSnapshot = BackupSnapshot(
+        schemaVersion: targetDb.schemaVersion + 1,
+        createdAt: DateTime.utc(2027, 1, 1),
+        tables: const {},
+      );
+      await expectLater(
+        () => repo.restoreFromSnapshot(snapshot: newerSnapshot, db: targetDb),
+        throwsA(isA<NewerSchemaVersionException>()),
+      );
+
+      await sourceDb.close();
+      await targetDb.close();
+    });
+
+    test('8. Migration from v5 database without transactions table completes without error and keeps all rows', () async {
+      final db = AppDatabase(
+        NativeDatabase.memory(
+          setup: (rawDb) {
+            rawDb.execute('PRAGMA user_version = 5;');
+            rawDb.execute('''
+              CREATE TABLE categories (
+                id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL,
+                icon TEXT NOT NULL,
+                color TEXT NOT NULL,
+                is_default INTEGER NOT NULL DEFAULT 0,
+                is_archived INTEGER NOT NULL DEFAULT 0,
+                sort_order INTEGER NOT NULL DEFAULT 0,
+                created_by_ai INTEGER NOT NULL DEFAULT 0,
+                created_at INTEGER NOT NULL DEFAULT 0
+              );
+            ''');
+            rawDb.execute('''
+              CREATE TABLE goals (
+                id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL,
+                target_amount INTEGER NOT NULL,
+                monthly_saving INTEGER NOT NULL,
+                created_at INTEGER NOT NULL
+              );
+            ''');
+            rawDb.execute('''
+              CREATE TABLE goal_savings (
+                id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+                goal_id INTEGER NOT NULL REFERENCES goals (id),
+                amount INTEGER NOT NULL,
+                saved_at INTEGER NOT NULL
+              );
+            ''');
+            rawDb.execute('''
+              INSERT INTO goals (id, name, target_amount, monthly_saving, created_at) VALUES
+              (1, 'لابتوب', 2000000, 200000, 1730900000);
+            ''');
+            rawDb.execute('''
+              INSERT INTO goal_savings (id, goal_id, amount, saved_at) VALUES
+              (1, 1, 500000, 1730900100);
+            ''');
+          },
+        ),
+      );
+      addTearDown(db.close);
+
+      final goals = await db.select(db.goals).get();
+      final savings = await db.select(db.goalSavings).get();
+      expect(goals.length, equals(1));
+      expect(goals.first.name, equals('لابتوب'));
+      expect(goals.first.icon, isNull);
+      expect(savings.length, equals(1));
+      expect(savings.first.amount, equals(500000));
     });
   });
 }

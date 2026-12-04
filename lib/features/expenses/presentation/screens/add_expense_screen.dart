@@ -5,9 +5,17 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/arabic_date_helper.dart';
+import '../../../../core/utils/cairo_time_helper.dart';
 import '../../../../core/utils/number_formatter.dart';
+import '../../../../core/widgets/insufficient_balance_dialog.dart';
+import '../../../../core/widgets/smooth_confirm_dialog.dart';
+import '../../../../l10n/app_localizations.dart';
 import '../../../backup/presentation/controllers/backup_sync_controller.dart';
 import '../../../backup/presentation/providers/backup_providers.dart';
+import '../../../gamaeya/domain/exceptions/gamaeya_exceptions.dart';
+import '../../../gamaeya/domain/models/gamaeya_item.dart';
+import '../../../gamaeya/presentation/providers/gamaeya_providers.dart';
+import '../../../gamaeya/presentation/utils/gamaeya_format_helper.dart';
 import '../../domain/models/category_item.dart';
 import '../providers/expense_providers.dart';
 import '../widgets/category_chip.dart';
@@ -26,8 +34,10 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
   BackupSyncController? _syncController;
 
   int? _selectedCategoryId;
+  int? _selectedGamaeyaId;
   bool _isEditMode = false;
   String? _amountError;
+  String? _gamaeyaError;
   bool _isSaving = false;
 
   @override
@@ -56,40 +66,208 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
   }
 
   Future<void> _handleSave(List<CategoryItem> categories) async {
-    final amountParsed = NumberFormatter.parsePositiveInteger(_amountController.text);
-    if (amountParsed == null || amountParsed <= 0 || amountParsed > 100000000) {
-      setState(() {
-        _amountError = 'برجاء إدخال مبلغ صحيح أكبر من الصفر وحتى 100,000,000';
-      });
-      return;
-    }
-
     if (categories.isEmpty) return;
+
+    final l10n = AppLocalizations.of(context);
+    final isArabic = Localizations.localeOf(context).languageCode == 'ar';
 
     final selectedCategory = categories.firstWhere(
       (c) => c.id == _selectedCategoryId,
       orElse: () => categories.first,
     );
+    final isGamaeyaCategory = selectedCategory.name.trim() == 'جمعيات';
+
+    final int amountInPiastres;
+    if (isGamaeyaCategory) {
+      final parsedDouble =
+          GamaeyaFormatHelper.parsePositiveDouble(_amountController.text);
+      if (parsedDouble == null ||
+          parsedDouble <= 0 ||
+          parsedDouble > 100000000) {
+        setState(() {
+          _amountError = l10n?.gamaeyaAmountInvalid ??
+              'برجاء إدخال مبلغ صحيح أكبر من الصفر وحتى 100,000,000';
+        });
+        return;
+      }
+      amountInPiastres = (parsedDouble * 100).round();
+    } else {
+      final amountParsed =
+          NumberFormatter.parsePositiveInteger(_amountController.text);
+      if (amountParsed == null || amountParsed <= 0 || amountParsed > 100000000) {
+        setState(() {
+          _amountError = 'برجاء إدخال مبلغ صحيح أكبر من الصفر وحتى 100,000,000';
+        });
+        return;
+      }
+      amountInPiastres = amountParsed * 100;
+    }
+
+    int? chosenGamaeyaId;
+    if (isGamaeyaCategory) {
+      final gamaeyaRepo = ref.read(gamaeyaRepositoryProvider);
+      final allGamaeyas = await gamaeyaRepo.getGamaeyas();
+      final available = allGamaeyas
+          .where((g) => !g.isCompleted && !g.isCancelled)
+          .toList();
+
+      if (available.isEmpty) {
+        if (mounted) {
+          setState(() {
+            _gamaeyaError = l10n?.gamaeyaNoneAvailable ?? 'مفيش جمعيات متاحة';
+          });
+        }
+        return;
+      }
+
+      final GamaeyaItem targetGamaeya;
+      if (available.length == 1) {
+        targetGamaeya = available.first;
+      } else {
+        final selected =
+            available.where((g) => g.id == _selectedGamaeyaId).firstOrNull;
+        if (selected == null) {
+          if (mounted) {
+            setState(() {
+              _gamaeyaError =
+                  l10n?.gamaeyaSelectionRequiredError ?? 'من فضلك اختر الجمعية';
+            });
+          }
+          return;
+        }
+        targetGamaeya = selected;
+      }
+
+      final expectedPiastres = (targetGamaeya.monthlyAmount * 100).round();
+      if (amountInPiastres != expectedPiastres) {
+        final expectedStr = GamaeyaFormatHelper.formatAmount(
+          targetGamaeya.monthlyAmount,
+          isArabic: isArabic,
+        );
+        final enteredStr = GamaeyaFormatHelper.formatAmount(
+          amountInPiastres / 100.0,
+          isArabic: isArabic,
+        );
+        if (mounted) {
+          setState(() {
+            _amountError = l10n?.gamaeyaAmountMismatchError(
+                  expectedStr,
+                  enteredStr,
+                ) ??
+                'قسط الجمعية $expectedStr جنيه، ومينفعش تسجّل $enteredStr';
+          });
+        }
+        return;
+      }
+
+      final payments = await gamaeyaRepo.getPaymentsForGamaeya(targetGamaeya.id);
+      final nowCairo = CairoTimeHelper.toCairo(ref.read(gamaeyaClockProvider)());
+
+      final paidSet = payments.map((p) => p.monthNumber).toSet();
+      int nextMonth = 1;
+      for (int m = 1; m <= targetGamaeya.totalMonths; m++) {
+        if (!paidSet.contains(m)) {
+          nextMonth = m;
+          break;
+        }
+      }
+
+      if (!targetGamaeya.isInstallmentDue(nextMonth, nowCairo: nowCairo)) {
+        final dueMy = targetGamaeya.monthYearForTurn(nextMonth);
+        final dueText = GamaeyaFormatHelper.formatMonthYear(
+          dueMy.year,
+          dueMy.month,
+          l10n,
+          isArabic: isArabic,
+        );
+        if (mounted) {
+          setState(() {
+            _gamaeyaError = l10n?.gamaeyaInstallmentNotDueYetError(dueText) ??
+                'لا يمكنك دفع قسط شهر $dueText قبل ما يبدأ';
+          });
+        }
+        return;
+      }
+
+      if (!mounted) return;
+
+      final nowMonthYm = ArabicDateHelper.formatYearMonthKey(
+        nowCairo.year,
+        nowCairo.month,
+      );
+      final monthRemaining =
+          await ref.read(getMonthRemainingUseCaseProvider)(nowMonthYm);
+      if (!mounted) return;
+      if (amountInPiastres > monthRemaining.remaining) {
+        await InsufficientBalanceDialog.show(
+          context: context,
+          requestedPiastres: amountInPiastres,
+          availablePiastres: monthRemaining.remaining,
+          isGamaeya: true,
+        );
+        return;
+      }
+
+      final monthStr =
+          GamaeyaFormatHelper.formatPlainInt(nextMonth, isArabic: isArabic);
+      final amountStr = GamaeyaFormatHelper.formatAmount(
+        targetGamaeya.monthlyAmount,
+        isArabic: isArabic,
+      );
+
+      final confirmed = await SmoothConfirmDialog.show(
+        context: context,
+        title: l10n?.gamaeyaPayConfirmTitle ?? 'تأكيد دفع القسط',
+        message: l10n?.gamaeyaPayConfirmMessage(monthStr, amountStr) ??
+            'تسجيل قسط شهر $monthStr بمبلغ $amountStr جنيه؟ مش هتقدر تعدّله أو تمسحه بعد كده.',
+        confirmText: l10n?.confirm ?? 'تأكيد',
+        cancelText: l10n?.cancel ?? 'إلغاء',
+        isDestructive: false,
+        icon: Icons.payments_outlined,
+        iconColor: AppColors.mainGreen,
+      );
+
+      if (confirmed != true || !mounted) return;
+      chosenGamaeyaId = targetGamaeya.id;
+    } else {
+      final nowCairo = CairoTimeHelper.toCairo(ref.read(gamaeyaClockProvider)());
+      final targetYm = ArabicDateHelper.formatYearMonthKey(
+        nowCairo.year,
+        nowCairo.month,
+      );
+      final monthRemaining =
+          await ref.read(getMonthRemainingUseCaseProvider)(targetYm);
+      if (!mounted) return;
+      if (amountInPiastres > monthRemaining.remaining) {
+        await InsufficientBalanceDialog.show(
+          context: context,
+          requestedPiastres: amountInPiastres,
+          availablePiastres: monthRemaining.remaining,
+        );
+        return;
+      }
+    }
 
     final rawName = _nameController.text;
     final sanitizedName = _sanitizeName(rawName);
 
     // If name is empty, description is the category name
-    final finalDescription = sanitizedName.isEmpty ? selectedCategory.name : sanitizedName;
+    final finalDescription =
+        sanitizedName.isEmpty ? selectedCategory.name : sanitizedName;
 
     setState(() {
       _amountError = null;
+      _gamaeyaError = null;
       _isSaving = true;
     });
 
     try {
-      final amountInPiastres = amountParsed * 100;
-
       await ref.read(addExpenseUseCaseProvider)(
         amountInPiastres: amountInPiastres,
         description: finalDescription,
         categoryId: selectedCategory.id,
-        createdAt: DateTime.now().toUtc(),
+        createdAt: ref.read(gamaeyaClockProvider)().toUtc(),
+        gamaeyaId: chosenGamaeyaId,
       );
 
       // Invalidate Home queries so ring and last expenses update immediately
@@ -99,10 +277,62 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
       final currentYm = ref.read(selectedYearMonthProvider);
       final (year, _) = ArabicDateHelper.parseYearMonthKey(currentYm);
       ref.invalidate(monthsWithDataProvider(year));
+      if (isGamaeyaCategory) {
+        ref.invalidate(gamaeyasStreamProvider);
+      }
       ref.read(backupSyncControllerProvider)?.flush();
 
       if (mounted) {
         context.pop();
+      }
+    } on NoAvailableGamaeyaException catch (e) {
+      if (mounted) {
+        setState(() {
+          _gamaeyaError = e.message;
+          _isSaving = false;
+        });
+      }
+    } on GamaeyaSelectionRequiredException catch (e) {
+      if (mounted) {
+        setState(() {
+          _gamaeyaError = e.message;
+          _isSaving = false;
+        });
+      }
+    } on GamaeyaAmountMismatchException catch (e) {
+      if (mounted) {
+        setState(() {
+          _amountError = e.message;
+          _isSaving = false;
+        });
+      }
+    } on DuplicateGamaeyaPaymentException catch (e) {
+      if (mounted) {
+        setState(() {
+          _gamaeyaError = e.message;
+          _isSaving = false;
+        });
+      }
+    } on GamaeyaCancelledException catch (e) {
+      if (mounted) {
+        setState(() {
+          _gamaeyaError = e.message;
+          _isSaving = false;
+        });
+      }
+    } on GamaeyaInstallmentNotDueYetException catch (e) {
+      if (mounted) {
+        final dueText = GamaeyaFormatHelper.formatMonthYear(
+          e.year,
+          e.month,
+          l10n,
+          isArabic: isArabic,
+        );
+        setState(() {
+          _gamaeyaError = l10n?.gamaeyaInstallmentNotDueYetError(dueText) ??
+              'لا يمكنك دفع قسط شهر $dueText قبل ما يبدأ';
+          _isSaving = false;
+        });
       }
     } catch (e) {
       if (mounted) {
@@ -223,6 +453,18 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
                       }
                     }
 
+                    final l10n = AppLocalizations.of(context);
+                    final isArabic =
+                        Localizations.localeOf(context).languageCode == 'ar';
+                    final activeCategory = categories
+                        .where((c) => c.id == _selectedCategoryId)
+                        .firstOrNull;
+                    final isGamaeyaSelected =
+                        activeCategory?.name.trim() == 'جمعيات';
+                    final availableGamaeyasAsync = isGamaeyaSelected
+                        ? ref.watch(availableGamaeyasProvider)
+                        : null;
+
                     return SingleChildScrollView(
                       padding: const EdgeInsets.symmetric(horizontal: 20.0),
                       child: Column(
@@ -302,13 +544,26 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
                             padding: const EdgeInsets.symmetric(horizontal: 16.0),
                             child: TextField(
                               controller: _amountController,
-                              keyboardType: TextInputType.number,
-                              inputFormatters: [
-                                FilteringTextInputFormatter.allow(
-                                  RegExp(r'[0-9٠-٩,،]'),
-                                ),
-                                ThousandsSeparatorInputFormatter(),
-                              ],
+                              keyboardType: isGamaeyaSelected
+                                  ? const TextInputType.numberWithOptions(
+                                      decimal: true,
+                                    )
+                                  : TextInputType.number,
+                              inputFormatters: isGamaeyaSelected
+                                  ? [
+                                      FilteringTextInputFormatter.allow(
+                                        RegExp(r'[0-9٠-٩.,،]'),
+                                      ),
+                                      ThousandsSeparatorInputFormatter(
+                                        allowDecimal: true,
+                                      ),
+                                    ]
+                                  : [
+                                      FilteringTextInputFormatter.allow(
+                                        RegExp(r'[0-9٠-٩,،]'),
+                                      ),
+                                      ThousandsSeparatorInputFormatter(),
+                                    ],
                               style: TextStyle(
                                 fontFamily: AppTheme.fontFamily,
                                 fontSize: 18.0,
@@ -393,8 +648,24 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
                                         _openEditCategory(cat);
                                       }
                                     } else {
+                                      final nextIsGamaeya =
+                                          cat.name.trim() == 'جمعيات';
+                                      if (_amountController.text.isNotEmpty) {
+                                        final formatter =
+                                            ThousandsSeparatorInputFormatter(
+                                          allowDecimal: nextIsGamaeya,
+                                        );
+                                        _amountController.value =
+                                            formatter.formatEditUpdate(
+                                          _amountController.value,
+                                          _amountController.value,
+                                        );
+                                      }
                                       setState(() {
                                         _selectedCategoryId = cat.id;
+                                        _selectedGamaeyaId = null;
+                                        _gamaeyaError = null;
+                                        _amountError = null;
                                       });
                                     }
                                   },
@@ -407,6 +678,142 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
                               ),
                             ],
                           ),
+
+                          if (isGamaeyaSelected &&
+                              availableGamaeyasAsync != null) ...[
+                            const SizedBox(height: 16.0),
+                            availableGamaeyasAsync.when(
+                              loading: () => const LinearProgressIndicator(
+                                color: AppColors.mainGreen,
+                              ),
+                              error: (_, _) => const SizedBox.shrink(),
+                              data: (available) {
+                                if (available.isEmpty) {
+                                  return Container(
+                                    padding: const EdgeInsets.all(14.0),
+                                    decoration: BoxDecoration(
+                                      color: Colors.red.withValues(alpha: 0.08),
+                                      borderRadius: BorderRadius.circular(14.0),
+                                      border: Border.all(
+                                        color: Colors.red.withValues(alpha: 0.3),
+                                      ),
+                                    ),
+                                    child: Text(
+                                      l10n?.gamaeyaNoneAvailable ??
+                                          'مفيش جمعيات متاحة',
+                                      style: const TextStyle(
+                                        fontFamily: AppTheme.fontFamily,
+                                        fontSize: 13.5,
+                                        fontWeight: FontWeight.w600,
+                                        color: Colors.red,
+                                      ),
+                                    ),
+                                  );
+                                }
+                                if (available.length == 1) {
+                                  if (_gamaeyaError == null) {
+                                    return const SizedBox.shrink();
+                                  }
+                                  return Container(
+                                    padding: const EdgeInsets.all(14.0),
+                                    decoration: BoxDecoration(
+                                      color: Colors.red.withValues(alpha: 0.08),
+                                      borderRadius: BorderRadius.circular(14.0),
+                                      border: Border.all(
+                                        color: Colors.red.withValues(alpha: 0.3),
+                                      ),
+                                    ),
+                                    child: Text(
+                                      _gamaeyaError!,
+                                      style: const TextStyle(
+                                        fontFamily: AppTheme.fontFamily,
+                                        fontSize: 13.5,
+                                        fontWeight: FontWeight.w600,
+                                        color: Colors.red,
+                                      ),
+                                    ),
+                                  );
+                                }
+
+                                final dropdownValue = available.any(
+                                  (g) => g.id == _selectedGamaeyaId,
+                                )
+                                    ? _selectedGamaeyaId
+                                    : null;
+
+                                return Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: [
+                                    DropdownButtonFormField<int>(
+                                      initialValue: dropdownValue,
+                                      decoration: InputDecoration(
+                                        labelText: l10n?.gamaeyaSelectLabel ??
+                                            'اختر الجمعية',
+                                        labelStyle: const TextStyle(
+                                          fontFamily: AppTheme.fontFamily,
+                                        ),
+                                        filled: true,
+                                        fillColor: AppColors.card,
+                                        border: OutlineInputBorder(
+                                          borderRadius:
+                                              BorderRadius.circular(14.0),
+                                          borderSide: BorderSide(
+                                            color: _gamaeyaError != null
+                                                ? Colors.red
+                                                : AppColors.dividers,
+                                          ),
+                                        ),
+                                        enabledBorder: OutlineInputBorder(
+                                          borderRadius:
+                                              BorderRadius.circular(14.0),
+                                          borderSide: BorderSide(
+                                            color: _gamaeyaError != null
+                                                ? Colors.red
+                                                : AppColors.dividers,
+                                          ),
+                                        ),
+                                      ),
+                                      items: available.map((g) {
+                                        final amountText =
+                                            GamaeyaFormatHelper.formatAmount(
+                                          g.monthlyAmount,
+                                          isArabic: isArabic,
+                                        );
+                                        return DropdownMenuItem<int>(
+                                          value: g.id,
+                                          child: Text(
+                                            '${g.name} ($amountText ${l10n?.currencyEgp ?? 'جنيه'})',
+                                            style: const TextStyle(
+                                              fontFamily: AppTheme.fontFamily,
+                                              fontSize: 14.0,
+                                            ),
+                                          ),
+                                        );
+                                      }).toList(),
+                                      onChanged: (val) {
+                                        setState(() {
+                                          _selectedGamaeyaId = val;
+                                          _gamaeyaError = null;
+                                        });
+                                      },
+                                    ),
+                                    if (_gamaeyaError != null) ...[
+                                      const SizedBox(height: 6.0),
+                                      Text(
+                                        _gamaeyaError!,
+                                        style: const TextStyle(
+                                          fontFamily: AppTheme.fontFamily,
+                                          fontSize: 12.0,
+                                          color: Colors.red,
+                                        ),
+                                      ),
+                                    ],
+                                  ],
+                                );
+                              },
+                            ),
+                          ],
 
                           const SizedBox(height: 32.0),
                         ],

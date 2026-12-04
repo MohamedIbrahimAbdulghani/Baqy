@@ -52,7 +52,9 @@ class FirestoreBackupRemoteDataSource implements BackupRemoteDataSource {
         contentHash: data['contentHash'] as String? ?? '',
       );
     } catch (e, st) {
-      debugPrint('[FIRESTORE_REMOTE_ERROR] getMeta failed: $e\n$st');
+      if (kDebugMode) {
+        debugPrint('[FIRESTORE_REMOTE_ERROR] getMeta failed: $e\n$st');
+      }
       return null;
     }
   }
@@ -91,7 +93,9 @@ class FirestoreBackupRemoteDataSource implements BackupRemoteDataSource {
         contentHash: data['contentHash'] as String? ?? '',
       );
     }).handleError((e, st) {
-      debugPrint('[FIRESTORE_REMOTE_ERROR] watchMeta error: $e\n$st');
+      if (kDebugMode) {
+        debugPrint('[FIRESTORE_REMOTE_ERROR] watchMeta error: $e\n$st');
+      }
       return null;
     });
   }
@@ -131,17 +135,58 @@ class FirestoreBackupRemoteDataSource implements BackupRemoteDataSource {
     return chunks;
   }
 
+  static const int maxChunkCleanupLimit = 500;
+  static const int _maxBatchOps = 450;
+  static const int _probePageSize = 10;
+
+  Future<List<DocumentReference<Map<String, dynamic>>>> _collectExistingChunkRefs({
+    required CollectionReference<Map<String, dynamic>> backupCol,
+    required int startIndex,
+  }) async {
+    final refs = <DocumentReference<Map<String, dynamic>>>[];
+    for (int index = startIndex; index < maxChunkCleanupLimit; index += _probePageSize) {
+      final end = (index + _probePageSize < maxChunkCleanupLimit)
+          ? index + _probePageSize
+          : maxChunkCleanupLimit;
+      final snaps = await Future.wait([
+        for (int i = index; i < end; i++)
+          backupCol.doc('chunk_$i').get().timeout(const Duration(seconds: 8)),
+      ]);
+      for (int offset = 0; offset < snaps.length; offset++) {
+        if (!snaps[offset].exists) {
+          return refs;
+        }
+        refs.add(backupCol.doc('chunk_${index + offset}'));
+      }
+    }
+    return refs;
+  }
+
+  Future<void> _commitDeleteRefs(
+    List<DocumentReference<Map<String, dynamic>>> refs, {
+    Duration timeout = const Duration(seconds: 8),
+  }) async {
+    for (int start = 0; start < refs.length; start += _maxBatchOps) {
+      final end = (start + _maxBatchOps < refs.length)
+          ? start + _maxBatchOps
+          : refs.length;
+      final batch = _firestore.batch();
+      for (int i = start; i < end; i++) {
+        batch.delete(refs[i]);
+      }
+      await batch.commit().timeout(timeout);
+    }
+  }
+
   @override
   Future<void> uploadBackup({
     required String uid,
     required BackupMeta meta,
     required List<Uint8List> chunks,
   }) async {
-    final batch = _firestore.batch();
     final backupCol =
         _firestore.collection('users').doc(uid).collection('backup');
 
-    // 1. Set meta document containing ONLY the 5 required fields
     final metaRef = backupCol.doc('meta');
     final metaData = <String, dynamic>{
       'schemaVersion': meta.schemaVersion,
@@ -150,28 +195,83 @@ class FirestoreBackupRemoteDataSource implements BackupRemoteDataSource {
       'tableCounts': meta.tableCounts,
       'contentHash': meta.contentHash,
     };
-    batch.set(metaRef, metaData);
 
-    // 2. Set chunk documents
-    for (int i = 0; i < chunks.length; i++) {
-      final chunkRef = backupCol.doc('chunk_$i');
-      batch.set(chunkRef, {
-        'data': Blob(chunks[i]),
-      });
-    }
-
-    // 3. Delete any potentially obsolete old chunks directly by id to respect security rules
-    for (int i = chunks.length; i < chunks.length + 10; i++) {
-      batch.delete(backupCol.doc('chunk_$i'));
-    }
-
-    // Commit all in ONE batched write
+    // Determine obsolete old chunks using the previous meta document's chunkCount,
+    // or by probing sequentially if meta is missing.
+    final obsoleteRefs = <DocumentReference<Map<String, dynamic>>>[];
     try {
-      debugPrint('[FIRESTORE_REMOTE] Committing batch for uid: $uid, chunks=${chunks.length}');
-      await batch.commit().timeout(const Duration(seconds: 10));
-      debugPrint('[FIRESTORE_REMOTE] Batch committed successfully!');
+      final existingMetaSnap =
+          await metaRef.get().timeout(const Duration(seconds: 8));
+      if (existingMetaSnap.exists && existingMetaSnap.data() != null) {
+        final previousChunkCount =
+            (existingMetaSnap.data()!['chunkCount'] as num?)?.toInt() ?? 0;
+        for (int i = chunks.length; i < previousChunkCount; i++) {
+          obsoleteRefs.add(backupCol.doc('chunk_$i'));
+        }
+      } else {
+        obsoleteRefs.addAll(
+          await _collectExistingChunkRefs(
+            backupCol: backupCol,
+            startIndex: chunks.length,
+          ),
+        );
+      }
+    } catch (_) {
+      for (int i = chunks.length; i < chunks.length + 10; i++) {
+        obsoleteRefs.add(backupCol.doc('chunk_$i'));
+      }
+    }
+
+    try {
+      if (kDebugMode) {
+        debugPrint('[FIRESTORE_REMOTE] Committing batch, chunks=${chunks.length}');
+      }
+      final totalOps = 1 + chunks.length + obsoleteRefs.length;
+      if (totalOps <= _maxBatchOps) {
+        final batch = _firestore.batch();
+        batch.set(metaRef, metaData);
+        for (int i = 0; i < chunks.length; i++) {
+          batch.set(backupCol.doc('chunk_$i'), {'data': Blob(chunks[i])});
+        }
+        for (final ref in obsoleteRefs) {
+          batch.delete(ref);
+        }
+        await batch.commit().timeout(const Duration(seconds: 10));
+      } else {
+        if (chunks.isEmpty) {
+          final batch = _firestore.batch();
+          batch.set(metaRef, metaData);
+          await batch.commit().timeout(const Duration(seconds: 10));
+        } else {
+          const chunkBatchLimit = _maxBatchOps - 1;
+          for (int start = 0; start < chunks.length; start += chunkBatchLimit) {
+            final end = (start + chunkBatchLimit < chunks.length)
+                ? start + chunkBatchLimit
+                : chunks.length;
+            final batch = _firestore.batch();
+            for (int i = start; i < end; i++) {
+              batch.set(backupCol.doc('chunk_$i'), {'data': Blob(chunks[i])});
+            }
+            if (end == chunks.length) {
+              batch.set(metaRef, metaData);
+            }
+            await batch.commit().timeout(const Duration(seconds: 10));
+          }
+        }
+        if (obsoleteRefs.isNotEmpty) {
+          await _commitDeleteRefs(
+            obsoleteRefs,
+            timeout: const Duration(seconds: 10),
+          );
+        }
+      }
+      if (kDebugMode) {
+        debugPrint('[FIRESTORE_REMOTE] Batch committed successfully!');
+      }
     } catch (e, st) {
-      debugPrint('[FIRESTORE_REMOTE_ERROR] batch.commit failed: $e\n$st');
+      if (kDebugMode) {
+        debugPrint('[FIRESTORE_REMOTE_ERROR] batch.commit failed: $e\n$st');
+      }
       rethrow;
     }
   }
@@ -181,15 +281,36 @@ class FirestoreBackupRemoteDataSource implements BackupRemoteDataSource {
     try {
       final backupCol =
           _firestore.collection('users').doc(uid).collection('backup');
-      final batch = _firestore.batch();
-      batch.delete(backupCol.doc('meta'));
-      for (int i = 0; i < 20; i++) {
-        batch.delete(backupCol.doc('chunk_$i'));
+      final metaRef = backupCol.doc('meta');
+      final metaSnap = await metaRef.get().timeout(const Duration(seconds: 8));
+
+      final refsToDelete = <DocumentReference<Map<String, dynamic>>>[];
+      if (metaSnap.exists && metaSnap.data() != null) {
+        refsToDelete.add(metaRef);
+        final chunkCount =
+            (metaSnap.data()!['chunkCount'] as num?)?.toInt() ?? 0;
+        for (int i = 0; i < chunkCount; i++) {
+          refsToDelete.add(backupCol.doc('chunk_$i'));
+        }
+      } else {
+        refsToDelete.addAll(
+          await _collectExistingChunkRefs(
+            backupCol: backupCol,
+            startIndex: 0,
+          ),
+        );
       }
-      await batch.commit().timeout(const Duration(seconds: 8));
-      debugPrint('[FIRESTORE_REMOTE] Backup documents deleted for uid: $uid');
+
+      if (refsToDelete.isNotEmpty) {
+        await _commitDeleteRefs(refsToDelete);
+      }
+      if (kDebugMode) {
+        debugPrint('[FIRESTORE_REMOTE] Backup documents deleted');
+      }
     } catch (e, st) {
-      debugPrint('[FIRESTORE_REMOTE_ERROR] deleteBackup failed: $e\n$st');
+      if (kDebugMode) {
+        debugPrint('[FIRESTORE_REMOTE_ERROR] deleteBackup failed: $e\n$st');
+      }
     }
   }
 
@@ -233,11 +354,15 @@ class FirestoreBackupRemoteDataSource implements BackupRemoteDataSource {
       };
 
       await docRef.update(deleteUpdates).timeout(const Duration(seconds: 8));
-      debugPrint('[FIRESTORE_REMOTE] Cleaned up legacy meta fields for uid: $uid');
+      if (kDebugMode) {
+        debugPrint('[FIRESTORE_REMOTE] Cleaned up legacy meta fields');
+      }
       return true;
     } catch (e) {
       // Silent on failure, never touching chunks
-      debugPrint('[FIRESTORE_REMOTE] Silent error during cleanupLegacyMeta: $e');
+      if (kDebugMode) {
+        debugPrint('[FIRESTORE_REMOTE] Silent error during cleanupLegacyMeta: $e');
+      }
       return false;
     }
   }

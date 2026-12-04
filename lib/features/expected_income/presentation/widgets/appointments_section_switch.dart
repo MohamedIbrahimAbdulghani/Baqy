@@ -3,19 +3,21 @@ import '../../../../core/constants/app_colors.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../providers/expected_income_providers.dart';
 
-/// Two-option segmented switch at the top of "المواعيد": "اشتراكات | دخل متوقع".
+/// Three-option segmented switch at the top of "المواعيد": "اشتراكات | دخل متوقع | جمعيات".
 class AppointmentsSectionSwitch extends StatelessWidget {
   const AppointmentsSectionSwitch({
     super.key,
     required this.selected,
     required this.subscriptionsLabel,
     required this.expectedIncomeLabel,
+    this.gamaeyaLabel = 'جمعيات',
     required this.onChanged,
   });
 
   final AppointmentsSection selected;
   final String subscriptionsLabel;
   final String expectedIncomeLabel;
+  final String gamaeyaLabel;
   final ValueChanged<AppointmentsSection> onChanged;
 
   @override
@@ -41,6 +43,14 @@ class AppointmentsSectionSwitch extends StatelessWidget {
               label: expectedIncomeLabel,
               isSelected: selected == AppointmentsSection.expectedIncome,
               onTap: () => onChanged(AppointmentsSection.expectedIncome),
+            ),
+          ),
+          const SizedBox(width: 4.0),
+          Expanded(
+            child: _SegmentItem(
+              label: gamaeyaLabel,
+              isSelected: selected == AppointmentsSection.gamaeya,
+              onTap: () => onChanged(AppointmentsSection.gamaeya),
             ),
           ),
         ],

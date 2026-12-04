@@ -84,6 +84,15 @@ class FakeAuthRepository implements AuthRepository {
   }
 }
 
+class _PendingFakeAuthRepository extends FakeAuthRepository {
+  _PendingFakeAuthRepository(this._future);
+
+  final Future<AuthUser?> _future;
+
+  @override
+  Future<AuthUser?> signInWithGoogle() => _future;
+}
+
 Widget buildTestApp({
   required Widget child,
   required List<dynamic> overrides,
@@ -189,6 +198,33 @@ void main() {
 
     // Verification: exact snackbar appears
     expect(find.text('مقدرتش أسجّلك، جرّب تاني'), findsOneWidget);
+  });
+
+  testWidgets('pending sign-in shows animated loading overlay with Arabic text', (
+    tester,
+  ) async {
+    final completer = Completer<AuthUser?>();
+    final slowRepo = _PendingFakeAuthRepository(completer.future);
+
+    await tester.pumpWidget(
+      buildTestApp(
+        child: const SignInScreen(),
+        overrides: [authRepositoryProvider.overrideWithValue(slowRepo)],
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('الدخول بحساب جوجل'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+
+    expect(find.text('جاري تسجيل الدخول...'), findsWidgets);
+    expect(find.text('جاري الاتصال وتجهيز حسابك...'), findsOneWidget);
+
+    completer.complete(null);
+    await tester.pumpAndSettle();
+
+    expect(find.text('جاري الاتصال وتجهيز حسابك...'), findsNothing);
   });
 
   testWidgets(

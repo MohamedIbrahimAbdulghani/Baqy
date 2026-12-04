@@ -429,6 +429,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get voiceConnectionError => 'تعذر الاتصال، حاول تاني';
 
   @override
+  String get voiceSaveError => 'تعذر حفظ المصروف، حاول تاني';
+
+  @override
   String get retry => 'إعادة المحاولة';
 
   @override
@@ -699,4 +702,340 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get firebaseInitRetryButton => 'حاول تاني';
+
+  @override
+  String get gamaeyaTitle => 'الجمعيات';
+
+  @override
+  String get gamaeyaSettingsSubtitle => 'تنظيم جمعياتك وأقساطها الشهرية';
+
+  @override
+  String get gamaeyaEmptyTitle => 'لسه مفيش جمعيات';
+
+  @override
+  String get gamaeyaEmptySubtitle =>
+      'سجّل جمعياتك هنا عشان تتابع أقساطها وميعاد القبض بسهولة.';
+
+  @override
+  String get gamaeyaAddButton => 'إضافة جمعية';
+
+  @override
+  String gamaeyaPaidProgress(String paid, String total) {
+    return 'دفعت $paid من $total قسط';
+  }
+
+  @override
+  String gamaeyaRemainingInstallments(String count) {
+    return 'الأقساط المتبقية: $count';
+  }
+
+  @override
+  String gamaeyaRemainingToPay(String amount) {
+    return 'المتبقي للدفع: $amount جنيه';
+  }
+
+  @override
+  String gamaeyaPayoutMonth(String monthYear) {
+    return 'شهر القبض: $monthYear';
+  }
+
+  @override
+  String get gamaeyaCompletedBadge => 'مكتملة';
+
+  @override
+  String get gamaeyaAddTitle => 'جمعية جديدة';
+
+  @override
+  String get gamaeyaEditTitle => 'تعديل الجمعية';
+
+  @override
+  String get gamaeyaNameLabel => 'اسم الجمعية';
+
+  @override
+  String get gamaeyaNameHint => 'مثلاً: جمعية الشغل';
+
+  @override
+  String get gamaeyaMonthlyAmountLabel => 'القسط الشهري';
+
+  @override
+  String get gamaeyaTotalMonthsLabel => 'عدد الشهور';
+
+  @override
+  String get gamaeyaPayoutTurnLabel => 'دوري في القبض';
+
+  @override
+  String get gamaeyaStartDateLabel => 'تاريخ البداية';
+
+  @override
+  String get gamaeyaPayoutAmountLabel => 'مبلغ القبض';
+
+  @override
+  String get gamaeyaNameRequired => 'برجاء إدخال اسم الجمعية';
+
+  @override
+  String get gamaeyaAmountInvalid => 'برجاء إدخال مبلغ صحيح أكبر من الصفر';
+
+  @override
+  String get gamaeyaMonthsInvalid => 'عدد الشهور يجب أن يكون ١ على الأقل';
+
+  @override
+  String gamaeyaPayoutTurnInvalid(String total) {
+    return 'دور القبض يجب أن يكون بين ١ و $total';
+  }
+
+  @override
+  String get gamaeyaMonthsLessThanPaid =>
+      'عدد الشهور أقل من الأقساط المدفوعة بالفعل';
+
+  @override
+  String get gamaeyaSavedSuccessTitle => 'تم حفظ الجمعية بنجاح';
+
+  @override
+  String gamaeyaSavedSuccessSubtitle(String name) {
+    return 'تم إضافة $name إلى قائمة الجمعيات';
+  }
+
+  @override
+  String get gamaeyaUpdatedSuccessTitle => 'تم تعديل الجمعية بنجاح';
+
+  @override
+  String gamaeyaUpdatedSuccessSubtitle(String name) {
+    return 'تم تحديث بيانات $name';
+  }
+
+  @override
+  String get gamaeyaSaveError => 'حدث خطأ أثناء الحفظ';
+
+  @override
+  String gamaeyaPayoutAmountSummary(String amount) {
+    return 'مبلغ القبض: $amount جنيه';
+  }
+
+  @override
+  String get gamaeyaMonthsSectionTitle => 'الأقساط الشهرية';
+
+  @override
+  String gamaeyaMonthTurnLabel(String monthNumber, String monthYear) {
+    return 'شهر $monthNumber · $monthYear';
+  }
+
+  @override
+  String get gamaeyaStatusPaid => 'مدفوع';
+
+  @override
+  String get gamaeyaStatusUnpaid => 'غير مدفوع';
+
+  @override
+  String get gamaeyaPayoutMarker => 'شهر القبض';
+
+  @override
+  String get gamaeyaPayInstallmentButton => 'دفعت القسط';
+
+  @override
+  String get gamaeyaReceivePayoutButton => 'قبضت الجمعية';
+
+  @override
+  String get gamaeyaPayoutReceivedBadge => 'تم القبض';
+
+  @override
+  String get gamaeyaPayConfirmTitle => 'تأكيد دفع القسط';
+
+  @override
+  String gamaeyaPayConfirmMessage(String monthNumber, String amount) {
+    return 'تسجيل قسط شهر $monthNumber بمبلغ $amount جنيه؟ مش هتقدر تعدّله أو تمسحه بعد كده.';
+  }
+
+  @override
+  String get gamaeyaPaySuccessTitle => 'تم تسجيل القسط بنجاح';
+
+  @override
+  String gamaeyaPaySuccessSubtitle(String amount) {
+    return 'تم خصم $amount جنيه وتسجيله تحت تصنيف «جمعيات»';
+  }
+
+  @override
+  String get gamaeyaDuplicatePaymentMessage => 'تم دفع قسط هذا الشهر بالفعل';
+
+  @override
+  String get gamaeyaPayoutSuccessTitle => 'مبروك! تم تسجيل قبض الجمعية';
+
+  @override
+  String gamaeyaPayoutSuccessSubtitle(String amount) {
+    return 'تم إضافة $amount جنيه إلى رصيد الشهر';
+  }
+
+  @override
+  String get gamaeyaPayoutAlreadyReceivedMessage =>
+      'تم تسجيل قبض هذه الجمعية بالفعل';
+
+  @override
+  String get gamaeyaDeleteDisabledReason =>
+      'لا يمكن حذف الجمعية بعد دفع قسط واحد على الأقل للحفاظ على سجل المصاريف.';
+
+  @override
+  String get gamaeyaDeleteConfirmTitle => 'حذف الجمعية؟';
+
+  @override
+  String gamaeyaDeleteConfirmMessage(String name) {
+    return 'هل أنت متأكد من حذف $name؟ أي معاملات مسجلة بالفعل ستبقى كما هي.';
+  }
+
+  @override
+  String get gamaeyaDeletedSuccessTitle => 'تم حذف الجمعية';
+
+  @override
+  String gamaeyaDeletedSuccessSubtitle(String name) {
+    return 'تم حذف $name بنجاح';
+  }
+
+  @override
+  String get gamaeyaNoneAvailable => 'مفيش جمعيات متاحة';
+
+  @override
+  String get gamaeyaSelectLabel => 'اختر الجمعية';
+
+  @override
+  String get gamaeyaSelectionRequiredError => 'من فضلك اختر الجمعية';
+
+  @override
+  String gamaeyaAmountMismatchError(
+    String monthlyAmount,
+    String enteredAmount,
+  ) {
+    return 'قسط الجمعية $monthlyAmount جنيه، ومينفعش تسجّل $enteredAmount';
+  }
+
+  @override
+  String get gamaeyaLockedExpenseMessage =>
+      'قسط الجمعية مقفول ومينفعش يتعدّل أو يتمسح';
+
+  @override
+  String get gamaeyaGoToGamaeyas => 'الذهاب إلى صفحة الجمعيات';
+
+  @override
+  String get gamaeyaCannotChangeCategoryToGamaeya =>
+      'مينفعش تغيّر تصنيف مصروف قديم إلى جمعيات';
+
+  @override
+  String get gamaeyaEndDateLabel => 'نهاية الجمعية';
+
+  @override
+  String gamaeyaEndMonthSummary(String monthYear) {
+    return 'النهاية: $monthYear';
+  }
+
+  @override
+  String get gamaeyaAlreadyPaidThisMonthError =>
+      'لا يمكنك دفع قسطين في نفس الشهر';
+
+  @override
+  String gamaeyaInstallmentNotDueYetError(String monthYear) {
+    return 'لا يمكنك دفع قسط شهر $monthYear قبل ما يبدأ';
+  }
+
+  @override
+  String gamaeyaInstallmentStartsInMonth(String monthYear) {
+    return 'يتفعل في شهر $monthYear';
+  }
+
+  @override
+  String gamaeyaPayoutNotDueYetError(String monthYear) {
+    return 'ميعاد قبض الجمعية لسه مجاش، هيتفعل في شهر $monthYear';
+  }
+
+  @override
+  String gamaeyaPayoutStartsInMonth(String monthYear) {
+    return 'يتفعل في شهر $monthYear';
+  }
+
+  @override
+  String get gamaeyaRemindTitle => 'ذكّرني قبل القبض';
+
+  @override
+  String get gamaeyaRemindSubtitle => 'تذكير قبل ميعاد قبض الجمعية، تقدر تقفله';
+
+  @override
+  String gamaeyaPayoutDateSummary(String date) {
+    return 'ميعاد القبض المتوقع: $date';
+  }
+
+  @override
+  String get gamaeyaCancelledBadge => 'ملغية';
+
+  @override
+  String get gamaeyaSettledBadge => 'اكتملت';
+
+  @override
+  String gamaeyaUnpaidAfterPayoutNotice(String count, String amount) {
+    return 'لسه عليك $count قسط ($amount جنيه)';
+  }
+
+  @override
+  String get gamaeyaCannotCancelAfterPayoutError =>
+      'مينفعش تلغي الجمعية بعد ما قبضتها ولسه عليك أقساط';
+
+  @override
+  String get gamaeyaPayoutConfirmTitle => 'تأكيد قبض الجمعية';
+
+  @override
+  String gamaeyaPayoutConfirmMessage(String amount, String monthYear) {
+    return 'تأكيد استلام قبض الجمعية بمبلغ $amount جنيه عن شهر $monthYear؟ هيتم إضافته لدخل الشهر ده ومش هتقدر تعدّله أو تمسحه.';
+  }
+
+  @override
+  String get gamaeyaPayoutConfirmButton => 'تأكيد القبض';
+
+  @override
+  String get gamaeyaPayoutNotYetButton => 'لسه';
+
+  @override
+  String get gamaeyaCancelButton => 'إلغاء الجمعية';
+
+  @override
+  String get gamaeyaCancelConfirmTitle => 'إلغاء الجمعية؟';
+
+  @override
+  String get gamaeyaCancelConfirmMessage =>
+      'لو ألغيت الجمعية، الأقساط الجاية هتتوقف، وكل اللي اتدفع أو اتقبض بالفعل هيفضل زي ما هو. الإلغاء نهائي ومش هتقدر ترجّعها تاني.';
+
+  @override
+  String get gamaeyaCancelConfirmAction => 'تأكيد الإلغاء';
+
+  @override
+  String get gamaeyaCancelBackAction => 'تراجع';
+
+  @override
+  String get gamaeyaCancelledSuccessTitle => 'تم إلغاء الجمعية';
+
+  @override
+  String gamaeyaCancelledSuccessSubtitle(String name) {
+    return 'تم إلغاء $name مع الحفاظ على كل المعاملات المسجلة';
+  }
+
+  @override
+  String get signInLoading => 'جاري تسجيل الدخول...';
+
+  @override
+  String get signInLoadingSubtitle => 'جاري الاتصال وتجهيز حسابك...';
+
+  @override
+  String get insufficientBalanceTitle => 'المبلغ أكبر من الإجمالي المتوفر';
+
+  @override
+  String insufficientBalanceMessage(String requested, String available) {
+    return 'مينفعش تخصم $requested جنيه لأن الإجمالي المتوفر معاك حالياً $available جنيه بس.';
+  }
+
+  @override
+  String insufficientBalanceZeroMessage(String requested) {
+    return 'مينفعش تخصم $requested جنيه لأن الإجمالي المتوفر معاك حالياً 0 جنيه. ضيف ميزانية أو دخل الأول.';
+  }
+
+  @override
+  String insufficientBalanceGamaeyaMessage(String requested, String available) {
+    return 'مينفعش تسدد قسط الجمعية ($requested جنيه) لأن الإجمالي المتوفر معاك حالياً $available جنيه بس.';
+  }
+
+  @override
+  String get okGotIt => 'تمام، فهمت';
 }

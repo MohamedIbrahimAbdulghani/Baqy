@@ -1,9 +1,12 @@
+import 'dart:async';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:drift/native.dart';
 import 'package:baqy/core/database/app_database.dart';
+import 'package:baqy/core/utils/arabic_date_helper.dart';
+import 'package:baqy/core/utils/cairo_time_helper.dart';
 import 'package:baqy/core/utils/category_icon_helper.dart';
 import 'package:baqy/core/utils/goal_icon_helper.dart';
 import 'package:baqy/core/utils/number_formatter.dart';
@@ -721,6 +724,14 @@ void main() {
     });
 
     test('Every Gemini failure type (timeout, 429, 5xx, invalid JSON, network) falls back to local parser with no error text', () async {
+      final nowCairo = CairoTimeHelper.toCairo(DateTime.now());
+      final currentYm =
+          ArabicDateHelper.formatYearMonthKey(nowCairo.year, nowCairo.month);
+      await expenseRepo.setMonthBudget(
+        yearMonth: currentYm,
+        amount: 100000, // 1,000 EGP
+      );
+
       final failureTypes = [
         GeminiAudioErrorType.network,
         GeminiAudioErrorType.rateLimited,
@@ -750,7 +761,6 @@ void main() {
           fallbackSpeechText: 'صرفت سبعين جنيه تاكسي',
         );
 
-        final currentYm = '${DateTime.now().year}-${DateTime.now().month.toString().padLeft(2, '0')}';
         final txs = await expenseRepo.getLastTransactionsForMonth(currentYm);
         expect(txs.any((t) => t.amount == 70 * 100), isTrue);
 
@@ -763,6 +773,82 @@ void main() {
         container.dispose();
       }
     });
+
+    testWidgets(
+      'Voice fallback skips saving and shows dismissible insufficient balance dialog when budget is insufficient',
+      (tester) async {
+        final nowCairo = CairoTimeHelper.toCairo(DateTime.now());
+        final currentYm =
+            ArabicDateHelper.formatYearMonthKey(nowCairo.year, nowCairo.month);
+        await expenseRepo.setMonthBudget(
+          yearMonth: currentYm,
+          amount: 5000, // 50 EGP < 70 EGP
+        );
+
+        final container = ProviderContainer(
+          overrides: [
+            appDatabaseProvider.overrideWithValue(db),
+            geminiExpenseParserProvider.overrideWithValue(
+              _ConfigurableFailingGeminiParser(GeminiAudioErrorType.network),
+            ),
+            audioRecordingServiceProvider.overrideWithValue(
+              _FakeAudioRecordingService(),
+            ),
+            skipVoiceReviewProvider.overrideWithValue(true),
+          ],
+        );
+        addTearDown(container.dispose);
+
+        late BuildContext hostContext;
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: MaterialApp(
+              home: Scaffold(
+                body: Builder(
+                  builder: (context) {
+                    hostContext = context;
+                    return const SizedBox.shrink();
+                  },
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+
+        final tempDir = Directory.systemTemp.createTempSync('audio_insuff_test_');
+        addTearDown(() {
+          if (tempDir.existsSync()) {
+            tempDir.deleteSync(recursive: true);
+          }
+        });
+        final tempAudio = File('${tempDir.path}/test.m4a');
+        tempAudio.writeAsBytesSync(List.filled(200, 0));
+
+        late Future<void> processFuture;
+        await tester.runAsync(() async {
+          processFuture =
+              container.read(voiceRecordingProvider.notifier).processAudioFile(
+                    tempAudio.path,
+                    fallbackSpeechText: 'صرفت سبعين جنيه تاكسي',
+                    context: hostContext,
+                  );
+          await Future<void>.delayed(const Duration(milliseconds: 250));
+        });
+        await tester.pumpAndSettle();
+
+        expect(find.text('المبلغ أكبر من الإجمالي المتوفر'), findsOneWidget);
+        expect(await expenseRepo.getLastTransactionsForMonth(currentYm), isEmpty);
+
+        await tester.tap(find.text('تمام، فهمت'));
+        await tester.pumpAndSettle();
+        await tester.runAsync(
+          () => processFuture.timeout(const Duration(seconds: 5)),
+        );
+        expect(find.text('المبلغ أكبر من الإجمالي المتوفر'), findsNothing);
+      },
+    );
 
     test('Financial Invariant: Saving 5,000 from 10,000 money gives 5,000 remaining, visible in home, chart, day list, and details', () async {
       final now = DateTime.now().toUtc();

@@ -5,6 +5,7 @@ import '../../../../core/constants/app_dimensions.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/category_icon_helper.dart';
 import '../../../../core/utils/number_formatter.dart';
+import '../../../../core/utils/transaction_icon_helper.dart';
 import '../../domain/models/category_item.dart';
 import '../../domain/models/category_total.dart';
 
@@ -27,8 +28,7 @@ class MonthExpensesChartCard extends StatelessWidget {
         .where((e) => e.totalAmount > 0 && e.transactionCount > 0)
         .toList();
 
-    final totalSum =
-        validTotals.fold<int>(0, (sum, e) => sum + e.totalAmount);
+    final totalSum = validTotals.fold<int>(0, (sum, e) => sum + e.totalAmount);
     final totalEgp = totalSum ~/ 100;
 
     final sortedTotals = [...validTotals]
@@ -118,8 +118,9 @@ class MonthExpensesChartCard extends StatelessWidget {
             LayoutBuilder(
               builder: (context, constraints) {
                 final count = sortedTotals.length;
-                final maxAmount =
-                    sortedTotals.map((e) => e.totalAmount).reduce(max);
+                final maxAmount = sortedTotals
+                    .map((e) => e.totalAmount)
+                    .reduce(max);
 
                 // When there are many categories, ensure a minimum slot width of 64px
                 // so columns, icons, and texts remain comfortably legible and scrollable.
@@ -130,12 +131,18 @@ class MonthExpensesChartCard extends StatelessWidget {
                 final totalChartWidth = slotWidth * count;
 
                 final barWidth = (slotWidth * 0.38).clamp(16.0, 32.0);
-                final circleSize = isScrollable ? 32.0 : (count > 4 ? 30.0 : 34.0);
-                final iconSize = isScrollable ? 16.0 : (count > 4 ? 15.0 : 17.0);
-                final amountFontSize =
-                    isScrollable ? 12.0 : (count > 5 ? 11.0 : (count > 4 ? 12.0 : 13.5));
-                final nameFontSize =
-                    isScrollable ? 11.0 : (count > 5 ? 9.5 : (count > 4 ? 10.5 : 12.0));
+                final circleSize = isScrollable
+                    ? 32.0
+                    : (count > 4 ? 30.0 : 34.0);
+                final iconSize = isScrollable
+                    ? 16.0
+                    : (count > 4 ? 15.0 : 17.0);
+                final amountFontSize = isScrollable
+                    ? 12.0
+                    : (count > 5 ? 11.0 : (count > 4 ? 12.0 : 13.5));
+                final nameFontSize = isScrollable
+                    ? 11.0
+                    : (count > 5 ? 9.5 : (count > 4 ? 10.5 : 12.0));
 
                 const barAreaHeight = 105.0;
 
@@ -163,10 +170,7 @@ class MonthExpensesChartCard extends StatelessWidget {
                             color: AppColors.dividers.withValues(alpha: 0.5),
                           ),
                           // Solid horizontal baseline line
-                          Container(
-                            height: 1.5,
-                            color: AppColors.dividers,
-                          ),
+                          Container(height: 1.5, color: AppColors.dividers),
                         ],
                       ),
                     ),
@@ -176,20 +180,23 @@ class MonthExpensesChartCard extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: sortedTotals.map((item) {
                         final color = CategoryIconHelper.parseColor(
-                            item.category.color);
+                          item.category.color,
+                        );
                         final double ratio = maxAmount > 0
                             ? (item.totalAmount / maxAmount)
                             : 0.0;
                         final double barHeight = max(
-                            ratio * barAreaHeight, 6.0);
+                          ratio * barAreaHeight,
+                          6.0,
+                        );
                         final int amountEgp = item.totalAmount ~/ 100;
                         final amountText = amountEgp.toArabicDigits();
 
                         // Multi-line word splitting for longer labels
                         String formattedName = item.category.name;
-                        if ((count >= 4 || isScrollable) && formattedName.contains(' ')) {
-                          formattedName =
-                              formattedName.replaceFirst(' ', '\n');
+                        if ((count >= 4 || isScrollable) &&
+                            formattedName.contains(' ')) {
+                          formattedName = formattedName.replaceFirst(' ', '\n');
                         }
 
                         return SizedBox(
@@ -200,8 +207,9 @@ class MonthExpensesChartCard extends StatelessWidget {
                             splashColor: color.withValues(alpha: 0.1),
                             highlightColor: color.withValues(alpha: 0.05),
                             child: Padding(
-                              padding:
-                                  const EdgeInsets.symmetric(horizontal: 2.0),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 2.0,
+                              ),
                               child: Column(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
@@ -237,8 +245,8 @@ class MonthExpensesChartCard extends StatelessWidget {
                                           color: color,
                                           borderRadius:
                                               const BorderRadius.vertical(
-                                            top: Radius.circular(6.0),
-                                          ),
+                                                top: Radius.circular(6.0),
+                                              ),
                                         ),
                                       ),
                                     ),
@@ -272,8 +280,9 @@ class MonthExpensesChartCard extends StatelessWidget {
                                     ),
                                     child: Center(
                                       child: Icon(
-                                        CategoryIconHelper.getIcon(
-                                            item.category.icon),
+                                        TransactionIconHelper.resolveCategoryIcon(
+                                          item.category,
+                                        ),
                                         size: iconSize,
                                         color: color,
                                       ),

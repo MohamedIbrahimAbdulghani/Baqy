@@ -3,10 +3,15 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/utils/arabic_date_helper.dart';
+import '../../../../core/utils/cairo_time_helper.dart';
 import '../../../../core/utils/category_icon_helper.dart';
 import '../../../../core/utils/category_matcher.dart';
 import '../../../../core/utils/number_formatter.dart';
+import '../../../../core/utils/transaction_icon_helper.dart';
+import '../../../../core/widgets/insufficient_balance_dialog.dart';
 import '../../../../core/widgets/smooth_confirm_dialog.dart';
+import '../../../../l10n/app_localizations.dart';
 import '../../domain/models/category_item.dart';
 import '../../domain/models/parsed_expense.dart';
 import '../providers/expense_providers.dart';
@@ -107,6 +112,7 @@ class _VoiceExpenseReviewSheetState
     extends ConsumerState<VoiceExpenseReviewSheet> {
   late final List<_EditableItem> _items;
   bool _isSaving = false;
+  String? _saveError;
   late List<CategoryItem> _availableCategories;
 
   @override
@@ -366,8 +372,30 @@ class _VoiceExpenseReviewSheetState
       return;
     }
 
+    final totalRequestedPiastres = verified.fold<int>(
+      0,
+      (sum, exp) => sum + exp.amountInPiastres,
+    );
+    final nowCairo = CairoTimeHelper.toCairo(DateTime.now());
+    final currentYm = ArabicDateHelper.formatYearMonthKey(
+      nowCairo.year,
+      nowCairo.month,
+    );
+    final monthRemaining =
+        await ref.read(getMonthRemainingUseCaseProvider)(currentYm);
+    if (!mounted) return;
+    if (totalRequestedPiastres > monthRemaining.remaining) {
+      await InsufficientBalanceDialog.show(
+        context: context,
+        requestedPiastres: totalRequestedPiastres,
+        availablePiastres: monthRemaining.remaining,
+      );
+      return;
+    }
+
     setState(() {
       _isSaving = true;
+      _saveError = null;
     });
 
     try {
@@ -412,8 +440,12 @@ class _VoiceExpenseReviewSheetState
       }
     } catch (_) {
       if (mounted) {
+        final l10n = AppLocalizations.of(context);
+        final errorMessage =
+            l10n?.voiceSaveError ?? 'تعذر حفظ المصروف، حاول تاني';
         setState(() {
           _isSaving = false;
+          _saveError = errorMessage;
         });
       }
     }
@@ -847,7 +879,8 @@ class _VoiceExpenseReviewSheetState
                                     child: Row(
                                       children: [
                                         Icon(
-                                          CategoryIconHelper.getIcon(catObj.icon),
+                                          TransactionIconHelper
+                                              .resolveCategoryIcon(catObj),
                                           size: 16,
                                           color: CategoryIconHelper.parseColor(
                                               catObj.color),
@@ -924,6 +957,49 @@ class _VoiceExpenseReviewSheetState
                   ),
                 ),
                 const SizedBox(height: 8),
+
+                if (_saveError != null)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 20.0,
+                      vertical: 4.0,
+                    ),
+                    child: Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12.0,
+                        vertical: 10.0,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.errorRed.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(10.0),
+                        border: Border.all(
+                          color: AppColors.errorRed.withValues(alpha: 0.35),
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(
+                            Icons.error_outline,
+                            color: AppColors.errorRed,
+                            size: 18,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              _saveError!,
+                              style: const TextStyle(
+                                fontFamily: AppTheme.fontFamily,
+                                fontSize: 13.0,
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.errorRed,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
 
                 // Action Buttons (Save All & Cancel)
                 Padding(

@@ -432,6 +432,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get voiceConnectionError => 'Connection failed, try again';
 
   @override
+  String get voiceSaveError => 'Could not save expense, try again';
+
+  @override
   String get retry => 'Retry';
 
   @override
@@ -705,4 +708,345 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get firebaseInitRetryButton => 'Try again';
+
+  @override
+  String get gamaeyaTitle => 'Gamaeya';
+
+  @override
+  String get gamaeyaSettingsSubtitle =>
+      'Manage your savings circles and monthly installments';
+
+  @override
+  String get gamaeyaEmptyTitle => 'No Gamaeyas yet';
+
+  @override
+  String get gamaeyaEmptySubtitle =>
+      'Add your savings circles here to track installments and payout dates easily.';
+
+  @override
+  String get gamaeyaAddButton => 'Add Gamaeya';
+
+  @override
+  String gamaeyaPaidProgress(String paid, String total) {
+    return 'Paid $paid of $total installments';
+  }
+
+  @override
+  String gamaeyaRemainingInstallments(String count) {
+    return 'Remaining installments: $count';
+  }
+
+  @override
+  String gamaeyaRemainingToPay(String amount) {
+    return 'Remaining to pay: $amount EGP';
+  }
+
+  @override
+  String gamaeyaPayoutMonth(String monthYear) {
+    return 'Payout month: $monthYear';
+  }
+
+  @override
+  String get gamaeyaCompletedBadge => 'Completed';
+
+  @override
+  String get gamaeyaAddTitle => 'New Gamaeya';
+
+  @override
+  String get gamaeyaEditTitle => 'Edit Gamaeya';
+
+  @override
+  String get gamaeyaNameLabel => 'Gamaeya Name';
+
+  @override
+  String get gamaeyaNameHint => 'e.g. Work circle';
+
+  @override
+  String get gamaeyaMonthlyAmountLabel => 'Monthly Installment';
+
+  @override
+  String get gamaeyaTotalMonthsLabel => 'Total Months';
+
+  @override
+  String get gamaeyaPayoutTurnLabel => 'My Payout Turn';
+
+  @override
+  String get gamaeyaStartDateLabel => 'Start Date';
+
+  @override
+  String get gamaeyaPayoutAmountLabel => 'Payout Amount';
+
+  @override
+  String get gamaeyaNameRequired => 'Please enter the gamaeya name';
+
+  @override
+  String get gamaeyaAmountInvalid =>
+      'Please enter a valid amount greater than zero';
+
+  @override
+  String get gamaeyaMonthsInvalid => 'Total months must be at least 1';
+
+  @override
+  String gamaeyaPayoutTurnInvalid(String total) {
+    return 'Payout turn must be between 1 and $total';
+  }
+
+  @override
+  String get gamaeyaMonthsLessThanPaid =>
+      'Total months cannot be less than already paid installments';
+
+  @override
+  String get gamaeyaSavedSuccessTitle => 'Gamaeya saved successfully';
+
+  @override
+  String gamaeyaSavedSuccessSubtitle(String name) {
+    return 'Added $name to your gamaeyas list';
+  }
+
+  @override
+  String get gamaeyaUpdatedSuccessTitle => 'Gamaeya updated successfully';
+
+  @override
+  String gamaeyaUpdatedSuccessSubtitle(String name) {
+    return 'Updated $name details';
+  }
+
+  @override
+  String get gamaeyaSaveError => 'An error occurred while saving';
+
+  @override
+  String gamaeyaPayoutAmountSummary(String amount) {
+    return 'Payout amount: $amount EGP';
+  }
+
+  @override
+  String get gamaeyaMonthsSectionTitle => 'Monthly Installments';
+
+  @override
+  String gamaeyaMonthTurnLabel(String monthNumber, String monthYear) {
+    return 'Month $monthNumber · $monthYear';
+  }
+
+  @override
+  String get gamaeyaStatusPaid => 'Paid';
+
+  @override
+  String get gamaeyaStatusUnpaid => 'Not paid';
+
+  @override
+  String get gamaeyaPayoutMarker => 'Payout month';
+
+  @override
+  String get gamaeyaPayInstallmentButton => 'Paid Installment';
+
+  @override
+  String get gamaeyaReceivePayoutButton => 'Received Payout';
+
+  @override
+  String get gamaeyaPayoutReceivedBadge => 'Payout received';
+
+  @override
+  String get gamaeyaPayConfirmTitle => 'Confirm Installment Payment';
+
+  @override
+  String gamaeyaPayConfirmMessage(String monthNumber, String amount) {
+    return 'Record installment for month $monthNumber of $amount EGP? You won\'t be able to edit or delete it later.';
+  }
+
+  @override
+  String get gamaeyaPaySuccessTitle => 'Installment recorded';
+
+  @override
+  String gamaeyaPaySuccessSubtitle(String amount) {
+    return 'Deducted $amount EGP under Gamaeya category';
+  }
+
+  @override
+  String get gamaeyaDuplicatePaymentMessage =>
+      'This month\'s installment is already paid';
+
+  @override
+  String get gamaeyaPayoutSuccessTitle => 'Payout recorded';
+
+  @override
+  String gamaeyaPayoutSuccessSubtitle(String amount) {
+    return 'Added $amount EGP to this month\'s balance';
+  }
+
+  @override
+  String get gamaeyaPayoutAlreadyReceivedMessage =>
+      'Payout for this gamaeya has already been recorded';
+
+  @override
+  String get gamaeyaDeleteDisabledReason =>
+      'Cannot delete a gamaeya after at least one installment has been paid.';
+
+  @override
+  String get gamaeyaDeleteConfirmTitle => 'Delete Gamaeya?';
+
+  @override
+  String gamaeyaDeleteConfirmMessage(String name) {
+    return 'Are you sure you want to delete $name? Any already recorded transactions will stay.';
+  }
+
+  @override
+  String get gamaeyaDeletedSuccessTitle => 'Gamaeya deleted';
+
+  @override
+  String gamaeyaDeletedSuccessSubtitle(String name) {
+    return 'Deleted $name successfully';
+  }
+
+  @override
+  String get gamaeyaNoneAvailable => 'No available Gamaeyas';
+
+  @override
+  String get gamaeyaSelectLabel => 'Select Gamaeya';
+
+  @override
+  String get gamaeyaSelectionRequiredError => 'Please select a Gamaeya';
+
+  @override
+  String gamaeyaAmountMismatchError(
+    String monthlyAmount,
+    String enteredAmount,
+  ) {
+    return 'The Gamaeya installment is $monthlyAmount EGP, cannot record $enteredAmount';
+  }
+
+  @override
+  String get gamaeyaLockedExpenseMessage =>
+      'This Gamaeya installment is locked and cannot be edited or deleted';
+
+  @override
+  String get gamaeyaGoToGamaeyas => 'Go to Gamaeya Page';
+
+  @override
+  String get gamaeyaCannotChangeCategoryToGamaeya =>
+      'Cannot change an existing expense category to Gamaeya';
+
+  @override
+  String get gamaeyaEndDateLabel => 'End Date';
+
+  @override
+  String gamaeyaEndMonthSummary(String monthYear) {
+    return 'Ends: $monthYear';
+  }
+
+  @override
+  String get gamaeyaAlreadyPaidThisMonthError =>
+      'You cannot pay two installments in the same month';
+
+  @override
+  String gamaeyaInstallmentNotDueYetError(String monthYear) {
+    return 'Cannot pay $monthYear installment before it starts';
+  }
+
+  @override
+  String gamaeyaInstallmentStartsInMonth(String monthYear) {
+    return 'Available in $monthYear';
+  }
+
+  @override
+  String gamaeyaPayoutNotDueYetError(String monthYear) {
+    return 'Payout date hasn\'t arrived yet, available in $monthYear';
+  }
+
+  @override
+  String gamaeyaPayoutStartsInMonth(String monthYear) {
+    return 'Available in $monthYear';
+  }
+
+  @override
+  String get gamaeyaRemindTitle => 'Remind me before payout';
+
+  @override
+  String get gamaeyaRemindSubtitle =>
+      'Notification before your payout date, optional';
+
+  @override
+  String gamaeyaPayoutDateSummary(String date) {
+    return 'Expected payout date: $date';
+  }
+
+  @override
+  String get gamaeyaCancelledBadge => 'Cancelled';
+
+  @override
+  String get gamaeyaSettledBadge => 'Completed';
+
+  @override
+  String gamaeyaUnpaidAfterPayoutNotice(String count, String amount) {
+    return 'You still owe $count installments ($amount EGP)';
+  }
+
+  @override
+  String get gamaeyaCannotCancelAfterPayoutError =>
+      'Cannot cancel gamaeya after receiving payout with unpaid installments';
+
+  @override
+  String get gamaeyaPayoutConfirmTitle => 'Confirm Gamaeya Payout';
+
+  @override
+  String gamaeyaPayoutConfirmMessage(String amount, String monthYear) {
+    return 'Confirm receiving payout of $amount EGP for $monthYear? It will be added to this month\'s income and cannot be edited or deleted.';
+  }
+
+  @override
+  String get gamaeyaPayoutConfirmButton => 'Confirm Payout';
+
+  @override
+  String get gamaeyaPayoutNotYetButton => 'Not Yet';
+
+  @override
+  String get gamaeyaCancelButton => 'Cancel Gamaeya';
+
+  @override
+  String get gamaeyaCancelConfirmTitle => 'Cancel Gamaeya?';
+
+  @override
+  String get gamaeyaCancelConfirmMessage =>
+      'If you cancel this gamaeya, future installments will stop and everything already paid or received will stay as is. Cancellation is final.';
+
+  @override
+  String get gamaeyaCancelConfirmAction => 'Confirm Cancellation';
+
+  @override
+  String get gamaeyaCancelBackAction => 'Back';
+
+  @override
+  String get gamaeyaCancelledSuccessTitle => 'Gamaeya cancelled';
+
+  @override
+  String gamaeyaCancelledSuccessSubtitle(String name) {
+    return 'Cancelled $name while keeping all recorded transactions';
+  }
+
+  @override
+  String get signInLoading => 'Signing in...';
+
+  @override
+  String get signInLoadingSubtitle =>
+      'Connecting and preparing your account...';
+
+  @override
+  String get insufficientBalanceTitle => 'Amount exceeds available balance';
+
+  @override
+  String insufficientBalanceMessage(String requested, String available) {
+    return 'You cannot deduct $requested EGP because your available total balance is only $available EGP.';
+  }
+
+  @override
+  String insufficientBalanceZeroMessage(String requested) {
+    return 'You cannot deduct $requested EGP because your available balance is currently 0 EGP. Add a budget or income first.';
+  }
+
+  @override
+  String insufficientBalanceGamaeyaMessage(String requested, String available) {
+    return 'You cannot pay the Gamaeya installment ($requested EGP) because your available total balance is only $available EGP.';
+  }
+
+  @override
+  String get okGotIt => 'Got it';
 }

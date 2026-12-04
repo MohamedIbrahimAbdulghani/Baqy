@@ -1,5 +1,7 @@
 import 'dart:convert';
 import 'package:baqy/core/database/app_database.dart';
+import 'package:baqy/core/utils/arabic_date_helper.dart';
+import 'package:baqy/core/utils/cairo_time_helper.dart';
 import 'package:baqy/core/utils/category_matcher.dart';
 import 'package:baqy/core/utils/number_formatter.dart';
 import 'package:baqy/core/widgets/action_feedback_dialog.dart';
@@ -794,6 +796,14 @@ void main() {
 
   group('VoiceExpenseReviewSheet Widget Tests', () {
     testWidgets('VoiceExpenseReviewSheet displays items, live total, and saves', (tester) async {
+      final db = AppDatabase(NativeDatabase.memory());
+      addTearDown(db.close);
+      final repo = ExpenseRepositoryImpl(db);
+      final nowCairo = CairoTimeHelper.toCairo(DateTime.now());
+      final currentYm =
+          ArabicDateHelper.formatYearMonthKey(nowCairo.year, nowCairo.month);
+      await repo.setMonthBudget(yearMonth: currentYm, amount: 1000000);
+
       final initialExpenses = [
         const ParsedExpense(
           amount: 70,
@@ -816,6 +826,9 @@ void main() {
 
       await tester.pumpWidget(
         ProviderScope(
+          overrides: [
+            appDatabaseProvider.overrideWithValue(db),
+          ],
           child: MaterialApp(
             home: Scaffold(
               body: VoiceExpenseReviewSheet(
@@ -850,6 +863,133 @@ void main() {
       expect(saved![0].amount, equals(70));
       expect(saved![1].amount, equals(100));
     });
+
+    testWidgets(
+      'VoiceExpenseReviewSheet blocks save when total exceeds remaining and closes insufficient balance dialog cleanly',
+      (tester) async {
+        final db = AppDatabase(NativeDatabase.memory());
+        addTearDown(db.close);
+        final repo = ExpenseRepositoryImpl(db);
+        final nowCairo = CairoTimeHelper.toCairo(DateTime.now());
+        final currentYm =
+            ArabicDateHelper.formatYearMonthKey(nowCairo.year, nowCairo.month);
+        await repo.setMonthBudget(yearMonth: currentYm, amount: 5000); // 50 EGP
+
+        final initialExpenses = [
+          const ParsedExpense(
+            amount: 170,
+            description: 'غدا',
+            category: 'أكل',
+          ),
+        ];
+        final categories = [
+          const CategoryItem(id: 1, name: 'أكل', icon: 'food', color: '#4E8B7A'),
+        ];
+        List<ParsedExpense>? saved;
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              appDatabaseProvider.overrideWithValue(db),
+            ],
+            child: MaterialApp(
+              home: Scaffold(
+                body: VoiceExpenseReviewSheet(
+                  initialExpenses: initialExpenses,
+                  categories: categories,
+                  onSave: (list) async {
+                    saved = list;
+                  },
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('حفظ الكل'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('المبلغ أكبر من الإجمالي المتوفر'), findsOneWidget);
+        expect(saved, isNull);
+
+        await tester.tap(find.text('تمام، فهمت'));
+        await tester.pumpAndSettle();
+        expect(find.text('المبلغ أكبر من الإجمالي المتوفر'), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'VoiceExpenseReviewSheet keeps sheet open, resets saving state, and displays error message when save fails',
+      (tester) async {
+        final db = AppDatabase(NativeDatabase.memory());
+        addTearDown(db.close);
+        final repo = ExpenseRepositoryImpl(db);
+        final nowCairo = CairoTimeHelper.toCairo(DateTime.now());
+        final currentYm =
+            ArabicDateHelper.formatYearMonthKey(nowCairo.year, nowCairo.month);
+        await repo.setMonthBudget(yearMonth: currentYm, amount: 1000000);
+
+        final initialExpenses = [
+          const ParsedExpense(
+            amount: 50,
+            description: 'قهوة',
+            category: 'أكل',
+          ),
+        ];
+        final categories = [
+          const CategoryItem(id: 1, name: 'أكل', icon: 'food', color: '#4E8B7A'),
+        ];
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              appDatabaseProvider.overrideWithValue(db),
+            ],
+            child: MaterialApp(
+              home: Builder(
+                builder: (context) => Scaffold(
+                  body: ElevatedButton(
+                    onPressed: () {
+                      VoiceExpenseReviewSheet.show(
+                        context: context,
+                        initialExpenses: initialExpenses,
+                        categories: categories,
+                        onSave: (_) async {
+                          throw StateError('DB failure');
+                        },
+                      );
+                    },
+                    child: const Text('open'),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        await tester.tap(find.text('open'));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(VoiceExpenseReviewSheet), findsOneWidget);
+
+        await tester.tap(find.text('حفظ الكل'));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(VoiceExpenseReviewSheet), findsOneWidget);
+        expect(find.text('تعذر حفظ المصروف، حاول تاني'), findsOneWidget);
+        expect(find.byType(CircularProgressIndicator), findsNothing);
+        final saveBtn = tester.widget<ElevatedButton>(
+          find.widgetWithText(ElevatedButton, 'حفظ الكل'),
+        );
+        expect(saveBtn.onPressed, isNotNull);
+
+        Navigator.of(
+          tester.element(find.byType(VoiceExpenseReviewSheet)),
+        ).pop();
+        await tester.pumpAndSettle();
+      },
+    );
   });
 
   group('Issue 3: Quantities, Gold Pounds, Weights & Specification Parsing', () {

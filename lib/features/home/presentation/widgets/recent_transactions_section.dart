@@ -3,8 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_dimensions.dart';
 import '../../../../core/theme/app_theme.dart';
-import '../../../../core/utils/category_icon_helper.dart';
 import '../../../../core/utils/number_formatter.dart';
+import '../../../../core/utils/transaction_icon_helper.dart';
 import '../../../../core/widgets/empty_state_welcome_card.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../expenses/domain/models/transaction_item.dart';
@@ -96,12 +96,9 @@ class _TransactionCard extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final bool isDebtMovement = transaction.isDebtMovement;
     final int amountEgp = transaction.amount ~/ 100;
-    final iconData = isDebtMovement
-        ? Icons.handshake_outlined
-        : CategoryIconHelper.getIcon(transaction.category?.icon);
-    final categoryColor = isDebtMovement
-        ? AppColors.secondaryText
-        : CategoryIconHelper.parseColor(transaction.category?.color);
+    final visual = TransactionIconHelper.resolveTransactionVisual(transaction);
+    final iconData = visual.icon;
+    final categoryColor = visual.color;
 
     final String amountText;
     if (isDebtMovement) {

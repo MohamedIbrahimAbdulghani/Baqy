@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../../../core/database/app_database.dart';
@@ -77,7 +78,9 @@ class BackupSyncController with WidgetsBindingObserver {
     this.onConflictDetected,
     this.onPromptNewPhoneRestore,
   }) {
-    debugPrint('[BACKUP_SYNC] Initializing for uid: $uid');
+    if (kDebugMode) {
+      debugPrint('[BACKUP_SYNC] Initializing sync controller');
+    }
     WidgetsBinding.instance.addObserver(this);
     if (enablePolling && uid != null) {
       _fastPulseUntil = clock().add(const Duration(seconds: 30));
@@ -182,7 +185,9 @@ class BackupSyncController with WidgetsBindingObserver {
         if (!hasData) return;
       }
 
-      debugPrint('[BACKUP_SYNC] Local table update detected: $updates');
+      if (kDebugMode) {
+        debugPrint('[BACKUP_SYNC] Local table update detected: $updates');
+      }
       _hasUnsyncedLocalChanges = true;
       await setHasUnsyncedLocalChanges(true);
       _hasPendingChanges = true;
@@ -206,26 +211,32 @@ class BackupSyncController with WidgetsBindingObserver {
   Future<void> _handleRemoteMeta(BackupMeta? remoteMeta) async {
     if (_isDisposed || remoteMeta == null || uid == null) return;
 
-    debugPrint(
-      '[BACKUP_SYNC] Remote meta received: chunkCount=${remoteMeta.chunkCount}, '
-      'hash=${remoteMeta.contentHash}, lastHash=$_lastContentHash, '
-      'unsyncedLocal=$_hasUnsyncedLocalChanges',
-    );
+    if (kDebugMode) {
+      debugPrint(
+        '[BACKUP_SYNC] Remote meta received: chunkCount=${remoteMeta.chunkCount}, '
+        'hash=${remoteMeta.contentHash}, lastHash=$_lastContentHash, '
+        'unsyncedLocal=$_hasUnsyncedLocalChanges',
+      );
+    }
 
     // 1. If remote content hash matches our own current hash, skip!
     if (remoteMeta.contentHash.isNotEmpty &&
         remoteMeta.contentHash == _lastContentHash) {
-      debugPrint('[BACKUP_SYNC] Remote hash matches local hash ($_lastContentHash). Skipping.');
+      if (kDebugMode) {
+        debugPrint('[BACKUP_SYNC] Remote hash matches local hash ($_lastContentHash). Skipping.');
+      }
       return;
     }
 
     // 2. Lock check: Never restore while upload is running, while restoring,
     // or while the user is adding/editing an expense.
     if (_isUploading || _isRestoring || _isExpenseScreenOpen) {
-      debugPrint(
-        '[BACKUP_SYNC] Busy/locked (uploading=$_isUploading, restoring=$_isRestoring, '
-        'expenseOpen=$_isExpenseScreenOpen). Queuing remote meta.',
-      );
+      if (kDebugMode) {
+        debugPrint(
+          '[BACKUP_SYNC] Busy/locked (uploading=$_isUploading, restoring=$_isRestoring, '
+          'expenseOpen=$_isExpenseScreenOpen). Queuing remote meta.',
+        );
+      }
       _pendingRemoteMeta = remoteMeta;
       return;
     }
@@ -245,20 +256,26 @@ class BackupSyncController with WidgetsBindingObserver {
         final prefs = await SharedPreferences.getInstance();
         final startFresh = prefs.getBool('backup_start_fresh_$uid') ?? false;
         if (startFresh) {
-          debugPrint('[BACKUP_SYNC] Local DB is empty and backup_start_fresh is set. Skipping restore.');
+          if (kDebugMode) {
+            debugPrint('[BACKUP_SYNC] Local DB is empty and backup_start_fresh is set. Skipping restore.');
+          }
           return;
         }
 
         // When local DB is completely empty and a cloud backup exists on first launch / new phone,
         // show the "لقينا نسخة احتياطية" prompt dialog instead of silent background restore!
         if (_lastContentHash == null && onPromptNewPhoneRestore != null) {
-          debugPrint('[BACKUP_SYNC] Prompting user for new phone backup restore...');
+          if (kDebugMode) {
+            debugPrint('[BACKUP_SYNC] Prompting user for new phone backup restore...');
+          }
           final shouldRestore = await onPromptNewPhoneRestore!(remoteMeta);
           if (shouldRestore == true) {
             await _performSilentRestore(remoteMeta);
           } else if (shouldRestore == false) {
             await prefs.setBool('backup_start_fresh_$uid', true);
-            debugPrint('[BACKUP_SYNC] User chose to start fresh. Skipping restore.');
+            if (kDebugMode) {
+              debugPrint('[BACKUP_SYNC] User chose to start fresh. Skipping restore.');
+            }
           }
           return;
         }
@@ -274,7 +291,9 @@ class BackupSyncController with WidgetsBindingObserver {
 
     // If local DB already matches incoming remote hash, clear flag and finish
     if (localProcessed.contentHash == incomingHash) {
-      debugPrint('[BACKUP_SYNC] Local snapshot already matches incoming remote hash.');
+      if (kDebugMode) {
+        debugPrint('[BACKUP_SYNC] Local snapshot already matches incoming remote hash.');
+      }
       _lastContentHash = incomingHash;
       await setHasUnsyncedLocalChanges(false);
       _hasPendingChanges = false;
@@ -283,7 +302,9 @@ class BackupSyncController with WidgetsBindingObserver {
 
     // If local DB actually has no real changes (matches last known hash), restore silently!
     if (localProcessed.contentHash == _lastContentHash) {
-      debugPrint('[BACKUP_SYNC] Local snapshot has no real changes (matches last known hash). Restoring silently.');
+      if (kDebugMode) {
+        debugPrint('[BACKUP_SYNC] Local snapshot has no real changes (matches last known hash). Restoring silently.');
+      }
       await setHasUnsyncedLocalChanges(false);
       await _performSilentRestore(remoteMeta);
       return;
@@ -293,7 +314,9 @@ class BackupSyncController with WidgetsBindingObserver {
     // First try to upload the local snapshot (respecting the existing limits).
     // If the remote hash changed again meanwhile (a real conflict on two phones), show ONE dialog.
     if (_observedRemoteHash != null && _observedRemoteHash != incomingHash) {
-      debugPrint('[BACKUP_SYNC] Remote hash changed again meanwhile ($_observedRemoteHash -> $incomingHash). Real conflict!');
+      if (kDebugMode) {
+        debugPrint('[BACKUP_SYNC] Remote hash changed again meanwhile ($_observedRemoteHash -> $incomingHash). Real conflict!');
+      }
       await _triggerConflictResolution(remoteMeta);
       return;
     }
@@ -316,7 +339,9 @@ class BackupSyncController with WidgetsBindingObserver {
   Future<void> _performSilentRestore(BackupMeta remoteMeta) async {
     _isRestoring = true;
     try {
-      debugPrint('[BACKUP_SYNC] Auto-restoring cloud snapshot (hash=${remoteMeta.contentHash})...');
+      if (kDebugMode) {
+        debugPrint('[BACKUP_SYNC] Auto-restoring cloud snapshot (hash=${remoteMeta.contentHash})...');
+      }
       await repository.restoreBackup(
         uid: uid!,
         db: db,
@@ -340,9 +365,13 @@ class BackupSyncController with WidgetsBindingObserver {
       if (!_isManualRefreshing) {
         onSilentRestoreSuccess?.call();
       }
-      debugPrint('[BACKUP_SYNC] Auto-restore completed successfully!');
+      if (kDebugMode) {
+        debugPrint('[BACKUP_SYNC] Auto-restore completed successfully!');
+      }
     } catch (e, st) {
-      debugPrint('[BACKUP_SYNC_ERROR] Auto-restore failed: $e\n$st');
+      if (kDebugMode) {
+        debugPrint('[BACKUP_SYNC_ERROR] Auto-restore failed: $e\n$st');
+      }
     } finally {
       await Future<void>.delayed(const Duration(milliseconds: 100));
       _isRestoring = false;
@@ -407,9 +436,13 @@ class BackupSyncController with WidgetsBindingObserver {
 
       onBackupSuccess?.call(_lastUploadTime);
       triggerFastPulse();
-      debugPrint('[BACKUP_SYNC] Forced local upload SUCCEEDED! contentHash: ${meta.contentHash}');
+      if (kDebugMode) {
+        debugPrint('[BACKUP_SYNC] Forced local upload SUCCEEDED! contentHash: ${meta.contentHash}');
+      }
     } catch (e, st) {
-      debugPrint('[BACKUP_SYNC_ERROR] Forced upload failed: $e\n$st');
+      if (kDebugMode) {
+        debugPrint('[BACKUP_SYNC_ERROR] Forced upload failed: $e\n$st');
+      }
     } finally {
       _isUploading = false;
     }
@@ -441,7 +474,9 @@ class BackupSyncController with WidgetsBindingObserver {
     }
 
     if (_isUploading || _isRestoring) {
-      debugPrint('[BACKUP_SYNC] Sync already in progress during manual refresh.');
+      if (kDebugMode) {
+        debugPrint('[BACKUP_SYNC] Sync already in progress during manual refresh.');
+      }
       return SyncRefreshResult.success;
     }
 
@@ -465,12 +500,16 @@ class BackupSyncController with WidgetsBindingObserver {
       }
       return SyncRefreshResult.success;
     } on TimeoutException {
-      debugPrint('[BACKUP_SYNC] Manual refresh timed out while reading meta.');
+      if (kDebugMode) {
+        debugPrint('[BACKUP_SYNC] Manual refresh timed out while reading meta.');
+      }
       return SyncRefreshResult.failure;
     } on SocketException {
       return SyncRefreshResult.offline;
     } catch (e, st) {
-      debugPrint('[BACKUP_SYNC] Manual refresh error: $e\n$st');
+      if (kDebugMode) {
+        debugPrint('[BACKUP_SYNC] Manual refresh error: $e\n$st');
+      }
       return SyncRefreshResult.failure;
     } finally {
       _isManualRefreshing = false;
@@ -480,6 +519,7 @@ class BackupSyncController with WidgetsBindingObserver {
   /// Handles full data reset: cancels timers, clears sync state, marks start fresh,
   /// and deletes the cloud backup from Firestore if online.
   Future<void> handleDataReset() async {
+    final restoreRunning = _isRestoring;
     _debounceTimer?.cancel();
     _debounceTimer = null;
     _retryTimer?.cancel();
@@ -488,7 +528,6 @@ class BackupSyncController with WidgetsBindingObserver {
     _lastContentHash = '';
     _hasPendingChanges = false;
     _isUploading = false;
-    _isRestoring = false;
 
     await setHasUnsyncedLocalChanges(false);
 
@@ -500,12 +539,18 @@ class BackupSyncController with WidgetsBindingObserver {
         await prefs.setBool('backup_start_fresh_$uid', true);
       } catch (_) {}
 
-      try {
-        await repository.deleteCloudBackup(uid!).timeout(
-          const Duration(seconds: 6),
-          onTimeout: () => debugPrint('[BACKUP_SYNC] deleteCloudBackup timed out'),
-        );
-      } catch (_) {}
+      if (!restoreRunning) {
+        try {
+          await repository.deleteCloudBackup(uid!).timeout(
+            const Duration(seconds: 6),
+            onTimeout: () {
+              if (kDebugMode) {
+                debugPrint('[BACKUP_SYNC] deleteCloudBackup timed out');
+              }
+            },
+          );
+        } catch (_) {}
+      }
     }
   }
 
@@ -584,14 +629,18 @@ class BackupSyncController with WidgetsBindingObserver {
       if (remoteMeta != null &&
           remoteMeta.contentHash.isNotEmpty &&
           remoteMeta.contentHash != _lastContentHash) {
-        debugPrint(
-          '[BACKUP_SYNC] Live poll detected remote hash change: ${remoteMeta.contentHash} '
-          '(current: $_lastContentHash)',
-        );
+        if (kDebugMode) {
+          debugPrint(
+            '[BACKUP_SYNC] Live poll detected remote hash change: ${remoteMeta.contentHash} '
+            '(current: $_lastContentHash)',
+          );
+        }
         await _handleRemoteMeta(remoteMeta);
       }
     } catch (e) {
-      debugPrint('[BACKUP_SYNC] Live poll check error: $e');
+      if (kDebugMode) {
+        debugPrint('[BACKUP_SYNC] Live poll check error: $e');
+      }
     } finally {
       _isPolling = false;
     }
@@ -611,7 +660,9 @@ class BackupSyncController with WidgetsBindingObserver {
       _dailyUploadCount = 0;
     }
     if (_dailyUploadCount >= 500) {
-      debugPrint('[BACKUP_SYNC] Daily upload limit (500) reached.');
+      if (kDebugMode) {
+        debugPrint('[BACKUP_SYNC] Daily upload limit (500) reached.');
+      }
       return false;
     }
 
@@ -622,13 +673,17 @@ class BackupSyncController with WidgetsBindingObserver {
     if (_isDisposed || uid == null) return false;
 
     if (_isUploading) {
-      debugPrint('[BACKUP_SYNC] Already uploading, marking changes pending.');
+      if (kDebugMode) {
+        debugPrint('[BACKUP_SYNC] Already uploading, marking changes pending.');
+      }
       _hasPendingChanges = true;
       return false;
     }
 
     if (_isRestoring) {
-      debugPrint('[BACKUP_SYNC] Currently restoring, delaying upload.');
+      if (kDebugMode) {
+        debugPrint('[BACKUP_SYNC] Currently restoring, delaying upload.');
+      }
       _scheduleDebounce();
       return false;
     }
@@ -645,7 +700,9 @@ class BackupSyncController with WidgetsBindingObserver {
         final prefs = await SharedPreferences.getInstance();
         final decisionMade = prefs.getBool('backup_start_fresh_$uid') ?? false;
         if (!decisionMade) {
-          debugPrint('[BACKUP_SYNC] Skipping upload: empty local DB while cloud backup exists and decision not made');
+          if (kDebugMode) {
+            debugPrint('[BACKUP_SYNC] Skipping upload: empty local DB while cloud backup exists and decision not made');
+          }
           return false;
         }
       }
@@ -655,7 +712,9 @@ class BackupSyncController with WidgetsBindingObserver {
     _hasPendingChanges = false;
 
     try {
-      debugPrint('[BACKUP_SYNC] Uploading snapshot (knownHash: $_lastContentHash)...');
+      if (kDebugMode) {
+        debugPrint('[BACKUP_SYNC] Uploading snapshot (knownHash: $_lastContentHash)...');
+      }
       final meta = await repository.uploadBackup(
         uid: uid!,
         db: db,
@@ -663,11 +722,15 @@ class BackupSyncController with WidgetsBindingObserver {
       );
 
       if (meta.contentHash == _lastContentHash) {
-        debugPrint('[BACKUP_SYNC] Content hash identical, skipped remote upload: ${meta.contentHash}');
+        if (kDebugMode) {
+          debugPrint('[BACKUP_SYNC] Content hash identical, skipped remote upload: ${meta.contentHash}');
+        }
         await setHasUnsyncedLocalChanges(false);
         _hasPendingChanges = false;
       } else {
-        debugPrint('[BACKUP_SYNC] Upload SUCCEEDED! contentHash: ${meta.contentHash}');
+        if (kDebugMode) {
+          debugPrint('[BACKUP_SYNC] Upload SUCCEEDED! contentHash: ${meta.contentHash}');
+        }
         _lastContentHash = meta.contentHash;
         _lastUploadTime = clock();
         _dailyUploadCount++;
@@ -688,10 +751,14 @@ class BackupSyncController with WidgetsBindingObserver {
       }
       return true;
     } on EmptyDatabaseOverwriteException {
-      debugPrint('[BACKUP_SYNC] Prevented overwriting cloud backup with empty database');
+      if (kDebugMode) {
+        debugPrint('[BACKUP_SYNC] Prevented overwriting cloud backup with empty database');
+      }
       return false;
     } catch (e, st) {
-      debugPrint('[BACKUP_SYNC_ERROR] Upload failed: $e\n$st');
+      if (kDebugMode) {
+        debugPrint('[BACKUP_SYNC_ERROR] Upload failed: $e\n$st');
+      }
       _hasPendingChanges = true;
       _retryTimer?.cancel();
       _retryTimer = Timer(const Duration(seconds: 3), () {

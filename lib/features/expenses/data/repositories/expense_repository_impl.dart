@@ -3,6 +3,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../../../core/database/app_database.dart';
 import '../../../../core/utils/cairo_time_helper.dart';
 import '../../../../core/utils/goal_icon_helper.dart';
+import '../../../gamaeya/data/repositories/gamaeya_repository_impl.dart';
+import '../../../gamaeya/domain/exceptions/gamaeya_exceptions.dart';
 import '../../domain/models/category_item.dart';
 import '../../domain/models/category_total.dart';
 import '../../domain/models/day_transactions.dart';
@@ -12,9 +14,10 @@ import '../../domain/models/transaction_item.dart';
 import '../../domain/repositories/expense_repository.dart';
 
 class ExpenseRepositoryImpl implements ExpenseRepository {
-  ExpenseRepositoryImpl(this._db);
+  ExpenseRepositoryImpl(this._db) : _gamaeyaRepo = GamaeyaRepositoryImpl(_db);
 
   final AppDatabase _db;
+  final GamaeyaRepositoryImpl _gamaeyaRepo;
 
   static final RegExp _yearMonthRegex = RegExp(r'^\d{4}-(0[1-9]|1[0-2])$');
 
@@ -68,6 +71,8 @@ class ExpenseRepositoryImpl implements ExpenseRepository {
   TransactionItem _mapTransactionRow(TypedResult row) {
     final tx = row.readTable(_db.transactions);
     final cat = row.readTableOrNull(_db.categories);
+    final gamaeyaPayment = row.readTableOrNull(_db.gamaeyaPayments);
+    final gamaeyaPayout = row.readTableOrNull(_db.gamaeyas);
     return TransactionItem(
       id: tx.id,
       amount: tx.amount,
@@ -80,6 +85,8 @@ class ExpenseRepositoryImpl implements ExpenseRepository {
       foreignCurrency: tx.foreignCurrency,
       createdAt: tx.createdAt.toUtc(),
       category: cat == null ? null : _mapCategoryRow(cat),
+      isGamaeyaLinked: gamaeyaPayment != null,
+      isGamaeyaPayoutLinked: gamaeyaPayout != null,
     );
   }
 
@@ -311,6 +318,14 @@ class ExpenseRepositoryImpl implements ExpenseRepository {
         _db.categories,
         _db.categories.id.equalsExp(_db.transactions.categoryId),
       ),
+      leftOuterJoin(
+        _db.gamaeyaPayments,
+        _db.gamaeyaPayments.transactionId.equalsExp(_db.transactions.id),
+      ),
+      leftOuterJoin(
+        _db.gamaeyas,
+        _db.gamaeyas.payoutTransactionId.equalsExp(_db.transactions.id),
+      ),
     ])
       ..where(_db.transactions.kind.equals('expense'))
       ..where(_db.transactions.source.equals('debt').not())
@@ -400,6 +415,14 @@ class ExpenseRepositoryImpl implements ExpenseRepository {
       leftOuterJoin(
         _db.categories,
         _db.categories.id.equalsExp(_db.transactions.categoryId),
+      ),
+      leftOuterJoin(
+        _db.gamaeyaPayments,
+        _db.gamaeyaPayments.transactionId.equalsExp(_db.transactions.id),
+      ),
+      leftOuterJoin(
+        _db.gamaeyas,
+        _db.gamaeyas.payoutTransactionId.equalsExp(_db.transactions.id),
       ),
     ])
       ..where(_db.transactions.kind.equals('expense'))
@@ -563,6 +586,14 @@ class ExpenseRepositoryImpl implements ExpenseRepository {
         _db.categories,
         _db.categories.id.equalsExp(_db.transactions.categoryId),
       ),
+      leftOuterJoin(
+        _db.gamaeyaPayments,
+        _db.gamaeyaPayments.transactionId.equalsExp(_db.transactions.id),
+      ),
+      leftOuterJoin(
+        _db.gamaeyas,
+        _db.gamaeyas.payoutTransactionId.equalsExp(_db.transactions.id),
+      ),
     ])
       ..where(_db.transactions.source.equals('debt').not())
       ..where(
@@ -687,6 +718,14 @@ class ExpenseRepositoryImpl implements ExpenseRepository {
       leftOuterJoin(
         _db.categories,
         _db.categories.id.equalsExp(_db.transactions.categoryId),
+      ),
+      leftOuterJoin(
+        _db.gamaeyaPayments,
+        _db.gamaeyaPayments.transactionId.equalsExp(_db.transactions.id),
+      ),
+      leftOuterJoin(
+        _db.gamaeyas,
+        _db.gamaeyas.payoutTransactionId.equalsExp(_db.transactions.id),
       ),
     ])
       ..where(_db.transactions.source.equals('debt').not())
@@ -853,6 +892,8 @@ class ExpenseRepositoryImpl implements ExpenseRepository {
             _db.goals,
             _db.debts,
             _db.debtPayments,
+            _db.gamaeyaPayments,
+            _db.gamaeyas,
           },
         )
         .watch()
@@ -967,6 +1008,14 @@ class ExpenseRepositoryImpl implements ExpenseRepository {
         _db.categories,
         _db.categories.id.equalsExp(_db.transactions.categoryId),
       ),
+      leftOuterJoin(
+        _db.gamaeyaPayments,
+        _db.gamaeyaPayments.transactionId.equalsExp(_db.transactions.id),
+      ),
+      leftOuterJoin(
+        _db.gamaeyas,
+        _db.gamaeyas.payoutTransactionId.equalsExp(_db.transactions.id),
+      ),
     ])
       ..where(_db.transactions.source.equals('debt').not())
       ..where(
@@ -1026,6 +1075,14 @@ class ExpenseRepositoryImpl implements ExpenseRepository {
       leftOuterJoin(
         _db.categories,
         _db.categories.id.equalsExp(_db.transactions.categoryId),
+      ),
+      leftOuterJoin(
+        _db.gamaeyaPayments,
+        _db.gamaeyaPayments.transactionId.equalsExp(_db.transactions.id),
+      ),
+      leftOuterJoin(
+        _db.gamaeyas,
+        _db.gamaeyas.payoutTransactionId.equalsExp(_db.transactions.id),
       ),
     ])
       ..where(_db.transactions.source.equals('debt').not())
@@ -1208,6 +1265,7 @@ class ExpenseRepositoryImpl implements ExpenseRepository {
     String? note,
     double? foreignAmount,
     String? foreignCurrency,
+    int? gamaeyaId,
   }) async {
     // Validate input
     if (amount <= 0) {
@@ -1229,6 +1287,24 @@ class ExpenseRepositoryImpl implements ExpenseRepository {
     }
     if (description.trim().isEmpty) {
       throw ArgumentError('Transaction description cannot be empty.');
+    }
+
+    if (kind == 'expense') {
+      final cat = await (_db.select(_db.categories)
+            ..where((c) => c.id.equals(categoryId)))
+          .getSingleOrNull();
+      if (cat != null && cat.name.trim() == 'جمعيات') {
+        final result = await _gamaeyaRepo.recordInstallmentExpense(
+          gamaeyaId: gamaeyaId,
+          amountInPiastres: amount,
+          paidAt: createdAt,
+          source: source,
+          note: note,
+          foreignAmount: foreignAmount,
+          foreignCurrency: foreignCurrency,
+        );
+        return result.transactionId;
+      }
     }
 
     String? sanitizedNote;
@@ -1283,12 +1359,43 @@ class ExpenseRepositoryImpl implements ExpenseRepository {
       }
     }
 
+    final linkedPayment = await (_db.select(_db.gamaeyaPayments)
+          ..where((p) => p.transactionId.equals(id))
+          ..limit(1))
+        .getSingleOrNull();
+    if (linkedPayment != null) {
+      throw GamaeyaLockedExpenseException();
+    }
+
+    final linkedPayout = await (_db.select(_db.gamaeyas)
+          ..where((g) => g.payoutTransactionId.equals(id))
+          ..limit(1))
+        .getSingleOrNull();
+    if (linkedPayout != null) {
+      throw GamaeyaLockedExpenseException();
+    }
+
     final existingTx = await (_db.select(_db.transactions)..where((tbl) => tbl.id.equals(id))).getSingleOrNull();
+    if (existingTx != null &&
+        existingTx.kind == 'income' &&
+        existingTx.description.startsWith('قبض جمعية ')) {
+      throw GamaeyaLockedExpenseException();
+    }
     if (existingTx != null &&
         (existingTx.source == 'debt' ||
             existingTx.source == 'goal' ||
             existingTx.source == 'expected_income')) {
       throw UnsupportedError('لا يمكن تعديل معاملات الديون أو الأهداف أو الدخل المتوقع من قسم المصاريف. يرجى إدارتها من شاشتها الخاصة.');
+    }
+
+    final targetCat = await (_db.select(_db.categories)
+          ..where((c) => c.id.equals(categoryId)))
+        .getSingleOrNull();
+    if (targetCat != null &&
+        targetCat.name.trim() == 'جمعيات' &&
+        existingTx != null &&
+        existingTx.categoryId != categoryId) {
+      throw ArgumentError('مينفعش تغيّر تصنيف مصروف قديم إلى جمعيات');
     }
 
     await (_db.update(_db.transactions)..where((tbl) => tbl.id.equals(id))).write(
@@ -1311,7 +1418,26 @@ class ExpenseRepositoryImpl implements ExpenseRepository {
       await (_db.delete(_db.goalSavings)..where((s) => s.id.equals(savingId))).go();
       return;
     }
+    final linkedPayment = await (_db.select(_db.gamaeyaPayments)
+          ..where((p) => p.transactionId.equals(id))
+          ..limit(1))
+        .getSingleOrNull();
+    if (linkedPayment != null) {
+      throw GamaeyaLockedExpenseException();
+    }
+    final linkedPayout = await (_db.select(_db.gamaeyas)
+          ..where((g) => g.payoutTransactionId.equals(id))
+          ..limit(1))
+        .getSingleOrNull();
+    if (linkedPayout != null) {
+      throw GamaeyaLockedExpenseException();
+    }
     final existingTx = await (_db.select(_db.transactions)..where((tbl) => tbl.id.equals(id))).getSingleOrNull();
+    if (existingTx != null &&
+        existingTx.kind == 'income' &&
+        existingTx.description.startsWith('قبض جمعية ')) {
+      throw GamaeyaLockedExpenseException();
+    }
     if (existingTx != null &&
         (existingTx.source == 'debt' ||
             existingTx.source == 'expected_income')) {
@@ -1523,6 +1649,15 @@ class ExpenseRepositoryImpl implements ExpenseRepository {
 
   @override
   Future<void> archiveCategory(int id) async {
+    final category = await (_db.select(_db.categories)
+          ..where((c) => c.id.equals(id)))
+        .getSingleOrNull();
+    if (category == null) {
+      throw StateError('Category not found.');
+    }
+    if (category.isDefault) {
+      throw StateError('Default categories cannot be archived.');
+    }
     await (_db.update(_db.categories)..where((c) => c.id.equals(id))).write(
       const CategoriesCompanion(
         isArchived: Value(true),
@@ -1551,6 +1686,15 @@ class ExpenseRepositoryImpl implements ExpenseRepository {
 
   @override
   Future<bool> deleteCategory(int id) async {
+    final category = await (_db.select(_db.categories)
+          ..where((c) => c.id.equals(id)))
+        .getSingleOrNull();
+    if (category == null) {
+      throw StateError('Category not found.');
+    }
+    if (category.isDefault) {
+      throw StateError('Default categories cannot be deleted.');
+    }
     final count = await getTransactionCountForCategory(id);
     if (count > 0) {
       await archiveCategory(id);

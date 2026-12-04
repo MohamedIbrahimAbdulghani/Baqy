@@ -46,6 +46,7 @@ abstract final class CategoryIconHelper {
     'work',
     'camera_alt',
     'local_grocery_store',
+    'groups',
     'more_horiz',
   ];
 
@@ -104,6 +105,8 @@ abstract final class CategoryIconHelper {
         return 'trending_up';
       case 'debts':
         return 'account_balance_wallet';
+      case 'gamaeya':
+        return 'groups';
       default:
         return 'more_horiz';
     }
@@ -236,6 +239,13 @@ abstract final class CategoryIconHelper {
       case 'savings':
       case 'savings_outlined':
         return Icons.savings_outlined;
+
+      // Gamaeya (الجمعيات)
+      case 'gamaeya':
+      case 'groups':
+      case 'groups_rounded':
+      case 'groups_outlined':
+        return Icons.groups_rounded;
 
       case 'other':
       case 'more_horiz':

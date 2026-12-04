@@ -220,5 +220,29 @@ void main() {
       await tester.tap(find.byType(InkWell));
       expect(tapped, isTrue);
     });
+
+    testWidgets(
+      'Shows original budgetPiastres under الميزانية while remainingPiastres in ring reflects extra income/returned debts',
+      (tester) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: BudgetRing(
+                budgetPiastres: 1000 * 100, // 1,000 EGP original budget
+                monthMoneyPiastres: 150000 * 100, // 1,000 + 149,000 income
+                spentPiastres: 800 * 100, // 800 EGP spent
+                remainingPiastres: 149200 * 100, // 149,200 EGP remaining
+                onTap: () {},
+              ),
+            ),
+          ),
+        );
+
+        expect(find.text('الميزانية'), findsOneWidget);
+        expect(find.text('١,٠٠٠ جنيه'), findsOneWidget);
+        expect(find.text('١٤٩,٢٠٠'), findsOneWidget);
+        expect(find.text('جنيه متبقي'), findsOneWidget);
+      },
+    );
   });
 }

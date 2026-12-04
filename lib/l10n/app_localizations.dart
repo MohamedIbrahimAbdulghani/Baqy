@@ -902,6 +902,12 @@ abstract class AppLocalizations {
   /// **'تعذر الاتصال، حاول تاني'**
   String get voiceConnectionError;
 
+  /// No description provided for @voiceSaveError.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذر حفظ المصروف، حاول تاني'**
+  String get voiceSaveError;
+
   /// No description provided for @retry.
   ///
   /// In ar, this message translates to:
@@ -1375,6 +1381,546 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'حاول تاني'**
   String get firebaseInitRetryButton;
+
+  /// No description provided for @gamaeyaTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'الجمعيات'**
+  String get gamaeyaTitle;
+
+  /// No description provided for @gamaeyaSettingsSubtitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'تنظيم جمعياتك وأقساطها الشهرية'**
+  String get gamaeyaSettingsSubtitle;
+
+  /// No description provided for @gamaeyaEmptyTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'لسه مفيش جمعيات'**
+  String get gamaeyaEmptyTitle;
+
+  /// No description provided for @gamaeyaEmptySubtitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'سجّل جمعياتك هنا عشان تتابع أقساطها وميعاد القبض بسهولة.'**
+  String get gamaeyaEmptySubtitle;
+
+  /// No description provided for @gamaeyaAddButton.
+  ///
+  /// In ar, this message translates to:
+  /// **'إضافة جمعية'**
+  String get gamaeyaAddButton;
+
+  /// No description provided for @gamaeyaPaidProgress.
+  ///
+  /// In ar, this message translates to:
+  /// **'دفعت {paid} من {total} قسط'**
+  String gamaeyaPaidProgress(String paid, String total);
+
+  /// No description provided for @gamaeyaRemainingInstallments.
+  ///
+  /// In ar, this message translates to:
+  /// **'الأقساط المتبقية: {count}'**
+  String gamaeyaRemainingInstallments(String count);
+
+  /// No description provided for @gamaeyaRemainingToPay.
+  ///
+  /// In ar, this message translates to:
+  /// **'المتبقي للدفع: {amount} جنيه'**
+  String gamaeyaRemainingToPay(String amount);
+
+  /// No description provided for @gamaeyaPayoutMonth.
+  ///
+  /// In ar, this message translates to:
+  /// **'شهر القبض: {monthYear}'**
+  String gamaeyaPayoutMonth(String monthYear);
+
+  /// No description provided for @gamaeyaCompletedBadge.
+  ///
+  /// In ar, this message translates to:
+  /// **'مكتملة'**
+  String get gamaeyaCompletedBadge;
+
+  /// No description provided for @gamaeyaAddTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'جمعية جديدة'**
+  String get gamaeyaAddTitle;
+
+  /// No description provided for @gamaeyaEditTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعديل الجمعية'**
+  String get gamaeyaEditTitle;
+
+  /// No description provided for @gamaeyaNameLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'اسم الجمعية'**
+  String get gamaeyaNameLabel;
+
+  /// No description provided for @gamaeyaNameHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'مثلاً: جمعية الشغل'**
+  String get gamaeyaNameHint;
+
+  /// No description provided for @gamaeyaMonthlyAmountLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'القسط الشهري'**
+  String get gamaeyaMonthlyAmountLabel;
+
+  /// No description provided for @gamaeyaTotalMonthsLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'عدد الشهور'**
+  String get gamaeyaTotalMonthsLabel;
+
+  /// No description provided for @gamaeyaPayoutTurnLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'دوري في القبض'**
+  String get gamaeyaPayoutTurnLabel;
+
+  /// No description provided for @gamaeyaStartDateLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'تاريخ البداية'**
+  String get gamaeyaStartDateLabel;
+
+  /// No description provided for @gamaeyaPayoutAmountLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'مبلغ القبض'**
+  String get gamaeyaPayoutAmountLabel;
+
+  /// No description provided for @gamaeyaNameRequired.
+  ///
+  /// In ar, this message translates to:
+  /// **'برجاء إدخال اسم الجمعية'**
+  String get gamaeyaNameRequired;
+
+  /// No description provided for @gamaeyaAmountInvalid.
+  ///
+  /// In ar, this message translates to:
+  /// **'برجاء إدخال مبلغ صحيح أكبر من الصفر'**
+  String get gamaeyaAmountInvalid;
+
+  /// No description provided for @gamaeyaMonthsInvalid.
+  ///
+  /// In ar, this message translates to:
+  /// **'عدد الشهور يجب أن يكون ١ على الأقل'**
+  String get gamaeyaMonthsInvalid;
+
+  /// No description provided for @gamaeyaPayoutTurnInvalid.
+  ///
+  /// In ar, this message translates to:
+  /// **'دور القبض يجب أن يكون بين ١ و {total}'**
+  String gamaeyaPayoutTurnInvalid(String total);
+
+  /// No description provided for @gamaeyaMonthsLessThanPaid.
+  ///
+  /// In ar, this message translates to:
+  /// **'عدد الشهور أقل من الأقساط المدفوعة بالفعل'**
+  String get gamaeyaMonthsLessThanPaid;
+
+  /// No description provided for @gamaeyaSavedSuccessTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'تم حفظ الجمعية بنجاح'**
+  String get gamaeyaSavedSuccessTitle;
+
+  /// No description provided for @gamaeyaSavedSuccessSubtitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'تم إضافة {name} إلى قائمة الجمعيات'**
+  String gamaeyaSavedSuccessSubtitle(String name);
+
+  /// No description provided for @gamaeyaUpdatedSuccessTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'تم تعديل الجمعية بنجاح'**
+  String get gamaeyaUpdatedSuccessTitle;
+
+  /// No description provided for @gamaeyaUpdatedSuccessSubtitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'تم تحديث بيانات {name}'**
+  String gamaeyaUpdatedSuccessSubtitle(String name);
+
+  /// No description provided for @gamaeyaSaveError.
+  ///
+  /// In ar, this message translates to:
+  /// **'حدث خطأ أثناء الحفظ'**
+  String get gamaeyaSaveError;
+
+  /// No description provided for @gamaeyaPayoutAmountSummary.
+  ///
+  /// In ar, this message translates to:
+  /// **'مبلغ القبض: {amount} جنيه'**
+  String gamaeyaPayoutAmountSummary(String amount);
+
+  /// No description provided for @gamaeyaMonthsSectionTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'الأقساط الشهرية'**
+  String get gamaeyaMonthsSectionTitle;
+
+  /// No description provided for @gamaeyaMonthTurnLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'شهر {monthNumber} · {monthYear}'**
+  String gamaeyaMonthTurnLabel(String monthNumber, String monthYear);
+
+  /// No description provided for @gamaeyaStatusPaid.
+  ///
+  /// In ar, this message translates to:
+  /// **'مدفوع'**
+  String get gamaeyaStatusPaid;
+
+  /// No description provided for @gamaeyaStatusUnpaid.
+  ///
+  /// In ar, this message translates to:
+  /// **'غير مدفوع'**
+  String get gamaeyaStatusUnpaid;
+
+  /// No description provided for @gamaeyaPayoutMarker.
+  ///
+  /// In ar, this message translates to:
+  /// **'شهر القبض'**
+  String get gamaeyaPayoutMarker;
+
+  /// No description provided for @gamaeyaPayInstallmentButton.
+  ///
+  /// In ar, this message translates to:
+  /// **'دفعت القسط'**
+  String get gamaeyaPayInstallmentButton;
+
+  /// No description provided for @gamaeyaReceivePayoutButton.
+  ///
+  /// In ar, this message translates to:
+  /// **'قبضت الجمعية'**
+  String get gamaeyaReceivePayoutButton;
+
+  /// No description provided for @gamaeyaPayoutReceivedBadge.
+  ///
+  /// In ar, this message translates to:
+  /// **'تم القبض'**
+  String get gamaeyaPayoutReceivedBadge;
+
+  /// No description provided for @gamaeyaPayConfirmTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'تأكيد دفع القسط'**
+  String get gamaeyaPayConfirmTitle;
+
+  /// No description provided for @gamaeyaPayConfirmMessage.
+  ///
+  /// In ar, this message translates to:
+  /// **'تسجيل قسط شهر {monthNumber} بمبلغ {amount} جنيه؟ مش هتقدر تعدّله أو تمسحه بعد كده.'**
+  String gamaeyaPayConfirmMessage(String monthNumber, String amount);
+
+  /// No description provided for @gamaeyaPaySuccessTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'تم تسجيل القسط بنجاح'**
+  String get gamaeyaPaySuccessTitle;
+
+  /// No description provided for @gamaeyaPaySuccessSubtitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'تم خصم {amount} جنيه وتسجيله تحت تصنيف «جمعيات»'**
+  String gamaeyaPaySuccessSubtitle(String amount);
+
+  /// No description provided for @gamaeyaDuplicatePaymentMessage.
+  ///
+  /// In ar, this message translates to:
+  /// **'تم دفع قسط هذا الشهر بالفعل'**
+  String get gamaeyaDuplicatePaymentMessage;
+
+  /// No description provided for @gamaeyaPayoutSuccessTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'مبروك! تم تسجيل قبض الجمعية'**
+  String get gamaeyaPayoutSuccessTitle;
+
+  /// No description provided for @gamaeyaPayoutSuccessSubtitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'تم إضافة {amount} جنيه إلى رصيد الشهر'**
+  String gamaeyaPayoutSuccessSubtitle(String amount);
+
+  /// No description provided for @gamaeyaPayoutAlreadyReceivedMessage.
+  ///
+  /// In ar, this message translates to:
+  /// **'تم تسجيل قبض هذه الجمعية بالفعل'**
+  String get gamaeyaPayoutAlreadyReceivedMessage;
+
+  /// No description provided for @gamaeyaDeleteDisabledReason.
+  ///
+  /// In ar, this message translates to:
+  /// **'لا يمكن حذف الجمعية بعد دفع قسط واحد على الأقل للحفاظ على سجل المصاريف.'**
+  String get gamaeyaDeleteDisabledReason;
+
+  /// No description provided for @gamaeyaDeleteConfirmTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'حذف الجمعية؟'**
+  String get gamaeyaDeleteConfirmTitle;
+
+  /// No description provided for @gamaeyaDeleteConfirmMessage.
+  ///
+  /// In ar, this message translates to:
+  /// **'هل أنت متأكد من حذف {name}؟ أي معاملات مسجلة بالفعل ستبقى كما هي.'**
+  String gamaeyaDeleteConfirmMessage(String name);
+
+  /// No description provided for @gamaeyaDeletedSuccessTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'تم حذف الجمعية'**
+  String get gamaeyaDeletedSuccessTitle;
+
+  /// No description provided for @gamaeyaDeletedSuccessSubtitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'تم حذف {name} بنجاح'**
+  String gamaeyaDeletedSuccessSubtitle(String name);
+
+  /// No description provided for @gamaeyaNoneAvailable.
+  ///
+  /// In ar, this message translates to:
+  /// **'مفيش جمعيات متاحة'**
+  String get gamaeyaNoneAvailable;
+
+  /// No description provided for @gamaeyaSelectLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'اختر الجمعية'**
+  String get gamaeyaSelectLabel;
+
+  /// No description provided for @gamaeyaSelectionRequiredError.
+  ///
+  /// In ar, this message translates to:
+  /// **'من فضلك اختر الجمعية'**
+  String get gamaeyaSelectionRequiredError;
+
+  /// No description provided for @gamaeyaAmountMismatchError.
+  ///
+  /// In ar, this message translates to:
+  /// **'قسط الجمعية {monthlyAmount} جنيه، ومينفعش تسجّل {enteredAmount}'**
+  String gamaeyaAmountMismatchError(String monthlyAmount, String enteredAmount);
+
+  /// No description provided for @gamaeyaLockedExpenseMessage.
+  ///
+  /// In ar, this message translates to:
+  /// **'قسط الجمعية مقفول ومينفعش يتعدّل أو يتمسح'**
+  String get gamaeyaLockedExpenseMessage;
+
+  /// No description provided for @gamaeyaGoToGamaeyas.
+  ///
+  /// In ar, this message translates to:
+  /// **'الذهاب إلى صفحة الجمعيات'**
+  String get gamaeyaGoToGamaeyas;
+
+  /// No description provided for @gamaeyaCannotChangeCategoryToGamaeya.
+  ///
+  /// In ar, this message translates to:
+  /// **'مينفعش تغيّر تصنيف مصروف قديم إلى جمعيات'**
+  String get gamaeyaCannotChangeCategoryToGamaeya;
+
+  /// No description provided for @gamaeyaEndDateLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'نهاية الجمعية'**
+  String get gamaeyaEndDateLabel;
+
+  /// No description provided for @gamaeyaEndMonthSummary.
+  ///
+  /// In ar, this message translates to:
+  /// **'النهاية: {monthYear}'**
+  String gamaeyaEndMonthSummary(String monthYear);
+
+  /// No description provided for @gamaeyaAlreadyPaidThisMonthError.
+  ///
+  /// In ar, this message translates to:
+  /// **'لا يمكنك دفع قسطين في نفس الشهر'**
+  String get gamaeyaAlreadyPaidThisMonthError;
+
+  /// No description provided for @gamaeyaInstallmentNotDueYetError.
+  ///
+  /// In ar, this message translates to:
+  /// **'لا يمكنك دفع قسط شهر {monthYear} قبل ما يبدأ'**
+  String gamaeyaInstallmentNotDueYetError(String monthYear);
+
+  /// No description provided for @gamaeyaInstallmentStartsInMonth.
+  ///
+  /// In ar, this message translates to:
+  /// **'يتفعل في شهر {monthYear}'**
+  String gamaeyaInstallmentStartsInMonth(String monthYear);
+
+  /// No description provided for @gamaeyaPayoutNotDueYetError.
+  ///
+  /// In ar, this message translates to:
+  /// **'ميعاد قبض الجمعية لسه مجاش، هيتفعل في شهر {monthYear}'**
+  String gamaeyaPayoutNotDueYetError(String monthYear);
+
+  /// No description provided for @gamaeyaPayoutStartsInMonth.
+  ///
+  /// In ar, this message translates to:
+  /// **'يتفعل في شهر {monthYear}'**
+  String gamaeyaPayoutStartsInMonth(String monthYear);
+
+  /// No description provided for @gamaeyaRemindTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'ذكّرني قبل القبض'**
+  String get gamaeyaRemindTitle;
+
+  /// No description provided for @gamaeyaRemindSubtitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'تذكير قبل ميعاد قبض الجمعية، تقدر تقفله'**
+  String get gamaeyaRemindSubtitle;
+
+  /// No description provided for @gamaeyaPayoutDateSummary.
+  ///
+  /// In ar, this message translates to:
+  /// **'ميعاد القبض المتوقع: {date}'**
+  String gamaeyaPayoutDateSummary(String date);
+
+  /// No description provided for @gamaeyaCancelledBadge.
+  ///
+  /// In ar, this message translates to:
+  /// **'ملغية'**
+  String get gamaeyaCancelledBadge;
+
+  /// No description provided for @gamaeyaSettledBadge.
+  ///
+  /// In ar, this message translates to:
+  /// **'اكتملت'**
+  String get gamaeyaSettledBadge;
+
+  /// No description provided for @gamaeyaUnpaidAfterPayoutNotice.
+  ///
+  /// In ar, this message translates to:
+  /// **'لسه عليك {count} قسط ({amount} جنيه)'**
+  String gamaeyaUnpaidAfterPayoutNotice(String count, String amount);
+
+  /// No description provided for @gamaeyaCannotCancelAfterPayoutError.
+  ///
+  /// In ar, this message translates to:
+  /// **'مينفعش تلغي الجمعية بعد ما قبضتها ولسه عليك أقساط'**
+  String get gamaeyaCannotCancelAfterPayoutError;
+
+  /// No description provided for @gamaeyaPayoutConfirmTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'تأكيد قبض الجمعية'**
+  String get gamaeyaPayoutConfirmTitle;
+
+  /// No description provided for @gamaeyaPayoutConfirmMessage.
+  ///
+  /// In ar, this message translates to:
+  /// **'تأكيد استلام قبض الجمعية بمبلغ {amount} جنيه عن شهر {monthYear}؟ هيتم إضافته لدخل الشهر ده ومش هتقدر تعدّله أو تمسحه.'**
+  String gamaeyaPayoutConfirmMessage(String amount, String monthYear);
+
+  /// No description provided for @gamaeyaPayoutConfirmButton.
+  ///
+  /// In ar, this message translates to:
+  /// **'تأكيد القبض'**
+  String get gamaeyaPayoutConfirmButton;
+
+  /// No description provided for @gamaeyaPayoutNotYetButton.
+  ///
+  /// In ar, this message translates to:
+  /// **'لسه'**
+  String get gamaeyaPayoutNotYetButton;
+
+  /// No description provided for @gamaeyaCancelButton.
+  ///
+  /// In ar, this message translates to:
+  /// **'إلغاء الجمعية'**
+  String get gamaeyaCancelButton;
+
+  /// No description provided for @gamaeyaCancelConfirmTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'إلغاء الجمعية؟'**
+  String get gamaeyaCancelConfirmTitle;
+
+  /// No description provided for @gamaeyaCancelConfirmMessage.
+  ///
+  /// In ar, this message translates to:
+  /// **'لو ألغيت الجمعية، الأقساط الجاية هتتوقف، وكل اللي اتدفع أو اتقبض بالفعل هيفضل زي ما هو. الإلغاء نهائي ومش هتقدر ترجّعها تاني.'**
+  String get gamaeyaCancelConfirmMessage;
+
+  /// No description provided for @gamaeyaCancelConfirmAction.
+  ///
+  /// In ar, this message translates to:
+  /// **'تأكيد الإلغاء'**
+  String get gamaeyaCancelConfirmAction;
+
+  /// No description provided for @gamaeyaCancelBackAction.
+  ///
+  /// In ar, this message translates to:
+  /// **'تراجع'**
+  String get gamaeyaCancelBackAction;
+
+  /// No description provided for @gamaeyaCancelledSuccessTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'تم إلغاء الجمعية'**
+  String get gamaeyaCancelledSuccessTitle;
+
+  /// No description provided for @gamaeyaCancelledSuccessSubtitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'تم إلغاء {name} مع الحفاظ على كل المعاملات المسجلة'**
+  String gamaeyaCancelledSuccessSubtitle(String name);
+
+  /// No description provided for @signInLoading.
+  ///
+  /// In ar, this message translates to:
+  /// **'جاري تسجيل الدخول...'**
+  String get signInLoading;
+
+  /// No description provided for @signInLoadingSubtitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'جاري الاتصال وتجهيز حسابك...'**
+  String get signInLoadingSubtitle;
+
+  /// No description provided for @insufficientBalanceTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'المبلغ أكبر من الإجمالي المتوفر'**
+  String get insufficientBalanceTitle;
+
+  /// No description provided for @insufficientBalanceMessage.
+  ///
+  /// In ar, this message translates to:
+  /// **'مينفعش تخصم {requested} جنيه لأن الإجمالي المتوفر معاك حالياً {available} جنيه بس.'**
+  String insufficientBalanceMessage(String requested, String available);
+
+  /// No description provided for @insufficientBalanceZeroMessage.
+  ///
+  /// In ar, this message translates to:
+  /// **'مينفعش تخصم {requested} جنيه لأن الإجمالي المتوفر معاك حالياً 0 جنيه. ضيف ميزانية أو دخل الأول.'**
+  String insufficientBalanceZeroMessage(String requested);
+
+  /// No description provided for @insufficientBalanceGamaeyaMessage.
+  ///
+  /// In ar, this message translates to:
+  /// **'مينفعش تسدد قسط الجمعية ({requested} جنيه) لأن الإجمالي المتوفر معاك حالياً {available} جنيه بس.'**
+  String insufficientBalanceGamaeyaMessage(String requested, String available);
+
+  /// No description provided for @okGotIt.
+  ///
+  /// In ar, this message translates to:
+  /// **'تمام، فهمت'**
+  String get okGotIt;
 }
 
 class _AppLocalizationsDelegate

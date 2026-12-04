@@ -1,9 +1,11 @@
+import '../../../gamaeya/domain/repositories/gamaeya_repository.dart';
 import '../repositories/expense_repository.dart';
 
 class AddExpenseUseCase {
-  const AddExpenseUseCase(this._repository);
+  const AddExpenseUseCase(this._repository, [this._gamaeyaRepository]);
 
   final ExpenseRepository _repository;
+  final GamaeyaRepository? _gamaeyaRepository;
 
   Future<int> call({
     required int amountInPiastres,
@@ -14,7 +16,8 @@ class AddExpenseUseCase {
     String? note,
     double? foreignAmount,
     String? foreignCurrency,
-  }) {
+    int? gamaeyaId,
+  }) async {
     if (amountInPiastres <= 0) {
       throw ArgumentError('Amount must be positive.');
     }
@@ -43,6 +46,22 @@ class AddExpenseUseCase {
           .trim();
       if (stripped.isNotEmpty) {
         sanitizedNote = stripped.length > 40 ? stripped.substring(0, 40) : stripped;
+      }
+    }
+
+    if (_gamaeyaRepository != null) {
+      final cat = await _repository.getCategoryById(categoryId);
+      if (cat != null && cat.name.trim() == 'جمعيات') {
+        final result = await _gamaeyaRepository.recordInstallmentExpense(
+          gamaeyaId: gamaeyaId,
+          amountInPiastres: amountInPiastres,
+          paidAt: createdAt,
+          source: source,
+          note: sanitizedNote,
+          foreignAmount: foreignAmount,
+          foreignCurrency: foreignCurrency,
+        );
+        return result.transactionId;
       }
     }
 

@@ -272,7 +272,7 @@ void main() {
       expect(ReminderIconHelper.resolveIcon('اشتراك كلود'), equals(Icons.cloud_outlined));
       expect(ReminderIconHelper.resolveIcon('اشتراك جيم'), equals(Icons.fitness_center_outlined));
       expect(ReminderIconHelper.resolveIcon('فيزا مشتريات'), equals(Icons.credit_card_outlined));
-      expect(ReminderIconHelper.resolveIcon('جمعية'), equals(Icons.savings_outlined));
+      expect(ReminderIconHelper.resolveIcon('جمعية'), equals(Icons.groups_rounded));
       expect(ReminderIconHelper.resolveIcon('فاتورة نت'), equals(Icons.wifi_outlined));
       expect(ReminderIconHelper.resolveIcon('ايجار الشقة'), equals(Icons.home_outlined));
       expect(ReminderIconHelper.resolveIcon('قسط عربية'), equals(Icons.directions_car_outlined));

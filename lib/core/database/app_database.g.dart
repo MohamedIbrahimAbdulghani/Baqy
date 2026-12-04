@@ -4883,6 +4883,30 @@ class $GamaeyasTable extends Gamaeyas
     type: DriftSqlType.double,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _payoutTransactionIdMeta =
+      const VerificationMeta('payoutTransactionId');
+  @override
+  late final GeneratedColumn<int> payoutTransactionId = GeneratedColumn<int>(
+    'payout_transaction_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES transactions (id)',
+    ),
+  );
+  static const VerificationMeta _cancelledAtMeta = const VerificationMeta(
+    'cancelledAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> cancelledAt = GeneratedColumn<DateTime>(
+    'cancelled_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _createdAtMeta = const VerificationMeta(
     'createdAt',
   );
@@ -4904,6 +4928,8 @@ class $GamaeyasTable extends Gamaeyas
     payoutTurn,
     startDate,
     payoutAmount,
+    payoutTransactionId,
+    cancelledAt,
     createdAt,
   ];
   @override
@@ -4978,6 +5004,24 @@ class $GamaeyasTable extends Gamaeyas
     } else if (isInserting) {
       context.missing(_payoutAmountMeta);
     }
+    if (data.containsKey('payout_transaction_id')) {
+      context.handle(
+        _payoutTransactionIdMeta,
+        payoutTransactionId.isAcceptableOrUnknown(
+          data['payout_transaction_id']!,
+          _payoutTransactionIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('cancelled_at')) {
+      context.handle(
+        _cancelledAtMeta,
+        cancelledAt.isAcceptableOrUnknown(
+          data['cancelled_at']!,
+          _cancelledAtMeta,
+        ),
+      );
+    }
     if (data.containsKey('created_at')) {
       context.handle(
         _createdAtMeta,
@@ -5021,6 +5065,14 @@ class $GamaeyasTable extends Gamaeyas
         DriftSqlType.double,
         data['${effectivePrefix}payout_amount'],
       )!,
+      payoutTransactionId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}payout_transaction_id'],
+      ),
+      cancelledAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}cancelled_at'],
+      ),
       createdAt: attachedDatabase.typeMapping.read(
         DriftSqlType.dateTime,
         data['${effectivePrefix}created_at'],
@@ -5042,6 +5094,8 @@ class GamaeyaData extends DataClass implements Insertable<GamaeyaData> {
   final int payoutTurn;
   final DateTime startDate;
   final double payoutAmount;
+  final int? payoutTransactionId;
+  final DateTime? cancelledAt;
   final DateTime createdAt;
   const GamaeyaData({
     required this.id,
@@ -5051,6 +5105,8 @@ class GamaeyaData extends DataClass implements Insertable<GamaeyaData> {
     required this.payoutTurn,
     required this.startDate,
     required this.payoutAmount,
+    this.payoutTransactionId,
+    this.cancelledAt,
     required this.createdAt,
   });
   @override
@@ -5063,6 +5119,12 @@ class GamaeyaData extends DataClass implements Insertable<GamaeyaData> {
     map['payout_turn'] = Variable<int>(payoutTurn);
     map['start_date'] = Variable<DateTime>(startDate);
     map['payout_amount'] = Variable<double>(payoutAmount);
+    if (!nullToAbsent || payoutTransactionId != null) {
+      map['payout_transaction_id'] = Variable<int>(payoutTransactionId);
+    }
+    if (!nullToAbsent || cancelledAt != null) {
+      map['cancelled_at'] = Variable<DateTime>(cancelledAt);
+    }
     map['created_at'] = Variable<DateTime>(createdAt);
     return map;
   }
@@ -5076,6 +5138,12 @@ class GamaeyaData extends DataClass implements Insertable<GamaeyaData> {
       payoutTurn: Value(payoutTurn),
       startDate: Value(startDate),
       payoutAmount: Value(payoutAmount),
+      payoutTransactionId: payoutTransactionId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(payoutTransactionId),
+      cancelledAt: cancelledAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(cancelledAt),
       createdAt: Value(createdAt),
     );
   }
@@ -5093,6 +5161,10 @@ class GamaeyaData extends DataClass implements Insertable<GamaeyaData> {
       payoutTurn: serializer.fromJson<int>(json['payoutTurn']),
       startDate: serializer.fromJson<DateTime>(json['startDate']),
       payoutAmount: serializer.fromJson<double>(json['payoutAmount']),
+      payoutTransactionId: serializer.fromJson<int?>(
+        json['payoutTransactionId'],
+      ),
+      cancelledAt: serializer.fromJson<DateTime?>(json['cancelledAt']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
     );
   }
@@ -5107,6 +5179,8 @@ class GamaeyaData extends DataClass implements Insertable<GamaeyaData> {
       'payoutTurn': serializer.toJson<int>(payoutTurn),
       'startDate': serializer.toJson<DateTime>(startDate),
       'payoutAmount': serializer.toJson<double>(payoutAmount),
+      'payoutTransactionId': serializer.toJson<int?>(payoutTransactionId),
+      'cancelledAt': serializer.toJson<DateTime?>(cancelledAt),
       'createdAt': serializer.toJson<DateTime>(createdAt),
     };
   }
@@ -5119,6 +5193,8 @@ class GamaeyaData extends DataClass implements Insertable<GamaeyaData> {
     int? payoutTurn,
     DateTime? startDate,
     double? payoutAmount,
+    Value<int?> payoutTransactionId = const Value.absent(),
+    Value<DateTime?> cancelledAt = const Value.absent(),
     DateTime? createdAt,
   }) => GamaeyaData(
     id: id ?? this.id,
@@ -5128,6 +5204,10 @@ class GamaeyaData extends DataClass implements Insertable<GamaeyaData> {
     payoutTurn: payoutTurn ?? this.payoutTurn,
     startDate: startDate ?? this.startDate,
     payoutAmount: payoutAmount ?? this.payoutAmount,
+    payoutTransactionId: payoutTransactionId.present
+        ? payoutTransactionId.value
+        : this.payoutTransactionId,
+    cancelledAt: cancelledAt.present ? cancelledAt.value : this.cancelledAt,
     createdAt: createdAt ?? this.createdAt,
   );
   GamaeyaData copyWithCompanion(GamaeyasCompanion data) {
@@ -5147,6 +5227,12 @@ class GamaeyaData extends DataClass implements Insertable<GamaeyaData> {
       payoutAmount: data.payoutAmount.present
           ? data.payoutAmount.value
           : this.payoutAmount,
+      payoutTransactionId: data.payoutTransactionId.present
+          ? data.payoutTransactionId.value
+          : this.payoutTransactionId,
+      cancelledAt: data.cancelledAt.present
+          ? data.cancelledAt.value
+          : this.cancelledAt,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
     );
   }
@@ -5161,6 +5247,8 @@ class GamaeyaData extends DataClass implements Insertable<GamaeyaData> {
           ..write('payoutTurn: $payoutTurn, ')
           ..write('startDate: $startDate, ')
           ..write('payoutAmount: $payoutAmount, ')
+          ..write('payoutTransactionId: $payoutTransactionId, ')
+          ..write('cancelledAt: $cancelledAt, ')
           ..write('createdAt: $createdAt')
           ..write(')'))
         .toString();
@@ -5175,6 +5263,8 @@ class GamaeyaData extends DataClass implements Insertable<GamaeyaData> {
     payoutTurn,
     startDate,
     payoutAmount,
+    payoutTransactionId,
+    cancelledAt,
     createdAt,
   );
   @override
@@ -5188,6 +5278,8 @@ class GamaeyaData extends DataClass implements Insertable<GamaeyaData> {
           other.payoutTurn == this.payoutTurn &&
           other.startDate == this.startDate &&
           other.payoutAmount == this.payoutAmount &&
+          other.payoutTransactionId == this.payoutTransactionId &&
+          other.cancelledAt == this.cancelledAt &&
           other.createdAt == this.createdAt);
 }
 
@@ -5199,6 +5291,8 @@ class GamaeyasCompanion extends UpdateCompanion<GamaeyaData> {
   final Value<int> payoutTurn;
   final Value<DateTime> startDate;
   final Value<double> payoutAmount;
+  final Value<int?> payoutTransactionId;
+  final Value<DateTime?> cancelledAt;
   final Value<DateTime> createdAt;
   const GamaeyasCompanion({
     this.id = const Value.absent(),
@@ -5208,6 +5302,8 @@ class GamaeyasCompanion extends UpdateCompanion<GamaeyaData> {
     this.payoutTurn = const Value.absent(),
     this.startDate = const Value.absent(),
     this.payoutAmount = const Value.absent(),
+    this.payoutTransactionId = const Value.absent(),
+    this.cancelledAt = const Value.absent(),
     this.createdAt = const Value.absent(),
   });
   GamaeyasCompanion.insert({
@@ -5218,6 +5314,8 @@ class GamaeyasCompanion extends UpdateCompanion<GamaeyaData> {
     required int payoutTurn,
     required DateTime startDate,
     required double payoutAmount,
+    this.payoutTransactionId = const Value.absent(),
+    this.cancelledAt = const Value.absent(),
     this.createdAt = const Value.absent(),
   }) : name = Value(name),
        monthlyAmount = Value(monthlyAmount),
@@ -5233,6 +5331,8 @@ class GamaeyasCompanion extends UpdateCompanion<GamaeyaData> {
     Expression<int>? payoutTurn,
     Expression<DateTime>? startDate,
     Expression<double>? payoutAmount,
+    Expression<int>? payoutTransactionId,
+    Expression<DateTime>? cancelledAt,
     Expression<DateTime>? createdAt,
   }) {
     return RawValuesInsertable({
@@ -5243,6 +5343,9 @@ class GamaeyasCompanion extends UpdateCompanion<GamaeyaData> {
       if (payoutTurn != null) 'payout_turn': payoutTurn,
       if (startDate != null) 'start_date': startDate,
       if (payoutAmount != null) 'payout_amount': payoutAmount,
+      if (payoutTransactionId != null)
+        'payout_transaction_id': payoutTransactionId,
+      if (cancelledAt != null) 'cancelled_at': cancelledAt,
       if (createdAt != null) 'created_at': createdAt,
     });
   }
@@ -5255,6 +5358,8 @@ class GamaeyasCompanion extends UpdateCompanion<GamaeyaData> {
     Value<int>? payoutTurn,
     Value<DateTime>? startDate,
     Value<double>? payoutAmount,
+    Value<int?>? payoutTransactionId,
+    Value<DateTime?>? cancelledAt,
     Value<DateTime>? createdAt,
   }) {
     return GamaeyasCompanion(
@@ -5265,6 +5370,8 @@ class GamaeyasCompanion extends UpdateCompanion<GamaeyaData> {
       payoutTurn: payoutTurn ?? this.payoutTurn,
       startDate: startDate ?? this.startDate,
       payoutAmount: payoutAmount ?? this.payoutAmount,
+      payoutTransactionId: payoutTransactionId ?? this.payoutTransactionId,
+      cancelledAt: cancelledAt ?? this.cancelledAt,
       createdAt: createdAt ?? this.createdAt,
     );
   }
@@ -5293,6 +5400,12 @@ class GamaeyasCompanion extends UpdateCompanion<GamaeyaData> {
     if (payoutAmount.present) {
       map['payout_amount'] = Variable<double>(payoutAmount.value);
     }
+    if (payoutTransactionId.present) {
+      map['payout_transaction_id'] = Variable<int>(payoutTransactionId.value);
+    }
+    if (cancelledAt.present) {
+      map['cancelled_at'] = Variable<DateTime>(cancelledAt.value);
+    }
     if (createdAt.present) {
       map['created_at'] = Variable<DateTime>(createdAt.value);
     }
@@ -5309,6 +5422,8 @@ class GamaeyasCompanion extends UpdateCompanion<GamaeyaData> {
           ..write('payoutTurn: $payoutTurn, ')
           ..write('startDate: $startDate, ')
           ..write('payoutAmount: $payoutAmount, ')
+          ..write('payoutTransactionId: $payoutTransactionId, ')
+          ..write('cancelledAt: $cancelledAt, ')
           ..write('createdAt: $createdAt')
           ..write(')'))
         .toString();
@@ -6325,6 +6440,23 @@ final class $$TransactionsTableReferences
     );
   }
 
+  static MultiTypedResultKey<$GamaeyasTable, List<GamaeyaData>>
+  _gamaeyasRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.gamaeyas,
+    aliasName: 'transactions__id__gamaeyas__payout_transaction_id',
+  );
+
+  $$GamaeyasTableProcessedTableManager get gamaeyasRefs {
+    final manager = $$GamaeyasTableTableManager($_db, $_db.gamaeyas).filter(
+      (f) => f.payoutTransactionId.id.sqlEquals($_itemColumn<int>('id')!),
+    );
+
+    final cache = $_typedResult.readTableOrNull(_gamaeyasRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
   static MultiTypedResultKey<$GamaeyaPaymentsTable, List<GamaeyaPaymentData>>
   _gamaeyaPaymentsRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
     db.gamaeyaPayments,
@@ -6471,6 +6603,31 @@ class $$TransactionsTableFilterComposer
                     $removeJoinBuilderFromRootComposer,
               ),
         );
+    return f(composer);
+  }
+
+  Expression<bool> gamaeyasRefs(
+    Expression<bool> Function($$GamaeyasTableFilterComposer f) f,
+  ) {
+    final $$GamaeyasTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.gamaeyas,
+      getReferencedColumn: (t) => t.payoutTransactionId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$GamaeyasTableFilterComposer(
+            $db: $db,
+            $table: $db.gamaeyas,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
     return f(composer);
   }
 
@@ -6694,6 +6851,31 @@ class $$TransactionsTableAnnotationComposer
     return f(composer);
   }
 
+  Expression<T> gamaeyasRefs<T extends Object>(
+    Expression<T> Function($$GamaeyasTableAnnotationComposer a) f,
+  ) {
+    final $$GamaeyasTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.gamaeyas,
+      getReferencedColumn: (t) => t.payoutTransactionId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$GamaeyasTableAnnotationComposer(
+            $db: $db,
+            $table: $db.gamaeyas,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
   Expression<T> gamaeyaPaymentsRefs<T extends Object>(
     Expression<T> Function($$GamaeyaPaymentsTableAnnotationComposer a) f,
   ) {
@@ -6737,6 +6919,7 @@ class $$TransactionsTableTableManager
             bool categoryId,
             bool debtPaymentsRefs,
             bool expectedIncomeReceiptsRefs,
+            bool gamaeyasRefs,
             bool gamaeyaPaymentsRefs,
           })
         > {
@@ -6812,6 +6995,7 @@ class $$TransactionsTableTableManager
                 categoryId = false,
                 debtPaymentsRefs = false,
                 expectedIncomeReceiptsRefs = false,
+                gamaeyasRefs = false,
                 gamaeyaPaymentsRefs = false,
               }) {
                 return PrefetchHooks(
@@ -6819,6 +7003,7 @@ class $$TransactionsTableTableManager
                   explicitlyWatchedTables: [
                     if (debtPaymentsRefs) db.debtPayments,
                     if (expectedIncomeReceiptsRefs) db.expectedIncomeReceipts,
+                    if (gamaeyasRefs) db.gamaeyas,
                     if (gamaeyaPaymentsRefs) db.gamaeyaPayments,
                   ],
                   addJoins:
@@ -6897,6 +7082,26 @@ class $$TransactionsTableTableManager
                           referencedColumn: 'transaction_id',
                           typedResults: items,
                         ),
+                      if (gamaeyasRefs)
+                        await $_getPrefetchedDataByColumns<
+                          TransactionData,
+                          $TransactionsTable,
+                          GamaeyaData,
+                          $GamaeyasTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$TransactionsTableReferences
+                              ._gamaeyasRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$TransactionsTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).gamaeyasRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'payout_transaction_id',
+                          typedResults: items,
+                        ),
                       if (gamaeyaPaymentsRefs)
                         await $_getPrefetchedDataByColumns<
                           TransactionData,
@@ -6941,6 +7146,7 @@ typedef $$TransactionsTableProcessedTableManager =
         bool categoryId,
         bool debtPaymentsRefs,
         bool expectedIncomeReceiptsRefs,
+        bool gamaeyasRefs,
         bool gamaeyaPaymentsRefs,
       })
     >;
@@ -9900,6 +10106,8 @@ typedef $$GamaeyasTableCreateCompanionBuilder =
       required int payoutTurn,
       required DateTime startDate,
       required double payoutAmount,
+      Value<int?> payoutTransactionId,
+      Value<DateTime?> cancelledAt,
       Value<DateTime> createdAt,
     });
 typedef $$GamaeyasTableUpdateCompanionBuilder =
@@ -9911,12 +10119,32 @@ typedef $$GamaeyasTableUpdateCompanionBuilder =
       Value<int> payoutTurn,
       Value<DateTime> startDate,
       Value<double> payoutAmount,
+      Value<int?> payoutTransactionId,
+      Value<DateTime?> cancelledAt,
       Value<DateTime> createdAt,
     });
 
 final class $$GamaeyasTableReferences
     extends BaseReferences<_$AppDatabase, $GamaeyasTable, GamaeyaData> {
   $$GamaeyasTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static $TransactionsTable _payoutTransactionIdTable(_$AppDatabase db) => db
+      .transactions
+      .createAlias('gamaeyas__payout_transaction_id__transactions__id');
+
+  $$TransactionsTableProcessedTableManager? get payoutTransactionId {
+    final $_column = $_itemColumn<int>('payout_transaction_id');
+    if ($_column == null) return null;
+    final manager = $$TransactionsTableTableManager(
+      $_db,
+      $_db.transactions,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_payoutTransactionIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
 
   static MultiTypedResultKey<$GamaeyaPaymentsTable, List<GamaeyaPaymentData>>
   _gamaeyaPaymentsRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
@@ -9983,10 +10211,38 @@ class $$GamaeyasTableFilterComposer
     builder: (column) => ColumnFilters(column),
   );
 
+  ColumnFilters<DateTime> get cancelledAt => $composableBuilder(
+    column: $table.cancelledAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
   ColumnFilters<DateTime> get createdAt => $composableBuilder(
     column: $table.createdAt,
     builder: (column) => ColumnFilters(column),
   );
+
+  $$TransactionsTableFilterComposer get payoutTransactionId {
+    final $$TransactionsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.payoutTransactionId,
+      referencedTable: $db.transactions,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$TransactionsTableFilterComposer(
+            $db: $db,
+            $table: $db.transactions,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
 
   Expression<bool> gamaeyaPaymentsRefs(
     Expression<bool> Function($$GamaeyaPaymentsTableFilterComposer f) f,
@@ -10058,10 +10314,38 @@ class $$GamaeyasTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<DateTime> get cancelledAt => $composableBuilder(
+    column: $table.cancelledAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<DateTime> get createdAt => $composableBuilder(
     column: $table.createdAt,
     builder: (column) => ColumnOrderings(column),
   );
+
+  $$TransactionsTableOrderingComposer get payoutTransactionId {
+    final $$TransactionsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.payoutTransactionId,
+      referencedTable: $db.transactions,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$TransactionsTableOrderingComposer(
+            $db: $db,
+            $table: $db.transactions,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
 }
 
 class $$GamaeyasTableAnnotationComposer
@@ -10102,8 +10386,36 @@ class $$GamaeyasTableAnnotationComposer
     builder: (column) => column,
   );
 
+  GeneratedColumn<DateTime> get cancelledAt => $composableBuilder(
+    column: $table.cancelledAt,
+    builder: (column) => column,
+  );
+
   GeneratedColumn<DateTime> get createdAt =>
       $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  $$TransactionsTableAnnotationComposer get payoutTransactionId {
+    final $$TransactionsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.payoutTransactionId,
+      referencedTable: $db.transactions,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$TransactionsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.transactions,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
 
   Expression<T> gamaeyaPaymentsRefs<T extends Object>(
     Expression<T> Function($$GamaeyaPaymentsTableAnnotationComposer a) f,
@@ -10144,7 +10456,10 @@ class $$GamaeyasTableTableManager
           $$GamaeyasTableUpdateCompanionBuilder,
           (GamaeyaData, $$GamaeyasTableReferences),
           GamaeyaData,
-          PrefetchHooks Function({bool gamaeyaPaymentsRefs})
+          PrefetchHooks Function({
+            bool payoutTransactionId,
+            bool gamaeyaPaymentsRefs,
+          })
         > {
   $$GamaeyasTableTableManager(_$AppDatabase db, $GamaeyasTable table)
     : super(
@@ -10166,6 +10481,8 @@ class $$GamaeyasTableTableManager
                 Value<int> payoutTurn = const Value.absent(),
                 Value<DateTime> startDate = const Value.absent(),
                 Value<double> payoutAmount = const Value.absent(),
+                Value<int?> payoutTransactionId = const Value.absent(),
+                Value<DateTime?> cancelledAt = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
               }) => GamaeyasCompanion(
                 id: id,
@@ -10175,6 +10492,8 @@ class $$GamaeyasTableTableManager
                 payoutTurn: payoutTurn,
                 startDate: startDate,
                 payoutAmount: payoutAmount,
+                payoutTransactionId: payoutTransactionId,
+                cancelledAt: cancelledAt,
                 createdAt: createdAt,
               ),
           createCompanionCallback:
@@ -10186,6 +10505,8 @@ class $$GamaeyasTableTableManager
                 required int payoutTurn,
                 required DateTime startDate,
                 required double payoutAmount,
+                Value<int?> payoutTransactionId = const Value.absent(),
+                Value<DateTime?> cancelledAt = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
               }) => GamaeyasCompanion.insert(
                 id: id,
@@ -10195,6 +10516,8 @@ class $$GamaeyasTableTableManager
                 payoutTurn: payoutTurn,
                 startDate: startDate,
                 payoutAmount: payoutAmount,
+                payoutTransactionId: payoutTransactionId,
+                cancelledAt: cancelledAt,
                 createdAt: createdAt,
               ),
           withReferenceMapper: (p0) => p0
@@ -10205,38 +10528,71 @@ class $$GamaeyasTableTableManager
                 ),
               )
               .toList(),
-          prefetchHooksCallback: ({gamaeyaPaymentsRefs = false}) {
-            return PrefetchHooks(
-              db: db,
-              explicitlyWatchedTables: [
-                if (gamaeyaPaymentsRefs) db.gamaeyaPayments,
-              ],
-              addJoins: null,
-              getPrefetchedDataCallback: (items) async {
-                return [
-                  if (gamaeyaPaymentsRefs)
-                    await $_getPrefetchedDataByColumns<
-                      GamaeyaData,
-                      $GamaeyasTable,
-                      GamaeyaPaymentData,
-                      $GamaeyaPaymentsTable
-                    >(
-                      currentTable: table,
-                      referencedTable: $$GamaeyasTableReferences
-                          ._gamaeyaPaymentsRefsTable(db),
-                      managerFromTypedResult: (p0) => $$GamaeyasTableReferences(
-                        db,
-                        table,
-                        p0,
-                      ).gamaeyaPaymentsRefs,
-                      currentColumn: 'id',
-                      referencedColumn: 'gamaeya_id',
-                      typedResults: items,
-                    ),
-                ];
+          prefetchHooksCallback:
+              ({payoutTransactionId = false, gamaeyaPaymentsRefs = false}) {
+                return PrefetchHooks(
+                  db: db,
+                  explicitlyWatchedTables: [
+                    if (gamaeyaPaymentsRefs) db.gamaeyaPayments,
+                  ],
+                  addJoins:
+                      <
+                        T extends TableManagerState<
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic
+                        >
+                      >(state) {
+                        if (payoutTransactionId) {
+                          state =
+                              state.withJoin(
+                                    currentTable: table,
+                                    currentColumn: table.payoutTransactionId,
+                                    referencedTable: $$GamaeyasTableReferences
+                                        ._payoutTransactionIdTable(db),
+                                    referencedColumn: $$GamaeyasTableReferences
+                                        ._payoutTransactionIdTable(db)
+                                        .id,
+                                  )
+                                  as T;
+                        }
+
+                        return state;
+                      },
+                  getPrefetchedDataCallback: (items) async {
+                    return [
+                      if (gamaeyaPaymentsRefs)
+                        await $_getPrefetchedDataByColumns<
+                          GamaeyaData,
+                          $GamaeyasTable,
+                          GamaeyaPaymentData,
+                          $GamaeyaPaymentsTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$GamaeyasTableReferences
+                              ._gamaeyaPaymentsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$GamaeyasTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).gamaeyaPaymentsRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'gamaeya_id',
+                          typedResults: items,
+                        ),
+                    ];
+                  },
+                );
               },
-            );
-          },
         ),
       );
 }
@@ -10253,7 +10609,10 @@ typedef $$GamaeyasTableProcessedTableManager =
       $$GamaeyasTableUpdateCompanionBuilder,
       (GamaeyaData, $$GamaeyasTableReferences),
       GamaeyaData,
-      PrefetchHooks Function({bool gamaeyaPaymentsRefs})
+      PrefetchHooks Function({
+        bool payoutTransactionId,
+        bool gamaeyaPaymentsRefs,
+      })
     >;
 typedef $$GamaeyaPaymentsTableCreateCompanionBuilder =
     GamaeyaPaymentsCompanion Function({

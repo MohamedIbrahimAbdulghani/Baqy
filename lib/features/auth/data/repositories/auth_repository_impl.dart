@@ -66,13 +66,19 @@ class AuthRepositoryImpl implements AuthRepository {
       try {
         account = await _googleSignIn.authenticate();
       } on GoogleSignInException catch (e, st) {
-        debugPrint('[AUTH_DEBUG] authenticate caught: ${e.code} - ${e.description}\n$st');
+        if (kDebugMode) {
+          debugPrint('[AUTH_DEBUG] authenticate caught: ${e.code} - ${e.description}\n$st');
+        }
         if (e.description?.contains('No credential') ?? false) {
           try {
-            debugPrint('[AUTH_DEBUG] Trying attemptLightweightAuthentication fallback...');
+            if (kDebugMode) {
+              debugPrint('[AUTH_DEBUG] Trying attemptLightweightAuthentication fallback...');
+            }
             account = await _googleSignIn.attemptLightweightAuthentication();
           } catch (e2, st2) {
-            debugPrint('[AUTH_DEBUG] attemptLightweightAuthentication fallback caught: $e2\n$st2');
+            if (kDebugMode) {
+              debugPrint('[AUTH_DEBUG] attemptLightweightAuthentication fallback caught: $e2\n$st2');
+            }
           }
         }
         if (account == null) {
@@ -118,7 +124,9 @@ class AuthRepositoryImpl implements AuthRepository {
         photoUrl: user.photoURL,
       );
     } on FirebaseAuthException catch (e, st) {
-      debugPrint('[AUTH_DEBUG] FirebaseAuthException: ${e.code} - ${e.message}\n$st');
+      if (kDebugMode) {
+        debugPrint('[AUTH_DEBUG] FirebaseAuthException: ${e.code} - ${e.message}\n$st');
+      }
       if (e.code == 'user-disabled') {
         throw AccountDisabledException(
           'لا يمكنك تسجيل الدخول بهذا الحساب، لأن هذا البريد الإلكتروني معطّل حالياً من قِبل إدارة التطبيق.\n\nإذا كنت تعتقد أن هذا الإجراء تم بالخطأ، يُرجى التواصل مع إدارة التطبيق عبر واتساب أو جيميل لإعادة تفعيله.',
@@ -132,14 +140,18 @@ class AuthRepositoryImpl implements AuthRepository {
       }
       rethrow;
     } on GoogleSignInException catch (e, st) {
-      debugPrint('[AUTH_DEBUG] GoogleSignInException: ${e.code} - ${e.description}\n$st');
+      if (kDebugMode) {
+        debugPrint('[AUTH_DEBUG] GoogleSignInException: ${e.code} - ${e.description}\n$st');
+      }
       if (e.code == GoogleSignInExceptionCode.canceled ||
           (e.description?.contains('No credential') ?? false)) {
         return null;
       }
       rethrow;
     } catch (e, st) {
-      debugPrint('[AUTH_DEBUG] Unexpected signIn error: $e\n$st');
+      if (kDebugMode) {
+        debugPrint('[AUTH_DEBUG] Unexpected signIn error: $e\n$st');
+      }
       rethrow;
     }
   }

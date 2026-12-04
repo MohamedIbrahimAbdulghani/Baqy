@@ -1,8 +1,18 @@
 import 'dart:typed_data';
 import 'package:excel_community/excel_community.dart';
+import '../../../../core/utils/number_formatter.dart';
 import '../../domain/models/month_export_data.dart';
 
 class ExcelExportService {
+  static String _toEnglishDigits(String input) {
+    const arabic = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
+    const english = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'];
+    var result = input;
+    for (int i = 0; i < 10; i++) {
+      result = result.replaceAll(arabic[i], english[i]);
+    }
+    return result;
+  }
   /// Generates a clean, executive-grade XLSX document with clear formatting and charts
   static Uint8List generate({
     required MonthExportData data,
@@ -69,6 +79,7 @@ class ExcelExportService {
       fontColorHex: darkGreen,
       horizontalAlign: HorizontalAlign.Center,
       verticalAlign: VerticalAlign.Center,
+      numberFormat: NumFormat.standard_3,
     );
 
     final tableHeaderPrimary = CellStyle(
@@ -96,6 +107,16 @@ class ExcelExportService {
       fontColorHex: darkGreen,
       horizontalAlign: HorizontalAlign.Center,
       verticalAlign: VerticalAlign.Center,
+      numberFormat: NumFormat.standard_3,
+    );
+
+    final totalRowPercentStyle = CellStyle(
+      bold: true,
+      fontSize: 11,
+      backgroundColorHex: mintLight,
+      fontColorHex: darkGreen,
+      horizontalAlign: HorizontalAlign.Center,
+      verticalAlign: VerticalAlign.Center,
     );
 
     final cellWhiteCenter = CellStyle(
@@ -109,6 +130,21 @@ class ExcelExportService {
       horizontalAlign: HorizontalAlign.Center,
       verticalAlign: VerticalAlign.Center,
       fontColorHex: textDark,
+    );
+
+    final cellWhiteNumber = CellStyle(
+      horizontalAlign: HorizontalAlign.Center,
+      verticalAlign: VerticalAlign.Center,
+      fontColorHex: textDark,
+      numberFormat: NumFormat.standard_3,
+    );
+
+    final cellZebraNumber = CellStyle(
+      backgroundColorHex: zebraRow,
+      horizontalAlign: HorizontalAlign.Center,
+      verticalAlign: VerticalAlign.Center,
+      fontColorHex: textDark,
+      numberFormat: NumFormat.standard_3,
     );
 
     final cellWhiteRight = CellStyle(
@@ -137,14 +173,16 @@ class ExcelExportService {
     final createdAtText =
         '${data.createdAt.year}/${data.createdAt.month.toString().padLeft(2, '0')}/${data.createdAt.day.toString().padLeft(2, '0')} ${data.createdAt.hour.toString().padLeft(2, '0')}:${data.createdAt.minute.toString().padLeft(2, '0')}';
 
+    final monthTitleText = _toEnglishDigits(data.monthTitle);
+
     // Single-cell clean header (no repetitive string glitches)
     summarySheet.cell(CellIndex.indexByColumnRow(columnIndex: 0, rowIndex: 0))
-      ..value = TextCellValue('$appName - ${labels['exportSummaryTitle'] ?? 'ملخص شهر'} ${data.monthTitle}')
+      ..value = TextCellValue('$appName - ${labels['exportSummaryTitle'] ?? 'ملخص شهر'} $monthTitleText')
       ..cellStyle = brandTitleStyle;
 
     summarySheet.cell(CellIndex.indexByColumnRow(columnIndex: 0, rowIndex: 1))
       ..value = TextCellValue(
-        '${labels['exportCreatedAt'] ?? 'تاريخ الإنشاء'}: $createdAtText • ${labels['exportOperationsCount'] ?? 'العمليات'}: ${data.operationsCount} • ${labels['exportTotalExpenses'] ?? 'المصاريف'}: ${data.expenses ~/ 100} ${labels['currencyEgp'] ?? 'جنيه'}',
+        '${labels['exportCreatedAt'] ?? 'تاريخ الإنشاء'}: $createdAtText • ${labels['exportOperationsCount'] ?? 'العمليات'}: ${NumberFormatter.formatWithCommas(data.operationsCount)} • ${labels['exportTotalExpenses'] ?? 'المصاريف'}: ${NumberFormatter.formatWithCommas(data.expenses ~/ 100)} ${labels['currencyEgp'] ?? 'جنيه'}',
       )
       ..cellStyle = brandSubtitleStyle;
 
@@ -202,6 +240,7 @@ class ExcelExportService {
       r++;
       final isZebra = catIndex % 2 == 1;
       final centerStyle = isZebra ? cellZebraCenter : cellWhiteCenter;
+      final numberStyle = isZebra ? cellZebraNumber : cellWhiteNumber;
       final rightStyle = isZebra ? cellZebraRight : cellWhiteRight;
 
       summarySheet.cell(CellIndex.indexByColumnRow(columnIndex: 0, rowIndex: r))
@@ -209,10 +248,10 @@ class ExcelExportService {
         ..cellStyle = rightStyle;
       summarySheet.cell(CellIndex.indexByColumnRow(columnIndex: 1, rowIndex: r))
         ..value = IntCellValue(cat.transactionCount)
-        ..cellStyle = centerStyle;
+        ..cellStyle = numberStyle;
       summarySheet.cell(CellIndex.indexByColumnRow(columnIndex: 2, rowIndex: r))
         ..value = DoubleCellValue(cat.totalAmount / 100.0)
-        ..cellStyle = centerStyle;
+        ..cellStyle = numberStyle;
       summarySheet.cell(CellIndex.indexByColumnRow(columnIndex: 3, rowIndex: r))
         ..value = DoubleCellValue(cat.percentage)
         ..cellStyle = centerStyle;
@@ -234,7 +273,7 @@ class ExcelExportService {
       ..cellStyle = totalRowStyle;
     summarySheet.cell(CellIndex.indexByColumnRow(columnIndex: 3, rowIndex: r))
       ..value = DoubleCellValue(100.0)
-      ..cellStyle = totalRowStyle;
+      ..cellStyle = totalRowPercentStyle;
 
     // Add Column Chart right beneath the Category Table for perfect mobile visibility
     if (data.categories.isNotEmpty) {
@@ -279,6 +318,7 @@ class ExcelExportService {
       final local = day.date.toLocal();
       final isZebra = dayIndex % 2 == 1;
       final centerStyle = isZebra ? cellZebraCenter : cellWhiteCenter;
+      final numberStyle = isZebra ? cellZebraNumber : cellWhiteNumber;
       final dateFormatted =
           '${local.year}-${local.month.toString().padLeft(2, '0')}-${local.day.toString().padLeft(2, '0')}';
 
@@ -290,7 +330,7 @@ class ExcelExportService {
         ..cellStyle = centerStyle;
       summarySheet.cell(CellIndex.indexByColumnRow(columnIndex: 2, rowIndex: r))
         ..value = DoubleCellValue(day.totalAmount / 100.0)
-        ..cellStyle = centerStyle;
+        ..cellStyle = numberStyle;
 
       dayIndex++;
     }
@@ -308,7 +348,7 @@ class ExcelExportService {
 
     // Top Title in Operations Sheet
     opsSheet.cell(CellIndex.indexByColumnRow(columnIndex: 0, rowIndex: 0))
-      ..value = TextCellValue('$appName - ${labels['exportSheetOperations'] ?? 'العمليات'} (${data.monthTitle})')
+      ..value = TextCellValue('$appName - ${labels['exportSheetOperations'] ?? 'العمليات'} ($monthTitleText)')
       ..cellStyle = brandTitleStyle;
 
     // Freeze header row on operations sheet (row 1 is headers)
@@ -334,13 +374,14 @@ class ExcelExportService {
     var txIndex = 0;
     for (final tx in data.transactions) {
       opRow++;
-      final dateFormatted = tx.dateText.replaceAll('/', '-');
+      final dateFormatted = _toEnglishDigits(tx.dateText.replaceAll('/', '-'));
       final desc = tx.note != null && tx.note!.isNotEmpty
           ? '${tx.description} (${tx.note})'
           : tx.description;
 
       final isZebra = txIndex % 2 == 1;
       final centerStyle = isZebra ? cellZebraCenter : cellWhiteCenter;
+      final numberStyle = isZebra ? cellZebraNumber : cellWhiteNumber;
       final rightStyle = isZebra ? cellZebraRight : cellWhiteRight;
 
       // Stored as human-readable formatted date string to prevent serial numbers on mobile
@@ -351,7 +392,7 @@ class ExcelExportService {
         ..value = TextCellValue(tx.dayName)
         ..cellStyle = centerStyle;
       opsSheet.cell(CellIndex.indexByColumnRow(columnIndex: 2, rowIndex: opRow))
-        ..value = TextCellValue(tx.timeText)
+        ..value = TextCellValue(_toEnglishDigits(tx.timeText))
         ..cellStyle = centerStyle;
       final categoryCell = tx.kind == 'income'
           ? (labels['exportCategoryIncome'] ??
@@ -368,11 +409,11 @@ class ExcelExportService {
         ..value = TextCellValue(tx.typeText)
         ..cellStyle = centerStyle;
 
-      // Real numeric double cell value for accurate math & formulas
+      // Real numeric double cell value with #,##0 display format
       final double pounds = tx.amount / 100.0;
       opsSheet.cell(CellIndex.indexByColumnRow(columnIndex: 6, rowIndex: opRow))
         ..value = DoubleCellValue(pounds)
-        ..cellStyle = centerStyle;
+        ..cellStyle = numberStyle;
 
       txIndex++;
     }
@@ -404,8 +445,10 @@ class ExcelExportService {
         tableHeaderStyle: tableHeaderSecondary,
         cellRightStyle: cellWhiteRight,
         cellCenterStyle: cellWhiteCenter,
+        cellNumberStyle: cellWhiteNumber,
         cellZebraRightStyle: cellZebraRight,
         cellZebraCenterStyle: cellZebraCenter,
+        cellZebraNumberStyle: cellZebraNumber,
         totalRowStyle: totalRowStyle,
         subtitleStyle: brandSubtitleStyle,
       );
@@ -424,8 +467,10 @@ class ExcelExportService {
     required CellStyle tableHeaderStyle,
     required CellStyle cellRightStyle,
     required CellStyle cellCenterStyle,
+    required CellStyle cellNumberStyle,
     required CellStyle cellZebraRightStyle,
     required CellStyle cellZebraCenterStyle,
+    required CellStyle cellZebraNumberStyle,
     required CellStyle totalRowStyle,
     required CellStyle subtitleStyle,
   }) {
@@ -484,10 +529,11 @@ class ExcelExportService {
         r++;
         final m = data.debtMovements[i];
         final centerStyle = i.isOdd ? cellZebraCenterStyle : cellCenterStyle;
+        final numberStyle = i.isOdd ? cellZebraNumberStyle : cellNumberStyle;
         final rightStyle = i.isOdd ? cellZebraRightStyle : cellRightStyle;
 
         sheet.cell(CellIndex.indexByColumnRow(columnIndex: 0, rowIndex: r))
-          ..value = TextCellValue(m.dateText.replaceAll('/', '-'))
+          ..value = TextCellValue(_toEnglishDigits(m.dateText.replaceAll('/', '-')))
           ..cellStyle = centerStyle;
         sheet.cell(CellIndex.indexByColumnRow(columnIndex: 1, rowIndex: r))
           ..value = TextCellValue(movementTypeLabel(m.kind))
@@ -497,7 +543,7 @@ class ExcelExportService {
           ..cellStyle = rightStyle;
         sheet.cell(CellIndex.indexByColumnRow(columnIndex: 3, rowIndex: r))
           ..value = DoubleCellValue(m.signedAmount / 100.0)
-          ..cellStyle = centerStyle;
+          ..cellStyle = numberStyle;
       }
       r++;
     }
@@ -532,7 +578,7 @@ class ExcelExportService {
         ..cellStyle = i.isOdd ? cellZebraRightStyle : cellRightStyle;
       sheet.cell(CellIndex.indexByColumnRow(columnIndex: 1, rowIndex: r))
         ..value = DoubleCellValue(amount)
-        ..cellStyle = i.isOdd ? cellZebraCenterStyle : cellCenterStyle;
+        ..cellStyle = i.isOdd ? cellZebraNumberStyle : cellNumberStyle;
     }
 
     r++;

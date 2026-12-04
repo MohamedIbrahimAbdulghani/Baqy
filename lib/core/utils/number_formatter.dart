@@ -60,7 +60,11 @@ abstract final class NumberFormatter {
 /// Automatically formats numbers with comma separators as the user types:
 /// e.g. 10000 -> 10,000, 1000000 -> 1,000,000.
 /// Preserves cursor position correctly and converts Arabic-Indic digits (٠-٩) to ASCII digits.
+/// When [allowDecimal] is true, supports a single `.` decimal separator and keeps the integer part comma-grouped.
 class ThousandsSeparatorInputFormatter extends TextInputFormatter {
+  ThousandsSeparatorInputFormatter({this.allowDecimal = false});
+
+  final bool allowDecimal;
   static final NumberFormat _formatter = NumberFormat('#,##0', 'en_US');
 
   @override
@@ -80,43 +84,103 @@ class ThousandsSeparatorInputFormatter extends TextInputFormatter {
       cleanText = cleanText.replaceAll(arabicDigits[i], englishDigits[i]);
     }
 
-    // 2. Count how many digits were before the cursor in newValue
     final selectionEnd = newValue.selection.end >= 0
-        ? newValue.selection.end.clamp(0, newValue.text.length)
-        : newValue.text.length;
-    final textBeforeCursor = newValue.text.substring(0, selectionEnd);
-    final digitsBeforeCursor =
-        textBeforeCursor.replaceAll(RegExp(r'[^0-9٠-٩]'), '').length;
+        ? newValue.selection.end.clamp(0, cleanText.length)
+        : cleanText.length;
+    final textBeforeCursor = cleanText.substring(0, selectionEnd);
 
-    // 3. Strip non-digits
-    final digitsOnly = cleanText.replaceAll(RegExp(r'[^0-9]'), '');
-    if (digitsOnly.isEmpty) {
+    if (!allowDecimal) {
+      final digitsBeforeCursor =
+          textBeforeCursor.replaceAll(RegExp(r'[^0-9]'), '').length;
+      final digitsOnly = cleanText.replaceAll(RegExp(r'[^0-9]'), '');
+      if (digitsOnly.isEmpty) {
+        return const TextEditingValue(
+          text: '',
+          selection: TextSelection.collapsed(offset: 0),
+        );
+      }
+
+      // Prevent integer overflow on huge input (> 15 digits)
+      final safeDigits =
+          digitsOnly.length > 15 ? digitsOnly.substring(0, 15) : digitsOnly;
+      final parsed = int.tryParse(safeDigits);
+      if (parsed == null) {
+        return oldValue;
+      }
+
+      final formatted = _formatter.format(parsed);
+      return _withCursorAfterTokens(
+        formatted: formatted,
+        tokensBeforeCursor: digitsBeforeCursor,
+        allowDecimalDot: false,
+      );
+    }
+
+    // Decimal-enabled formatting: strip commas/noise, keep at most one '.'
+    final sanitized = _normalizeDecimalInput(cleanText);
+    if (sanitized.isEmpty) {
       return const TextEditingValue(
         text: '',
         selection: TextSelection.collapsed(offset: 0),
       );
     }
 
-    // Prevent integer overflow on huge input (> 15 digits)
-    final safeDigits =
-        digitsOnly.length > 15 ? digitsOnly.substring(0, 15) : digitsOnly;
-    final parsed = int.tryParse(safeDigits);
-    if (parsed == null) {
+    final dotIndex = sanitized.indexOf('.');
+    final hasDot = dotIndex >= 0;
+    final rawInt = hasDot ? sanitized.substring(0, dotIndex) : sanitized;
+    final rawFrac = hasDot ? sanitized.substring(dotIndex + 1) : '';
+
+    final safeIntDigits =
+        rawInt.length > 15 ? rawInt.substring(0, 15) : rawInt;
+    final parsedInt = safeIntDigits.isEmpty ? 0 : int.tryParse(safeIntDigits);
+    if (parsedInt == null) {
       return oldValue;
     }
 
-    // 4. Format with thousands commas
-    final formatted = _formatter.format(parsed);
+    final safeFrac = rawFrac.length > 2 ? rawFrac.substring(0, 2) : rawFrac;
+    final intFormatted = _formatter.format(parsedInt);
+    final formatted = hasDot ? '$intFormatted.$safeFrac' : intFormatted;
 
-    // 5. Position cursor after digitsBeforeCursor
+    final tokensBeforeCursor =
+        _normalizeDecimalInput(textBeforeCursor).length;
+    return _withCursorAfterTokens(
+      formatted: formatted,
+      tokensBeforeCursor: tokensBeforeCursor,
+      allowDecimalDot: true,
+    );
+  }
+
+  String _normalizeDecimalInput(String input) {
+    final buffer = StringBuffer();
+    var seenDot = false;
+    for (var i = 0; i < input.length; i++) {
+      final ch = input[i];
+      if (ch.codeUnitAt(0) >= 48 && ch.codeUnitAt(0) <= 57) {
+        buffer.write(ch);
+      } else if (ch == '.' && !seenDot) {
+        seenDot = true;
+        buffer.write('.');
+      }
+    }
+    return buffer.toString();
+  }
+
+  TextEditingValue _withCursorAfterTokens({
+    required String formatted,
+    required int tokensBeforeCursor,
+    required bool allowDecimalDot,
+  }) {
     var newCursorOffset = 0;
-    var countedDigits = 0;
+    var countedTokens = 0;
     for (var i = 0; i < formatted.length; i++) {
-      if (countedDigits >= digitsBeforeCursor) {
+      if (countedTokens >= tokensBeforeCursor) {
         break;
       }
-      if (RegExp(r'[0-9]').hasMatch(formatted[i])) {
-        countedDigits++;
+      final ch = formatted[i];
+      final isDigit = ch.codeUnitAt(0) >= 48 && ch.codeUnitAt(0) <= 57;
+      final isToken = isDigit || (allowDecimalDot && ch == '.');
+      if (isToken) {
+        countedTokens++;
       }
       newCursorOffset = i + 1;
     }

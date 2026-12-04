@@ -60,11 +60,18 @@ abstract final class ReminderIconHelper {
         'مصر',
       ],
     ),
-    // Savings / الجمعية
+    // Gamaeya (الجمعية)
+    (
+      icon: Icons.groups_rounded,
+      keywords: [
+        'جمعية',
+        'جمعيات',
+      ],
+    ),
+    // Savings
     (
       icon: Icons.savings_outlined,
       keywords: [
-        'جمعية',
         'تحويش',
         'ادخار',
         'حوش',
@@ -245,6 +252,15 @@ abstract final class ReminderIconHelper {
         'ماركت',
         'شوبينج',
         'طلب',
+      ],
+    ),
+    // Generic subscriptions (matches "اشتراكات" category)
+    (
+      icon: Icons.subscriptions_outlined,
+      keywords: [
+        'اشتراك',
+        'اشتراكات',
+        'عضوية',
       ],
     ),
   ];

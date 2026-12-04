@@ -7,7 +7,9 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/arabic_date_helper.dart';
 import '../../../../core/utils/category_icon_helper.dart';
 import '../../../../core/utils/number_formatter.dart';
+import '../../../../core/utils/transaction_icon_helper.dart';
 import '../../../../core/widgets/action_feedback_dialog.dart';
+import '../../../../core/widgets/insufficient_balance_dialog.dart';
 import '../../../../core/widgets/smooth_confirm_dialog.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../backup/presentation/controllers/backup_sync_controller.dart';
@@ -65,6 +67,8 @@ abstract final class TransactionActionsHelper {
         final isDebt =
             transaction.source == 'debt' || transaction.isDebtMovement;
         final isExpectedIncome = transaction.isExpectedIncome;
+        final isGamaeya =
+            transaction.isGamaeyaLinked || transaction.isGamaeyaPayout;
         final isLocked = transaction.isLockedFromExpenses;
         final isPastMonth = isTransactionFromPastMonth(transaction);
 
@@ -159,72 +163,85 @@ abstract final class TransactionActionsHelper {
                               ),
                             ),
                             const SizedBox(width: 12.0),
-                            Expanded(
-                              child: Text(
-                                isDebt
-                                    ? (l10n?.debtLockedMessage ??
-                                          'المعاملة دي مسجّلة كدين، لإدارتها روح لصفحة الديون')
-                                    : (isExpectedIncome
-                                        ? (l10n?.expectedIncomeLockedMessage ??
-                                            'المعاملة دي جاية من الدخل المتوقع، لإدارتها روح لصفحة المواعيد')
-                                        : 'هذه المعاملة مسجلة كتحويش لهدف. لإدارتها، يمكنك ذلك من شاشة «الأهداف» فقط للحفاظ على صحة الأهداف.'),
-                                style: TextStyle(
-                                  fontFamily: AppTheme.fontFamily,
-                                  fontSize: 13.0,
-                                  fontWeight: FontWeight.w500,
-                                  color: AppColors.secondaryText,
-                                  height: 1.45,
+                              Expanded(
+                                child: Text(
+                                  isDebt
+                                      ? (l10n?.debtLockedMessage ??
+                                            'المعاملة دي مسجّلة كدين، لإدارتها روح لصفحة الديون')
+                                      : (isExpectedIncome
+                                          ? (l10n?.expectedIncomeLockedMessage ??
+                                              'المعاملة دي جاية من الدخل المتوقع، لإدارتها روح لصفحة المواعيد')
+                                          : (isGamaeya
+                                              ? (l10n?.gamaeyaLockedExpenseMessage ??
+                                                  'قسط الجمعية مقفول ومينفعش يتعدّل أو يتمسح')
+                                              : 'هذه المعاملة مسجلة كتحويش لهدف. لإدارتها، يمكنك ذلك من شاشة «الأهداف» فقط للحفاظ على صحة الأهداف.')),
+                                  style: TextStyle(
+                                    fontFamily: AppTheme.fontFamily,
+                                    fontSize: 13.0,
+                                    fontWeight: FontWeight.w500,
+                                    color: AppColors.secondaryText,
+                                    height: 1.45,
+                                  ),
                                 ),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 16.0),
-                      SizedBox(
-                        width: double.infinity,
-                        height: 46.0,
-                        child: ElevatedButton.icon(
-                          onPressed: () {
-                            Navigator.of(sheetContext).pop();
-                            if (isDebt) {
-                              ref.read(tabIndexProvider.notifier).selectTab(3);
-                            } else if (isExpectedIncome) {
-                              ref
-                                  .read(appointmentsSectionProvider.notifier)
-                                  .select(AppointmentsSection.expectedIncome);
-                              ref.read(tabIndexProvider.notifier).selectTab(2);
-                            } else {
-                              ref.read(tabIndexProvider.notifier).selectTab(1);
-                            }
-                            if (context.mounted &&
-                                Navigator.of(context).canPop()) {
-                              Navigator.of(
-                                context,
-                              ).popUntil((route) => route.isFirst);
-                            }
-                          },
-                          icon: Icon(
-                            isDebt
-                                ? Icons.payments_outlined
-                                : (isExpectedIncome
-                                    ? Icons.event_available_rounded
-                                    : Icons.flag_outlined),
-                            size: 18.0,
-                          ),
-                          label: Text(
-                            isDebt
-                                ? 'الذهاب إلى صفحة الديون'
-                                : (isExpectedIncome
-                                    ? (l10n?.expectedIncomeGoToAppointments ??
-                                        'الذهاب إلى صفحة المواعيد')
-                                    : 'الذهاب إلى صفحة الأهداف'),
-                            style: const TextStyle(
-                              fontFamily: AppTheme.fontFamily,
-                              fontSize: 14.5,
-                              fontWeight: FontWeight.bold,
+                        const SizedBox(height: 16.0),
+                        SizedBox(
+                          width: double.infinity,
+                          height: 46.0,
+                          child: ElevatedButton.icon(
+                            onPressed: () {
+                              Navigator.of(sheetContext).pop();
+                              if (isDebt) {
+                                ref.read(tabIndexProvider.notifier).selectTab(3);
+                              } else if (isExpectedIncome) {
+                                ref
+                                    .read(appointmentsSectionProvider.notifier)
+                                    .select(AppointmentsSection.expectedIncome);
+                                ref.read(tabIndexProvider.notifier).selectTab(2);
+                              } else if (isGamaeya) {
+                                ref
+                                    .read(appointmentsSectionProvider.notifier)
+                                    .select(AppointmentsSection.gamaeya);
+                                ref.read(tabIndexProvider.notifier).selectTab(2);
+                              } else {
+                                ref.read(tabIndexProvider.notifier).selectTab(1);
+                              }
+                              if (context.mounted &&
+                                  Navigator.of(context).canPop()) {
+                                Navigator.of(
+                                  context,
+                                ).popUntil((route) => route.isFirst);
+                              }
+                            },
+                            icon: Icon(
+                              isDebt
+                                  ? Icons.payments_outlined
+                                  : (isExpectedIncome
+                                      ? Icons.event_available_rounded
+                                      : (isGamaeya
+                                          ? Icons.groups_rounded
+                                          : Icons.flag_outlined)),
+                              size: 18.0,
                             ),
-                          ),
+                            label: Text(
+                              isDebt
+                                  ? 'الذهاب إلى صفحة الديون'
+                                  : (isExpectedIncome
+                                      ? (l10n?.expectedIncomeGoToAppointments ??
+                                          'الذهاب إلى صفحة المواعيد')
+                                      : (isGamaeya
+                                          ? (l10n?.gamaeyaGoToGamaeyas ??
+                                              'الذهاب إلى صفحة الجمعيات')
+                                          : 'الذهاب إلى صفحة الأهداف')),
+                              style: const TextStyle(
+                                fontFamily: AppTheme.fontFamily,
+                                fontSize: 14.5,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
                           style: ElevatedButton.styleFrom(
                             backgroundColor: AppColors.mainGreen,
                             foregroundColor: Colors.white,
@@ -529,6 +546,28 @@ class _EditTransactionSheetState extends ConsumerState<_EditTransactionSheet> {
       return;
     }
 
+    final newAmountPiastres = parsed * 100;
+    if (widget.transaction.kind == 'expense') {
+      final localDate = widget.transaction.createdAt.toLocal();
+      final txYm = ArabicDateHelper.formatYearMonthKey(
+        localDate.year,
+        localDate.month,
+      );
+      final monthRemaining =
+          await ref.read(getMonthRemainingUseCaseProvider)(txYm);
+      if (!mounted) return;
+      final availableBeforeEdit =
+          monthRemaining.remaining + widget.transaction.amount;
+      if (newAmountPiastres > availableBeforeEdit) {
+        await InsufficientBalanceDialog.show(
+          context: context,
+          requestedPiastres: newAmountPiastres,
+          availablePiastres: availableBeforeEdit,
+        );
+        return;
+      }
+    }
+
     setState(() {
       _amountError = null;
       _descError = null;
@@ -706,7 +745,12 @@ class _EditTransactionSheetState extends ConsumerState<_EditTransactionSheet> {
                 categoriesAsync.when(
                   data: (categories) {
                     final validCategories = categories
-                        .where((c) => !c.isArchived)
+                        .where(
+                          (c) =>
+                              !c.isArchived &&
+                              (c.name.trim() != 'جمعيات' ||
+                                  c.id == widget.transaction.categoryId),
+                        )
                         .toList();
                     return DropdownButtonFormField<int>(
                       initialValue:
@@ -732,7 +776,7 @@ class _EditTransactionSheetState extends ConsumerState<_EditTransactionSheet> {
                           child: Row(
                             children: [
                               Icon(
-                                CategoryIconHelper.getIcon(c.icon),
+                                TransactionIconHelper.resolveCategoryIcon(c),
                                 size: 18,
                                 color: CategoryIconHelper.parseColor(c.color),
                               ),

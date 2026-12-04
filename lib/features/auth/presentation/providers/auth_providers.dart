@@ -1,9 +1,11 @@
 import 'dart:async';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../../../../core/database/app_database.dart';
 import '../../../../core/database/connection/account_database_manager.dart';
 import '../../../../core/routing/app_router.dart';
+import '../../../../core/services/widget_recording_service.dart';
 import '../../data/repositories/auth_repository_impl.dart';
 import '../../domain/models/auth_user.dart';
 import '../../domain/repositories/auth_repository.dart';
@@ -21,8 +23,8 @@ class FirebaseInitFailedNotifier extends Notifier<bool> {
 
 final firebaseInitFailedProvider =
     NotifierProvider<FirebaseInitFailedNotifier, bool>(
-  FirebaseInitFailedNotifier.new,
-);
+      FirebaseInitFailedNotifier.new,
+    );
 
 final firebaseInitializerProvider = Provider<Future<void> Function()>((ref) {
   return () => Firebase.initializeApp();
@@ -55,8 +57,8 @@ class ActiveDatabaseNotifier extends Notifier<AppDatabase?> {
 
 final activeDatabaseProvider =
     NotifierProvider<ActiveDatabaseNotifier, AppDatabase?>(
-  ActiveDatabaseNotifier.new,
-);
+      ActiveDatabaseNotifier.new,
+    );
 
 class ActiveUserIdNotifier extends Notifier<String?> {
   @override
@@ -68,8 +70,7 @@ class ActiveUserIdNotifier extends Notifier<String?> {
   void setUserId(String? id) => state = id;
 }
 
-final activeUserIdProvider =
-    NotifierProvider<ActiveUserIdNotifier, String?>(
+final activeUserIdProvider = NotifierProvider<ActiveUserIdNotifier, String?>(
   ActiveUserIdNotifier.new,
 );
 
@@ -116,15 +117,24 @@ class AuthController extends AsyncNotifier<void> {
     isAccountSuspended = false;
     isCheckingAccountSecurity = false;
     try {
+      final repo = ref.read(authRepositoryProvider);
+      final signingOutUid =
+          ref.read(activeUserIdProvider) ?? repo.currentUser?.uid;
       final currentDb = ref.read(activeDatabaseProvider);
       ref.read(activeDatabaseProvider.notifier).setDatabase(null);
       ref.read(activeUserIdProvider.notifier).setUserId(null);
 
-      final repo = ref.read(authRepositoryProvider);
       await repo.signOut();
       if (currentDb != null) {
         await currentDb.close();
       }
+
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        await clearAccountScopedPrefsOnSignOut(prefs, signingOutUid);
+      } catch (_) {}
+
+      await WidgetRecordingService.clearWidgetPendingAudio();
     } finally {
       isSigningOut = false;
     }
@@ -142,5 +152,47 @@ class AuthController extends AsyncNotifier<void> {
   }
 }
 
-final authControllerProvider =
-    AsyncNotifierProvider<AuthController, void>(AuthController.new);
+final authControllerProvider = AsyncNotifierProvider<AuthController, void>(
+  AuthController.new,
+);
+
+/// Clears account-scoped sync/backup preferences and widget/shortcut settings
+/// on sign-out. Leaves global device settings (including app lock/PIN),
+/// encrypted database files/keys, and cloud backups untouched.
+Future<void> clearAccountScopedPrefsOnSignOut(
+  SharedPreferences prefs,
+  String? uid,
+) async {
+  final keysToRemove = <String>{};
+
+  if (uid != null && uid.isNotEmpty) {
+    keysToRemove.addAll([
+      'backup_last_upload_time_$uid',
+      'backup_last_content_hash_$uid',
+      'backup_daily_date_$uid',
+      'backup_daily_count_$uid',
+      'backup_has_unsynced_local_changes_$uid',
+      'backup_start_fresh_$uid',
+      'meta_cleaned_legacy_fields_$uid',
+    ]);
+  }
+
+  for (final key in prefs.getKeys()) {
+    if (uid != null &&
+        uid.isNotEmpty &&
+        (key.startsWith('backup_') || key.startsWith('meta_cleaned_')) &&
+        key.endsWith('_$uid')) {
+      keysToRemove.add(key);
+    } else if (key.startsWith('widget_') ||
+        key.startsWith('shortcut_') ||
+        key.startsWith('baqy_widget_') ||
+        key.startsWith('pending_widget_') ||
+        key.startsWith('pending_voice_')) {
+      keysToRemove.add(key);
+    }
+  }
+
+  for (final key in keysToRemove) {
+    await prefs.remove(key);
+  }
+}

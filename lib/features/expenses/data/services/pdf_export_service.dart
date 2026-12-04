@@ -2,6 +2,7 @@ import 'dart:math';
 import 'dart:typed_data';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
+import '../../../../core/utils/number_formatter.dart';
 import '../../domain/models/month_export_data.dart';
 
 class PdfExportService {
@@ -35,28 +36,21 @@ class PdfExportService {
 
     final pdf = pw.Document(theme: theme);
 
-    // Helpers
+    // Helpers — always format numbers in Western/English digits with thousands separators
     String formatMoney(int piastres) {
       final pounds = piastres ~/ 100;
       final currency = labels['currencyEgp'] ?? 'جنيه';
-      if (isArabic) {
-        return '${_toArabicDigits(pounds.toString())} $currency';
-      }
-      return '$pounds $currency';
+      return '${NumberFormatter.formatWithCommas(pounds)} $currency';
     }
 
     String formatNumber(int n) {
-      if (isArabic) {
-        return _toArabicDigits(n.toString());
-      }
-      return n.toString();
+      return NumberFormatter.formatWithCommas(n);
     }
 
     String formatSignedMoney(int piastres, {bool forceSign = true}) {
       final absPounds = piastres.abs() ~/ 100;
       final currency = labels['currencyEgp'] ?? 'جنيه';
-      final numberText =
-          isArabic ? _toArabicDigits(absPounds.toString()) : absPounds.toString();
+      final numberText = NumberFormatter.formatWithCommas(absPounds);
       final sign = piastres > 0
           ? (forceSign ? '+' : '')
           : (piastres < 0 ? '-' : '');
@@ -106,7 +100,7 @@ class PdfExportService {
                     ),
                     pw.SizedBox(width: 8.0),
                     pw.Text(
-                      data.monthTitle,
+                      _toEnglishDigits(data.monthTitle),
                       style: pw.TextStyle(
                         font: ttfBold,
                         fontSize: 16.0,
@@ -116,7 +110,7 @@ class PdfExportService {
                   ],
                 ),
                 pw.Text(
-                  '${labels['exportCreatedAt'] ?? 'تاريخ الإنشاء'}: ${_formatDate(data.createdAt, isArabic)}',
+                  '${labels['exportCreatedAt'] ?? 'تاريخ الإنشاء'}: ${_formatDate(data.createdAt)}',
                   style: pw.TextStyle(
                     font: ttfRegular,
                     fontSize: 9.0,
@@ -773,9 +767,9 @@ class PdfExportService {
             : tx.categoryName;
 
         return [
-          tx.dateText.replaceAll('/', '-'),
+          _toEnglishDigits(tx.dateText.replaceAll('/', '-')),
           tx.dayName,
-          tx.timeText,
+          _toEnglishDigits(tx.timeText),
           categoryCell,
           desc,
           tx.typeText,
@@ -871,7 +865,7 @@ class PdfExportService {
             ],
             data: data.debtMovements.map((m) {
               return [
-                m.dateText.replaceAll('/', '-'),
+                _toEnglishDigits(m.dateText.replaceAll('/', '-')),
                 movementTypeLabel(m.kind),
                 m.personName,
                 formatSignedMoney(m.signedAmount),
@@ -943,26 +937,22 @@ class PdfExportService {
     );
   }
 
-  static String _formatDate(DateTime dt, bool isArabic) {
+  static String _formatDate(DateTime dt) {
     final local = dt.toLocal();
     final y = local.year;
     final m = local.month.toString().padLeft(2, '0');
     final d = local.day.toString().padLeft(2, '0');
     final hh = local.hour.toString().padLeft(2, '0');
     final mm = local.minute.toString().padLeft(2, '0');
-    final text = '$y-$m-$d $hh:$mm';
-    if (isArabic) {
-      return _toArabicDigits(text);
-    }
-    return text;
+    return '$y-$m-$d $hh:$mm';
   }
 
-  static String _toArabicDigits(String input) {
-    const english = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'];
+  static String _toEnglishDigits(String input) {
     const arabic = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
+    const english = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'];
     var result = input;
     for (int i = 0; i < 10; i++) {
-      result = result.replaceAll(english[i], arabic[i]);
+      result = result.replaceAll(arabic[i], english[i]);
     }
     return result;
   }

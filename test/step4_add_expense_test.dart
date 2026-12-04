@@ -3,7 +3,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:baqy/core/database/app_database.dart';
+import 'package:baqy/core/utils/arabic_date_helper.dart';
 import 'package:baqy/features/expenses/data/repositories/expense_repository_impl.dart';
+import 'package:baqy/features/expenses/domain/models/parsed_expense.dart';
 import 'package:baqy/features/expenses/domain/usecases/add_category_usecase.dart';
 import 'package:baqy/features/expenses/domain/usecases/add_expense_usecase.dart';
 import 'package:baqy/features/expenses/domain/usecases/get_categories_usecase.dart';
@@ -11,6 +13,8 @@ import 'package:baqy/features/expenses/domain/usecases/update_category_usecase.d
 import 'package:baqy/features/expenses/presentation/providers/expense_providers.dart';
 import 'package:baqy/features/expenses/presentation/screens/add_expense_screen.dart';
 import 'package:baqy/features/expenses/presentation/screens/category_form_screen.dart';
+import 'package:baqy/features/expenses/presentation/widgets/transaction_actions_sheet.dart';
+import 'package:baqy/features/expenses/presentation/widgets/voice_expense_review_sheet.dart';
 import 'package:baqy/features/home/presentation/widgets/home_speed_dial_fab.dart';
 import 'package:baqy/features/shell/presentation/screens/main_shell_screen.dart';
 import 'helpers/firebase_test_overrides.dart';
@@ -203,6 +207,10 @@ void main() {
     });
 
     testWidgets('AddExpenseScreen renders exact fields, chips and handles default description', (tester) async {
+      final now = DateTime.now();
+      final ym = ArabicDateHelper.formatYearMonthKey(now.year, now.month);
+      await repository.setMonthBudget(yearMonth: ym, amount: 100000);
+
       final container = ProviderContainer(
         overrides: [
           ...firebaseTestOverrides(db: db),
@@ -408,5 +416,192 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump(const Duration(milliseconds: 50));
     });
+
+    testWidgets(
+      'AddExpenseScreen blocks expense exceeding remaining balance (2,000 available vs 5,000 charity) with popup',
+      (tester) async {
+        final now = DateTime.now();
+        final ym = ArabicDateHelper.formatYearMonthKey(now.year, now.month);
+        await repository.setMonthBudget(
+          yearMonth: ym,
+          amount: 200000, // 2,000 EGP available
+        );
+
+        final container = ProviderContainer(
+          overrides: [
+            ...firebaseTestOverrides(db: db),
+            appDatabaseProvider.overrideWithValue(db),
+            expenseRepositoryProvider.overrideWithValue(repository),
+          ],
+        );
+        addTearDown(container.dispose);
+
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: const MaterialApp(
+              locale: Locale('ar'),
+              home: AddExpenseScreen(),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final fields = find.byType(TextField);
+        await tester.enterText(fields.at(0), 'صدقة');
+        await tester.enterText(fields.at(1), '5000');
+        await tester.tap(find.text('حفظ'));
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text('المبلغ أكبر من الإجمالي المتوفر'),
+          findsOneWidget,
+        );
+        expect(
+          find.text(
+            'مينفعش تخصم 5,000 جنيه لأن الإجمالي المتوفر معاك حالياً 2,000 جنيه بس.',
+          ),
+          findsOneWidget,
+        );
+        expect(await repository.getLastTransactionsForMonth(ym), isEmpty);
+
+        await tester.tap(find.text('تمام، فهمت'));
+        await tester.pumpAndSettle();
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump(const Duration(milliseconds: 50));
+      },
+    );
+
+    testWidgets(
+      'EditTransactionSheet blocks increasing expense above remaining + original amount',
+      (tester) async {
+        final now = DateTime.now();
+        final ym = ArabicDateHelper.formatYearMonthKey(now.year, now.month);
+        await repository.setMonthBudget(
+          yearMonth: ym,
+          amount: 250000, // 2,500 budget
+        );
+        final cats = await repository.getCategories();
+        final txId = await AddExpenseUseCase(repository)(
+          amountInPiastres: 50000, // 500 EGP -> 2,000 remaining
+          description: 'مستلزمات',
+          categoryId: cats.first.id,
+        );
+        final tx = (await repository.getLastTransactionsForMonth(ym))
+            .firstWhere((t) => t.id == txId);
+
+        final container = ProviderContainer(
+          overrides: [
+            ...firebaseTestOverrides(db: db),
+            appDatabaseProvider.overrideWithValue(db),
+            expenseRepositoryProvider.overrideWithValue(repository),
+          ],
+        );
+        addTearDown(container.dispose);
+
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: MaterialApp(
+              locale: const Locale('ar'),
+              home: Consumer(
+                builder: (context, ref, _) => Scaffold(
+                  body: ElevatedButton(
+                    onPressed: () => TransactionActionsHelper.showEditSheet(
+                      context: context,
+                      ref: ref,
+                      transaction: tx,
+                    ),
+                    child: const Text('تعديل'),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('تعديل'));
+        await tester.pumpAndSettle();
+
+        // Enter 3,000 when available before edit is 2,500
+        await tester.enterText(find.byType(TextFormField).first, '3000');
+        await tester.tap(find.text('حفظ التعديلات'));
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text('المبلغ أكبر من الإجمالي المتوفر'),
+          findsOneWidget,
+        );
+        final unchanged = (await repository.getLastTransactionsForMonth(ym))
+            .firstWhere((t) => t.id == txId);
+        expect(unchanged.amount, equals(50000));
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump(const Duration(milliseconds: 50));
+      },
+    );
+
+    testWidgets(
+      'VoiceExpenseReviewSheet blocks saving when reviewed total exceeds available remaining',
+      (tester) async {
+        final now = DateTime.now();
+        final ym = ArabicDateHelper.formatYearMonthKey(now.year, now.month);
+        await repository.setMonthBudget(
+          yearMonth: ym,
+          amount: 100000, // 1,000 available
+        );
+        final cats = await repository.getCategories();
+        int saveCalls = 0;
+
+        final container = ProviderContainer(
+          overrides: [
+            ...firebaseTestOverrides(db: db),
+            appDatabaseProvider.overrideWithValue(db),
+            expenseRepositoryProvider.overrideWithValue(repository),
+          ],
+        );
+        addTearDown(container.dispose);
+
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: MaterialApp(
+              locale: const Locale('ar'),
+              home: Scaffold(
+                body: VoiceExpenseReviewSheet(
+                  initialExpenses: [
+                    ParsedExpense(
+                      amount: 3000,
+                      description: 'صدقة',
+                      category: cats.first.name,
+                      confidence: 1.0,
+                    ),
+                  ],
+                  categories: cats,
+                  onSave: (_) async {
+                    saveCalls++;
+                  },
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('حفظ الكل'));
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text('المبلغ أكبر من الإجمالي المتوفر'),
+          findsOneWidget,
+        );
+        expect(saveCalls, equals(0));
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump(const Duration(milliseconds: 50));
+      },
+    );
   });
 }

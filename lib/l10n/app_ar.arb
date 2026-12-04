@@ -178,6 +178,7 @@
   "undo": "تراجع",
   "shortcutVoiceRecord": "تسجيل بالصوت",
   "voiceConnectionError": "تعذر الاتصال، حاول تاني",
+  "voiceSaveError": "تعذر حفظ المصروف، حاول تاني",
   "retry": "إعادة المحاولة",
   "debtLabel": "دين",
   "debtMovementLent": "سلّفت {personName}",
@@ -357,5 +358,308 @@
   },
   "monthDebtOpenDebtsButton": "افتح صفحة الديون",
   "firebaseInitError": "في مشكلة في الاتصال بالخدمة، حاول تاني",
-  "firebaseInitRetryButton": "حاول تاني"
+  "firebaseInitRetryButton": "حاول تاني",
+  "gamaeyaTitle": "الجمعيات",
+  "gamaeyaSettingsSubtitle": "تنظيم جمعياتك وأقساطها الشهرية",
+  "gamaeyaEmptyTitle": "لسه مفيش جمعيات",
+  "gamaeyaEmptySubtitle": "سجّل جمعياتك هنا عشان تتابع أقساطها وميعاد القبض بسهولة.",
+  "gamaeyaAddButton": "إضافة جمعية",
+  "gamaeyaPaidProgress": "دفعت {paid} من {total} قسط",
+  "@gamaeyaPaidProgress": {
+    "placeholders": {
+      "paid": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "gamaeyaRemainingInstallments": "الأقساط المتبقية: {count}",
+  "@gamaeyaRemainingInstallments": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "gamaeyaRemainingToPay": "المتبقي للدفع: {amount} جنيه",
+  "@gamaeyaRemainingToPay": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "gamaeyaPayoutMonth": "شهر القبض: {monthYear}",
+  "@gamaeyaPayoutMonth": {
+    "placeholders": {
+      "monthYear": {
+        "type": "String"
+      }
+    }
+  },
+  "gamaeyaCompletedBadge": "مكتملة",
+  "gamaeyaAddTitle": "جمعية جديدة",
+  "gamaeyaEditTitle": "تعديل الجمعية",
+  "gamaeyaNameLabel": "اسم الجمعية",
+  "gamaeyaNameHint": "مثلاً: جمعية الشغل",
+  "gamaeyaMonthlyAmountLabel": "القسط الشهري",
+  "gamaeyaTotalMonthsLabel": "عدد الشهور",
+  "gamaeyaPayoutTurnLabel": "دوري في القبض",
+  "gamaeyaStartDateLabel": "تاريخ البداية",
+  "gamaeyaPayoutAmountLabel": "مبلغ القبض",
+  "gamaeyaNameRequired": "برجاء إدخال اسم الجمعية",
+  "gamaeyaAmountInvalid": "برجاء إدخال مبلغ صحيح أكبر من الصفر",
+  "gamaeyaMonthsInvalid": "عدد الشهور يجب أن يكون ١ على الأقل",
+  "gamaeyaPayoutTurnInvalid": "دور القبض يجب أن يكون بين ١ و {total}",
+  "@gamaeyaPayoutTurnInvalid": {
+    "placeholders": {
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "gamaeyaMonthsLessThanPaid": "عدد الشهور أقل من الأقساط المدفوعة بالفعل",
+  "gamaeyaSavedSuccessTitle": "تم حفظ الجمعية بنجاح",
+  "gamaeyaSavedSuccessSubtitle": "تم إضافة {name} إلى قائمة الجمعيات",
+  "@gamaeyaSavedSuccessSubtitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "gamaeyaUpdatedSuccessTitle": "تم تعديل الجمعية بنجاح",
+  "gamaeyaUpdatedSuccessSubtitle": "تم تحديث بيانات {name}",
+  "@gamaeyaUpdatedSuccessSubtitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "gamaeyaSaveError": "حدث خطأ أثناء الحفظ",
+  "gamaeyaPayoutAmountSummary": "مبلغ القبض: {amount} جنيه",
+  "@gamaeyaPayoutAmountSummary": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "gamaeyaMonthsSectionTitle": "الأقساط الشهرية",
+  "gamaeyaMonthTurnLabel": "شهر {monthNumber} · {monthYear}",
+  "@gamaeyaMonthTurnLabel": {
+    "placeholders": {
+      "monthNumber": {
+        "type": "String"
+      },
+      "monthYear": {
+        "type": "String"
+      }
+    }
+  },
+  "gamaeyaStatusPaid": "مدفوع",
+  "gamaeyaStatusUnpaid": "غير مدفوع",
+  "gamaeyaPayoutMarker": "شهر القبض",
+  "gamaeyaPayInstallmentButton": "دفعت القسط",
+  "gamaeyaReceivePayoutButton": "قبضت الجمعية",
+  "gamaeyaPayoutReceivedBadge": "تم القبض",
+  "gamaeyaPayConfirmTitle": "تأكيد دفع القسط",
+  "gamaeyaPayConfirmMessage": "تسجيل قسط شهر {monthNumber} بمبلغ {amount} جنيه؟ مش هتقدر تعدّله أو تمسحه بعد كده.",
+  "@gamaeyaPayConfirmMessage": {
+    "placeholders": {
+      "monthNumber": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "gamaeyaPaySuccessTitle": "تم تسجيل القسط بنجاح",
+  "gamaeyaPaySuccessSubtitle": "تم خصم {amount} جنيه وتسجيله تحت تصنيف «جمعيات»",
+  "@gamaeyaPaySuccessSubtitle": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "gamaeyaDuplicatePaymentMessage": "تم دفع قسط هذا الشهر بالفعل",
+  "gamaeyaPayoutSuccessTitle": "مبروك! تم تسجيل قبض الجمعية",
+  "gamaeyaPayoutSuccessSubtitle": "تم إضافة {amount} جنيه إلى رصيد الشهر",
+  "@gamaeyaPayoutSuccessSubtitle": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "gamaeyaPayoutAlreadyReceivedMessage": "تم تسجيل قبض هذه الجمعية بالفعل",
+  "gamaeyaDeleteDisabledReason": "لا يمكن حذف الجمعية بعد دفع قسط واحد على الأقل للحفاظ على سجل المصاريف.",
+  "gamaeyaDeleteConfirmTitle": "حذف الجمعية؟",
+  "gamaeyaDeleteConfirmMessage": "هل أنت متأكد من حذف {name}؟ أي معاملات مسجلة بالفعل ستبقى كما هي.",
+  "@gamaeyaDeleteConfirmMessage": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "gamaeyaDeletedSuccessTitle": "تم حذف الجمعية",
+  "gamaeyaDeletedSuccessSubtitle": "تم حذف {name} بنجاح",
+  "@gamaeyaDeletedSuccessSubtitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "gamaeyaNoneAvailable": "مفيش جمعيات متاحة",
+  "gamaeyaSelectLabel": "اختر الجمعية",
+  "gamaeyaSelectionRequiredError": "من فضلك اختر الجمعية",
+  "gamaeyaAmountMismatchError": "قسط الجمعية {monthlyAmount} جنيه، ومينفعش تسجّل {enteredAmount}",
+  "@gamaeyaAmountMismatchError": {
+    "placeholders": {
+      "monthlyAmount": {
+        "type": "String"
+      },
+      "enteredAmount": {
+        "type": "String"
+      }
+    }
+  },
+  "gamaeyaLockedExpenseMessage": "قسط الجمعية مقفول ومينفعش يتعدّل أو يتمسح",
+  "gamaeyaGoToGamaeyas": "الذهاب إلى صفحة الجمعيات",
+  "gamaeyaCannotChangeCategoryToGamaeya": "مينفعش تغيّر تصنيف مصروف قديم إلى جمعيات",
+  "gamaeyaEndDateLabel": "نهاية الجمعية",
+  "gamaeyaEndMonthSummary": "النهاية: {monthYear}",
+  "@gamaeyaEndMonthSummary": {
+    "placeholders": {
+      "monthYear": {
+        "type": "String"
+      }
+    }
+  },
+  "gamaeyaAlreadyPaidThisMonthError": "لا يمكنك دفع قسطين في نفس الشهر",
+  "gamaeyaInstallmentNotDueYetError": "لا يمكنك دفع قسط شهر {monthYear} قبل ما يبدأ",
+  "@gamaeyaInstallmentNotDueYetError": {
+    "placeholders": {
+      "monthYear": {
+        "type": "String"
+      }
+    }
+  },
+  "gamaeyaInstallmentStartsInMonth": "يتفعل في شهر {monthYear}",
+  "@gamaeyaInstallmentStartsInMonth": {
+    "placeholders": {
+      "monthYear": {
+        "type": "String"
+      }
+    }
+  },
+  "gamaeyaPayoutNotDueYetError": "ميعاد قبض الجمعية لسه مجاش، هيتفعل في شهر {monthYear}",
+  "@gamaeyaPayoutNotDueYetError": {
+    "placeholders": {
+      "monthYear": {
+        "type": "String"
+      }
+    }
+  },
+  "gamaeyaPayoutStartsInMonth": "يتفعل في شهر {monthYear}",
+  "@gamaeyaPayoutStartsInMonth": {
+    "placeholders": {
+      "monthYear": {
+        "type": "String"
+      }
+    }
+  },
+  "gamaeyaRemindTitle": "ذكّرني قبل القبض",
+  "gamaeyaRemindSubtitle": "تذكير قبل ميعاد قبض الجمعية، تقدر تقفله",
+  "gamaeyaPayoutDateSummary": "ميعاد القبض المتوقع: {date}",
+  "@gamaeyaPayoutDateSummary": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "gamaeyaCancelledBadge": "ملغية",
+  "gamaeyaSettledBadge": "اكتملت",
+  "gamaeyaUnpaidAfterPayoutNotice": "لسه عليك {count} قسط ({amount} جنيه)",
+  "@gamaeyaUnpaidAfterPayoutNotice": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "gamaeyaCannotCancelAfterPayoutError": "مينفعش تلغي الجمعية بعد ما قبضتها ولسه عليك أقساط",
+  "gamaeyaPayoutConfirmTitle": "تأكيد قبض الجمعية",
+  "gamaeyaPayoutConfirmMessage": "تأكيد استلام قبض الجمعية بمبلغ {amount} جنيه عن شهر {monthYear}؟ هيتم إضافته لدخل الشهر ده ومش هتقدر تعدّله أو تمسحه.",
+  "@gamaeyaPayoutConfirmMessage": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "monthYear": {
+        "type": "String"
+      }
+    }
+  },
+  "gamaeyaPayoutConfirmButton": "تأكيد القبض",
+  "gamaeyaPayoutNotYetButton": "لسه",
+  "gamaeyaCancelButton": "إلغاء الجمعية",
+  "gamaeyaCancelConfirmTitle": "إلغاء الجمعية؟",
+  "gamaeyaCancelConfirmMessage": "لو ألغيت الجمعية، الأقساط الجاية هتتوقف، وكل اللي اتدفع أو اتقبض بالفعل هيفضل زي ما هو. الإلغاء نهائي ومش هتقدر ترجّعها تاني.",
+  "gamaeyaCancelConfirmAction": "تأكيد الإلغاء",
+  "gamaeyaCancelBackAction": "تراجع",
+  "gamaeyaCancelledSuccessTitle": "تم إلغاء الجمعية",
+  "gamaeyaCancelledSuccessSubtitle": "تم إلغاء {name} مع الحفاظ على كل المعاملات المسجلة",
+  "@gamaeyaCancelledSuccessSubtitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "signInLoading": "جاري تسجيل الدخول...",
+  "signInLoadingSubtitle": "جاري الاتصال وتجهيز حسابك...",
+  "insufficientBalanceTitle": "المبلغ أكبر من الإجمالي المتوفر",
+  "insufficientBalanceMessage": "مينفعش تخصم {requested} جنيه لأن الإجمالي المتوفر معاك حالياً {available} جنيه بس.",
+  "@insufficientBalanceMessage": {
+    "placeholders": {
+      "requested": {
+        "type": "String"
+      },
+      "available": {
+        "type": "String"
+      }
+    }
+  },
+  "insufficientBalanceZeroMessage": "مينفعش تخصم {requested} جنيه لأن الإجمالي المتوفر معاك حالياً 0 جنيه. ضيف ميزانية أو دخل الأول.",
+  "@insufficientBalanceZeroMessage": {
+    "placeholders": {
+      "requested": {
+        "type": "String"
+      }
+    }
+  },
+  "insufficientBalanceGamaeyaMessage": "مينفعش تسدد قسط الجمعية ({requested} جنيه) لأن الإجمالي المتوفر معاك حالياً {available} جنيه بس.",
+  "@insufficientBalanceGamaeyaMessage": {
+    "placeholders": {
+      "requested": {
+        "type": "String"
+      },
+      "available": {
+        "type": "String"
+      }
+    }
+  },
+  "okGotIt": "تمام، فهمت"
 }

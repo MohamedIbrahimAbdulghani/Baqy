@@ -178,6 +178,7 @@
   "undo": "Undo",
   "shortcutVoiceRecord": "Voice Record",
   "voiceConnectionError": "Connection failed, try again",
+  "voiceSaveError": "Could not save expense, try again",
   "retry": "Retry",
   "debtLabel": "Debt",
   "debtMovementLent": "Lent {personName}",
@@ -357,5 +358,308 @@
   },
   "monthDebtOpenDebtsButton": "Open Debts Page",
   "firebaseInitError": "There was a problem connecting to the service, try again",
-  "firebaseInitRetryButton": "Try again"
+  "firebaseInitRetryButton": "Try again",
+  "gamaeyaTitle": "Gamaeya",
+  "gamaeyaSettingsSubtitle": "Manage your savings circles and monthly installments",
+  "gamaeyaEmptyTitle": "No Gamaeyas yet",
+  "gamaeyaEmptySubtitle": "Add your savings circles here to track installments and payout dates easily.",
+  "gamaeyaAddButton": "Add Gamaeya",
+  "gamaeyaPaidProgress": "Paid {paid} of {total} installments",
+  "@gamaeyaPaidProgress": {
+    "placeholders": {
+      "paid": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "gamaeyaRemainingInstallments": "Remaining installments: {count}",
+  "@gamaeyaRemainingInstallments": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "gamaeyaRemainingToPay": "Remaining to pay: {amount} EGP",
+  "@gamaeyaRemainingToPay": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "gamaeyaPayoutMonth": "Payout month: {monthYear}",
+  "@gamaeyaPayoutMonth": {
+    "placeholders": {
+      "monthYear": {
+        "type": "String"
+      }
+    }
+  },
+  "gamaeyaCompletedBadge": "Completed",
+  "gamaeyaAddTitle": "New Gamaeya",
+  "gamaeyaEditTitle": "Edit Gamaeya",
+  "gamaeyaNameLabel": "Gamaeya Name",
+  "gamaeyaNameHint": "e.g. Work circle",
+  "gamaeyaMonthlyAmountLabel": "Monthly Installment",
+  "gamaeyaTotalMonthsLabel": "Total Months",
+  "gamaeyaPayoutTurnLabel": "My Payout Turn",
+  "gamaeyaStartDateLabel": "Start Date",
+  "gamaeyaPayoutAmountLabel": "Payout Amount",
+  "gamaeyaNameRequired": "Please enter the gamaeya name",
+  "gamaeyaAmountInvalid": "Please enter a valid amount greater than zero",
+  "gamaeyaMonthsInvalid": "Total months must be at least 1",
+  "gamaeyaPayoutTurnInvalid": "Payout turn must be between 1 and {total}",
+  "@gamaeyaPayoutTurnInvalid": {
+    "placeholders": {
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "gamaeyaMonthsLessThanPaid": "Total months cannot be less than already paid installments",
+  "gamaeyaSavedSuccessTitle": "Gamaeya saved successfully",
+  "gamaeyaSavedSuccessSubtitle": "Added {name} to your gamaeyas list",
+  "@gamaeyaSavedSuccessSubtitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "gamaeyaUpdatedSuccessTitle": "Gamaeya updated successfully",
+  "gamaeyaUpdatedSuccessSubtitle": "Updated {name} details",
+  "@gamaeyaUpdatedSuccessSubtitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "gamaeyaSaveError": "An error occurred while saving",
+  "gamaeyaPayoutAmountSummary": "Payout amount: {amount} EGP",
+  "@gamaeyaPayoutAmountSummary": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "gamaeyaMonthsSectionTitle": "Monthly Installments",
+  "gamaeyaMonthTurnLabel": "Month {monthNumber} · {monthYear}",
+  "@gamaeyaMonthTurnLabel": {
+    "placeholders": {
+      "monthNumber": {
+        "type": "String"
+      },
+      "monthYear": {
+        "type": "String"
+      }
+    }
+  },
+  "gamaeyaStatusPaid": "Paid",
+  "gamaeyaStatusUnpaid": "Not paid",
+  "gamaeyaPayoutMarker": "Payout month",
+  "gamaeyaPayInstallmentButton": "Paid Installment",
+  "gamaeyaReceivePayoutButton": "Received Payout",
+  "gamaeyaPayoutReceivedBadge": "Payout received",
+  "gamaeyaPayConfirmTitle": "Confirm Installment Payment",
+  "gamaeyaPayConfirmMessage": "Record installment for month {monthNumber} of {amount} EGP? You won't be able to edit or delete it later.",
+  "@gamaeyaPayConfirmMessage": {
+    "placeholders": {
+      "monthNumber": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "gamaeyaPaySuccessTitle": "Installment recorded",
+  "gamaeyaPaySuccessSubtitle": "Deducted {amount} EGP under Gamaeya category",
+  "@gamaeyaPaySuccessSubtitle": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "gamaeyaDuplicatePaymentMessage": "This month's installment is already paid",
+  "gamaeyaPayoutSuccessTitle": "Payout recorded",
+  "gamaeyaPayoutSuccessSubtitle": "Added {amount} EGP to this month's balance",
+  "@gamaeyaPayoutSuccessSubtitle": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "gamaeyaPayoutAlreadyReceivedMessage": "Payout for this gamaeya has already been recorded",
+  "gamaeyaDeleteDisabledReason": "Cannot delete a gamaeya after at least one installment has been paid.",
+  "gamaeyaDeleteConfirmTitle": "Delete Gamaeya?",
+  "gamaeyaDeleteConfirmMessage": "Are you sure you want to delete {name}? Any already recorded transactions will stay.",
+  "@gamaeyaDeleteConfirmMessage": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "gamaeyaDeletedSuccessTitle": "Gamaeya deleted",
+  "gamaeyaDeletedSuccessSubtitle": "Deleted {name} successfully",
+  "@gamaeyaDeletedSuccessSubtitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "gamaeyaNoneAvailable": "No available Gamaeyas",
+  "gamaeyaSelectLabel": "Select Gamaeya",
+  "gamaeyaSelectionRequiredError": "Please select a Gamaeya",
+  "gamaeyaAmountMismatchError": "The Gamaeya installment is {monthlyAmount} EGP, cannot record {enteredAmount}",
+  "@gamaeyaAmountMismatchError": {
+    "placeholders": {
+      "monthlyAmount": {
+        "type": "String"
+      },
+      "enteredAmount": {
+        "type": "String"
+      }
+    }
+  },
+  "gamaeyaLockedExpenseMessage": "This Gamaeya installment is locked and cannot be edited or deleted",
+  "gamaeyaGoToGamaeyas": "Go to Gamaeya Page",
+  "gamaeyaCannotChangeCategoryToGamaeya": "Cannot change an existing expense category to Gamaeya",
+  "gamaeyaEndDateLabel": "End Date",
+  "gamaeyaEndMonthSummary": "Ends: {monthYear}",
+  "@gamaeyaEndMonthSummary": {
+    "placeholders": {
+      "monthYear": {
+        "type": "String"
+      }
+    }
+  },
+  "gamaeyaAlreadyPaidThisMonthError": "You cannot pay two installments in the same month",
+  "gamaeyaInstallmentNotDueYetError": "Cannot pay {monthYear} installment before it starts",
+  "@gamaeyaInstallmentNotDueYetError": {
+    "placeholders": {
+      "monthYear": {
+        "type": "String"
+      }
+    }
+  },
+  "gamaeyaInstallmentStartsInMonth": "Available in {monthYear}",
+  "@gamaeyaInstallmentStartsInMonth": {
+    "placeholders": {
+      "monthYear": {
+        "type": "String"
+      }
+    }
+  },
+  "gamaeyaPayoutNotDueYetError": "Payout date hasn't arrived yet, available in {monthYear}",
+  "@gamaeyaPayoutNotDueYetError": {
+    "placeholders": {
+      "monthYear": {
+        "type": "String"
+      }
+    }
+  },
+  "gamaeyaPayoutStartsInMonth": "Available in {monthYear}",
+  "@gamaeyaPayoutStartsInMonth": {
+    "placeholders": {
+      "monthYear": {
+        "type": "String"
+      }
+    }
+  },
+  "gamaeyaRemindTitle": "Remind me before payout",
+  "gamaeyaRemindSubtitle": "Notification before your payout date, optional",
+  "gamaeyaPayoutDateSummary": "Expected payout date: {date}",
+  "@gamaeyaPayoutDateSummary": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "gamaeyaCancelledBadge": "Cancelled",
+  "gamaeyaSettledBadge": "Completed",
+  "gamaeyaUnpaidAfterPayoutNotice": "You still owe {count} installments ({amount} EGP)",
+  "@gamaeyaUnpaidAfterPayoutNotice": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "gamaeyaCannotCancelAfterPayoutError": "Cannot cancel gamaeya after receiving payout with unpaid installments",
+  "gamaeyaPayoutConfirmTitle": "Confirm Gamaeya Payout",
+  "gamaeyaPayoutConfirmMessage": "Confirm receiving payout of {amount} EGP for {monthYear}? It will be added to this month's income and cannot be edited or deleted.",
+  "@gamaeyaPayoutConfirmMessage": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "monthYear": {
+        "type": "String"
+      }
+    }
+  },
+  "gamaeyaPayoutConfirmButton": "Confirm Payout",
+  "gamaeyaPayoutNotYetButton": "Not Yet",
+  "gamaeyaCancelButton": "Cancel Gamaeya",
+  "gamaeyaCancelConfirmTitle": "Cancel Gamaeya?",
+  "gamaeyaCancelConfirmMessage": "If you cancel this gamaeya, future installments will stop and everything already paid or received will stay as is. Cancellation is final.",
+  "gamaeyaCancelConfirmAction": "Confirm Cancellation",
+  "gamaeyaCancelBackAction": "Back",
+  "gamaeyaCancelledSuccessTitle": "Gamaeya cancelled",
+  "gamaeyaCancelledSuccessSubtitle": "Cancelled {name} while keeping all recorded transactions",
+  "@gamaeyaCancelledSuccessSubtitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "signInLoading": "Signing in...",
+  "signInLoadingSubtitle": "Connecting and preparing your account...",
+  "insufficientBalanceTitle": "Amount exceeds available balance",
+  "insufficientBalanceMessage": "You cannot deduct {requested} EGP because your available total balance is only {available} EGP.",
+  "@insufficientBalanceMessage": {
+    "placeholders": {
+      "requested": {
+        "type": "String"
+      },
+      "available": {
+        "type": "String"
+      }
+    }
+  },
+  "insufficientBalanceZeroMessage": "You cannot deduct {requested} EGP because your available balance is currently 0 EGP. Add a budget or income first.",
+  "@insufficientBalanceZeroMessage": {
+    "placeholders": {
+      "requested": {
+        "type": "String"
+      }
+    }
+  },
+  "insufficientBalanceGamaeyaMessage": "You cannot pay the Gamaeya installment ({requested} EGP) because your available total balance is only {available} EGP.",
+  "@insufficientBalanceGamaeyaMessage": {
+    "placeholders": {
+      "requested": {
+        "type": "String"
+      },
+      "available": {
+        "type": "String"
+      }
+    }
+  },
+  "okGotIt": "Got it"
 }

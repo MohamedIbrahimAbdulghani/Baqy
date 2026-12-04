@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -22,6 +23,8 @@ import '../../../reminders/presentation/providers/reminder_providers.dart';
 import '../../../reminders/presentation/widgets/reminders_speed_dial_fab.dart';
 import '../../../expected_income/presentation/providers/expected_income_providers.dart';
 import '../../../expected_income/presentation/widgets/expected_income_fab.dart';
+import '../../../gamaeya/presentation/providers/gamaeya_providers.dart';
+import '../../../gamaeya/presentation/widgets/gamaeya_fab.dart';
 import '../../../debts/presentation/providers/debt_providers.dart';
 import '../../../debts/presentation/widgets/debts_fab.dart';
 import '../providers/tab_provider.dart';
@@ -130,6 +133,9 @@ class _MainShellScreenState extends ConsumerState<MainShellScreen>
             receipts,
           );
         });
+        ref.read(gamaeyaRepositoryProvider).getGamaeyas().then((items) {
+          NotificationService.instance.rescheduleGamaeyas(items);
+        });
       }
 
       // Check security status on launch and start periodic monitor
@@ -163,14 +169,20 @@ class _MainShellScreenState extends ConsumerState<MainShellScreen>
       final meta = await repo.getCloudBackupMeta(uid);
       if (meta == null || meta.chunkCount == 0 || !mounted) return;
 
-      debugPrint('[BACKUP_AUTO_RESTORE] Empty local DB found for $uid. Auto-restoring cloud backup...');
+      if (kDebugMode) {
+        debugPrint('[BACKUP_AUTO_RESTORE] Empty local DB found. Auto-restoring cloud backup...');
+      }
       await repo.restoreBackup(uid: uid, db: db);
       ref.read(lastBackupTimeProvider.notifier).update(meta.updatedAt);
       await prefs.setInt('backup_last_upload_time_$uid', meta.updatedAt.millisecondsSinceEpoch);
       await prefs.setString('backup_last_content_hash_$uid', meta.contentHash);
-      debugPrint('[BACKUP_AUTO_RESTORE] Cloud backup restored silently and successfully.');
+      if (kDebugMode) {
+        debugPrint('[BACKUP_AUTO_RESTORE] Cloud backup restored silently and successfully.');
+      }
     } catch (e, st) {
-      debugPrint('[BACKUP_AUTO_RESTORE_ERROR] Failed to auto-restore cloud backup on launch: $e\n$st');
+      if (kDebugMode) {
+        debugPrint('[BACKUP_AUTO_RESTORE_ERROR] Failed to auto-restore cloud backup on launch: $e\n$st');
+      }
       // Offline or timed out: continue normally and check again at the next app opening
     }
   }
@@ -276,15 +288,12 @@ class _MainShellScreenState extends ConsumerState<MainShellScreen>
             buttonText: 'خروج',
             buttonColor: AppColors.errorRed,
             showContactOptions: false,
-            onDismissed: () {
-              isAccountSuspended = false;
-              // 1. Instantly transition smoothly to /sign-in so user NEVER sees the screen behind
-              appRouter.go('/sign-in');
-
-              // 2. Perform sign out and cleanup in parallel
-              ref.read(authControllerProvider.notifier).signOut();
+            onDismissed: () async {
+              await ref.read(authControllerProvider.notifier).signOut();
               ref.read(hasAutoOpenedBudgetForMonthProvider.notifier).reset();
+              isAccountSuspended = false;
               appAuthNotifier.notifyAuthChanged();
+              appRouter.go('/sign-in');
             },
           );
         }
@@ -454,7 +463,10 @@ class _MainShellScreenState extends ConsumerState<MainShellScreen>
                             : (selectedIndex == 2
                                 ? (appointmentsSection == AppointmentsSection.subscriptions
                                     ? const RemindersSpeedDialFab()
-                                    : const ExpectedIncomeFab())
+                                    : (appointmentsSection ==
+                                            AppointmentsSection.expectedIncome
+                                        ? const ExpectedIncomeFab()
+                                        : const GamaeyaFab()))
                                 : (selectedIndex == 3 ? const DebtsFab() : const SizedBox.shrink()))),
                   ),
                 ),
