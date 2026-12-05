@@ -67,8 +67,9 @@ abstract final class TransactionActionsHelper {
         final isDebt =
             transaction.source == 'debt' || transaction.isDebtMovement;
         final isExpectedIncome = transaction.isExpectedIncome;
-        final isGamaeya =
-            transaction.isGamaeyaLinked || transaction.isGamaeyaPayout;
+        final isGamaeya = transaction.isGamaeyaLinked ||
+            transaction.isGamaeyaPayout ||
+            transaction.isGamaeyaRefund;
         final isLocked = transaction.isLockedFromExpenses;
         final isPastMonth = isTransactionFromPastMonth(transaction);
 

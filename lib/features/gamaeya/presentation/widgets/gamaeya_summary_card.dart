@@ -11,11 +11,13 @@ class GamaeyaSummaryCard extends StatelessWidget {
     required this.gamaeya,
     this.onTap,
     this.showPayoutAmount = false,
+    this.onRecordRefund,
   });
 
   final GamaeyaItem gamaeya;
   final VoidCallback? onTap;
   final bool showPayoutAmount;
+  final VoidCallback? onRecordRefund;
 
   @override
   Widget build(BuildContext context) {
@@ -300,6 +302,45 @@ class GamaeyaSummaryCard extends StatelessWidget {
                 ),
               ],
             ),
+          ],
+          if (gamaeya.isCancelled) ...[
+            const SizedBox(height: 10.0),
+            Text(
+              'ملغاة · دفعت ${GamaeyaFormatHelper.formatAmount(gamaeya.totalPaidAmount, isArabic: isArabic)} · رجع ${GamaeyaFormatHelper.formatAmount(gamaeya.totalRefundedAmount, isArabic: isArabic)}',
+              style: TextStyle(
+                fontFamily: AppTheme.fontFamily,
+                fontSize: 13.0,
+                fontWeight: FontWeight.w700,
+                color: AppColors.secondaryText,
+              ),
+            ),
+            if (gamaeya.hasRefundableRemaining && onRecordRefund != null) ...[
+              const SizedBox(height: 10.0),
+              SizedBox(
+                height: 40.0,
+                child: OutlinedButton(
+                  onPressed: onRecordRefund,
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: AppColors.mainGreen,
+                    side: const BorderSide(
+                      color: AppColors.mainGreen,
+                      width: 1.2,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12.0),
+                    ),
+                  ),
+                  child: const Text(
+                    'صاحب الجمعية رجّع فلوسي',
+                    style: TextStyle(
+                      fontFamily: AppTheme.fontFamily,
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ],
           if (!gamaeya.isCancelled &&
               gamaeya.hasUnpaidInstallmentsAfterPayout) ...[

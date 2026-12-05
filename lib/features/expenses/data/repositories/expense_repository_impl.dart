@@ -12,6 +12,7 @@ import '../../domain/models/month_export_data.dart';
 import '../../domain/models/month_remaining.dart';
 import '../../domain/models/transaction_item.dart';
 import '../../domain/repositories/expense_repository.dart';
+import '../../domain/utils/gamaeya_month_netting_helper.dart';
 
 class ExpenseRepositoryImpl implements ExpenseRepository {
   ExpenseRepositoryImpl(this._db) : _gamaeyaRepo = GamaeyaRepositoryImpl(_db);
@@ -73,6 +74,7 @@ class ExpenseRepositoryImpl implements ExpenseRepository {
     final cat = row.readTableOrNull(_db.categories);
     final gamaeyaPayment = row.readTableOrNull(_db.gamaeyaPayments);
     final gamaeyaPayout = row.readTableOrNull(_db.gamaeyas);
+    final gamaeyaRefund = row.readTableOrNull(_db.gamaeyaRefunds);
     return TransactionItem(
       id: tx.id,
       amount: tx.amount,
@@ -87,6 +89,7 @@ class ExpenseRepositoryImpl implements ExpenseRepository {
       category: cat == null ? null : _mapCategoryRow(cat),
       isGamaeyaLinked: gamaeyaPayment != null,
       isGamaeyaPayoutLinked: gamaeyaPayout != null,
+      isGamaeyaRefundLinked: gamaeyaRefund != null,
     );
   }
 
@@ -119,6 +122,22 @@ class ExpenseRepositoryImpl implements ExpenseRepository {
       ..orderBy([OrderingTerm.desc(totalAmountExp)]);
   }
 
+  Future<int> _getGamaeyaRefundsForRange(DateTime start, DateTime end) async {
+    final row = await _db.customSelect(
+      'SELECT COALESCE(SUM(t.amount), 0) AS total '
+      'FROM transactions t '
+      'INNER JOIN gamaeya_refunds r ON r.transaction_id = t.id '
+      'WHERE t.kind = ?1 AND t.source != ?2 AND t.created_at >= ?3 AND t.created_at < ?4',
+      variables: [
+        Variable<String>('income'),
+        Variable<String>('debt'),
+        Variable<DateTime>(start),
+        Variable<DateTime>(end),
+      ],
+    ).getSingle();
+    return row.read<int>('total');
+  }
+
   @override
   Future<List<CategoryTotal>> getTotalsPerCategoryPerMonth(String yearMonth) async {
     final totalAmountExp = _db.transactions.amount.sum();
@@ -126,10 +145,29 @@ class ExpenseRepositoryImpl implements ExpenseRepository {
     final query = _monthCategoryTotalsQuery(yearMonth, totalAmountExp, countExp);
     final rows = await query.get();
     final results = _mapCategoryTotalRows(rows, totalAmountExp, countExp);
+    final (start, end) = _getMonthRange(yearMonth);
+
+    final gamaeyaIndex =
+        results.indexWhere((item) => item.category.name.trim() == 'جمعيات');
+    if (gamaeyaIndex >= 0) {
+      final refundsPiastres = await _getGamaeyaRefundsForRange(start, end);
+      final current = results[gamaeyaIndex];
+      final applied = GamaeyaMonthNettingHelper.computeAppliedRefundPiastres(
+        gamaeyaInstallmentsPiastres: current.totalAmount,
+        gamaeyaRefundsPiastres: refundsPiastres,
+      );
+      if (applied > 0) {
+        results[gamaeyaIndex] = CategoryTotal(
+          category: current.category,
+          totalAmount: current.totalAmount - applied,
+          transactionCount: current.transactionCount,
+        );
+      }
+    }
+
     results.retainWhere((item) => item.totalAmount > 0 && item.transactionCount > 0);
 
     // Goal savings as virtual category "تحويش" with goal's icon (shown only if net saved > 0)
-    final (start, end) = _getMonthRange(yearMonth);
     final savingsQuery = _db.select(_db.goalSavings).join([
       innerJoin(_db.goals, _db.goals.id.equalsExp(_db.goalSavings.goalId)),
     ])
@@ -189,7 +227,13 @@ class ExpenseRepositoryImpl implements ExpenseRepository {
     return _db
         .customSelect(
           'SELECT 1',
-          readsFrom: {_db.transactions, _db.categories, _db.goalSavings, _db.goals},
+          readsFrom: {
+            _db.transactions,
+            _db.categories,
+            _db.goalSavings,
+            _db.goals,
+            _db.gamaeyaRefunds,
+          },
         )
         .watch()
         .asyncMap((_) => getTotalsPerCategoryPerMonth(yearMonth));
@@ -326,6 +370,10 @@ class ExpenseRepositoryImpl implements ExpenseRepository {
         _db.gamaeyas,
         _db.gamaeyas.payoutTransactionId.equalsExp(_db.transactions.id),
       ),
+      leftOuterJoin(
+        _db.gamaeyaRefunds,
+        _db.gamaeyaRefunds.transactionId.equalsExp(_db.transactions.id),
+      ),
     ])
       ..where(_db.transactions.kind.equals('expense'))
       ..where(_db.transactions.source.equals('debt').not())
@@ -423,6 +471,10 @@ class ExpenseRepositoryImpl implements ExpenseRepository {
       leftOuterJoin(
         _db.gamaeyas,
         _db.gamaeyas.payoutTransactionId.equalsExp(_db.transactions.id),
+      ),
+      leftOuterJoin(
+        _db.gamaeyaRefunds,
+        _db.gamaeyaRefunds.transactionId.equalsExp(_db.transactions.id),
       ),
     ])
       ..where(_db.transactions.kind.equals('expense'))
@@ -594,6 +646,10 @@ class ExpenseRepositoryImpl implements ExpenseRepository {
         _db.gamaeyas,
         _db.gamaeyas.payoutTransactionId.equalsExp(_db.transactions.id),
       ),
+      leftOuterJoin(
+        _db.gamaeyaRefunds,
+        _db.gamaeyaRefunds.transactionId.equalsExp(_db.transactions.id),
+      ),
     ])
       ..where(_db.transactions.source.equals('debt').not())
       ..where(
@@ -726,6 +782,10 @@ class ExpenseRepositoryImpl implements ExpenseRepository {
       leftOuterJoin(
         _db.gamaeyas,
         _db.gamaeyas.payoutTransactionId.equalsExp(_db.transactions.id),
+      ),
+      leftOuterJoin(
+        _db.gamaeyaRefunds,
+        _db.gamaeyaRefunds.transactionId.equalsExp(_db.transactions.id),
       ),
     ])
       ..where(_db.transactions.source.equals('debt').not())
@@ -894,6 +954,7 @@ class ExpenseRepositoryImpl implements ExpenseRepository {
             _db.debtPayments,
             _db.gamaeyaPayments,
             _db.gamaeyas,
+            _db.gamaeyaRefunds,
           },
         )
         .watch()
@@ -1016,6 +1077,10 @@ class ExpenseRepositoryImpl implements ExpenseRepository {
         _db.gamaeyas,
         _db.gamaeyas.payoutTransactionId.equalsExp(_db.transactions.id),
       ),
+      leftOuterJoin(
+        _db.gamaeyaRefunds,
+        _db.gamaeyaRefunds.transactionId.equalsExp(_db.transactions.id),
+      ),
     ])
       ..where(_db.transactions.source.equals('debt').not())
       ..where(
@@ -1084,6 +1149,10 @@ class ExpenseRepositoryImpl implements ExpenseRepository {
         _db.gamaeyas,
         _db.gamaeyas.payoutTransactionId.equalsExp(_db.transactions.id),
       ),
+      leftOuterJoin(
+        _db.gamaeyaRefunds,
+        _db.gamaeyaRefunds.transactionId.equalsExp(_db.transactions.id),
+      ),
     ])
       ..where(_db.transactions.source.equals('debt').not())
       ..where(
@@ -1119,7 +1188,9 @@ class ExpenseRepositoryImpl implements ExpenseRepository {
       '(SELECT SUM(p.amount) FROM debt_payments p INNER JOIN debts d ON d.id = p.debt_id WHERE d.direction = ?7 AND p.paid_at >= ?3 AND p.paid_at < ?4) AS repaid_by_me, '
       '(SELECT SUM(p.amount) FROM debt_payments p INNER JOIN debts d ON d.id = p.debt_id WHERE d.direction = ?8 AND p.paid_at >= ?3 AND p.paid_at < ?4) AS received_back, '
       '(SELECT COUNT(*) FROM debts WHERE created_at >= ?3 AND created_at < ?4) AS debt_creations_count, '
-      '(SELECT COUNT(*) FROM debt_payments WHERE paid_at >= ?3 AND paid_at < ?4) AS debt_payments_count',
+      '(SELECT COUNT(*) FROM debt_payments WHERE paid_at >= ?3 AND paid_at < ?4) AS debt_payments_count, '
+      '(SELECT COALESCE(SUM(t.amount), 0) FROM transactions t INNER JOIN categories c ON c.id = t.category_id WHERE t.kind = ?5 AND t.source != ?6 AND c.name = ?9 AND t.created_at >= ?3 AND t.created_at < ?4) AS gamaeya_installments, '
+      '(SELECT COALESCE(SUM(t.amount), 0) FROM transactions t INNER JOIN gamaeya_refunds r ON r.transaction_id = t.id WHERE t.kind = ?2 AND t.source != ?6 AND t.created_at >= ?3 AND t.created_at < ?4) AS gamaeya_refunds',
       variables: [
         Variable<String>(yearMonth),
         Variable<String>('income'),
@@ -1129,21 +1200,34 @@ class ExpenseRepositoryImpl implements ExpenseRepository {
         Variable<String>('debt'),
         Variable<String>('owe'),
         Variable<String>('owed'),
+        Variable<String>('جمعيات'),
       ],
       readsFrom: {
         _db.transactions,
+        _db.categories,
         _db.monthBudgets,
         _db.goalSavings,
         _db.debts,
         _db.debtPayments,
+        _db.gamaeyaRefunds,
       },
     );
   }
 
   MonthRemaining _mapRemainingRow(String yearMonth, QueryRow row) {
     final int budget = row.read<int?>('budget') ?? 0;
-    final int income = row.read<int?>('income') ?? 0;
-    final int expenses = row.read<int?>('expenses') ?? 0;
+    final int rawIncome = row.read<int?>('income') ?? 0;
+    final int rawExpenses = row.read<int?>('expenses') ?? 0;
+    final int gamaeyaInstallments = row.read<int?>('gamaeya_installments') ?? 0;
+    final int gamaeyaRefunds = row.read<int?>('gamaeya_refunds') ?? 0;
+    final netted = GamaeyaMonthNettingHelper.applyMonthlyNetting(
+      spentPiastres: rawExpenses,
+      incomePiastres: rawIncome,
+      gamaeyaInstallmentsPiastres: gamaeyaInstallments,
+      gamaeyaRefundsPiastres: gamaeyaRefunds,
+    );
+    final int income = netted.netIncome;
+    final int expenses = netted.netSpent;
     final int goalSavings = row.read<int?>('goal_savings') ?? 0;
     final int borrowed = row.read<int?>('borrowed') ?? 0;
     final int lent = row.read<int?>('lent') ?? 0;
@@ -1189,34 +1273,24 @@ class ExpenseRepositoryImpl implements ExpenseRepository {
     required int categoryId,
     required String yearMonth,
   }) {
-    if (categoryId < 0 || categoryId == CategoryItem.virtualSavings.id) {
-      return _db
-          .customSelect(
-            'SELECT 1',
-            readsFrom: {_db.goalSavings, _db.goals},
-          )
-          .watch()
-          .asyncMap((_) async {
-            final totals = await getTotalsPerCategoryPerMonth(yearMonth);
-            final match = totals.where((c) => c.category.id == categoryId).firstOrNull;
-            return match?.totalAmount ?? 0;
-          });
-    }
-    final (start, end) = _getMonthRange(yearMonth);
     return _db
         .customSelect(
-          'SELECT COALESCE(SUM(amount), 0) AS total FROM transactions WHERE kind = ?1 AND source != ?5 AND category_id = ?2 AND created_at >= ?3 AND created_at < ?4',
-          variables: [
-            Variable<String>('expense'),
-            Variable<int>(categoryId),
-            Variable<DateTime>(start),
-            Variable<DateTime>(end),
-            Variable<String>('debt'),
-          ],
-          readsFrom: {_db.transactions},
+          'SELECT 1',
+          readsFrom: {
+            _db.transactions,
+            _db.categories,
+            _db.goalSavings,
+            _db.goals,
+            _db.gamaeyaRefunds,
+          },
         )
-        .watchSingle()
-        .map((row) => row.read<int>('total'));
+        .watch()
+        .asyncMap((_) async {
+          final totals = await getTotalsPerCategoryPerMonth(yearMonth);
+          final match =
+              totals.where((c) => c.category.id == categoryId).firstOrNull;
+          return match?.totalAmount ?? 0;
+        });
   }
 
   @override
@@ -1375,10 +1449,19 @@ class ExpenseRepositoryImpl implements ExpenseRepository {
       throw GamaeyaLockedExpenseException();
     }
 
+    final linkedRefund = await (_db.select(_db.gamaeyaRefunds)
+          ..where((r) => r.transactionId.equals(id))
+          ..limit(1))
+        .getSingleOrNull();
+    if (linkedRefund != null) {
+      throw GamaeyaLockedExpenseException();
+    }
+
     final existingTx = await (_db.select(_db.transactions)..where((tbl) => tbl.id.equals(id))).getSingleOrNull();
     if (existingTx != null &&
         existingTx.kind == 'income' &&
-        existingTx.description.startsWith('قبض جمعية ')) {
+        (existingTx.description.startsWith('قبض جمعية ') ||
+            existingTx.description.startsWith('استرجاع جمعية '))) {
       throw GamaeyaLockedExpenseException();
     }
     if (existingTx != null &&
@@ -1432,10 +1515,18 @@ class ExpenseRepositoryImpl implements ExpenseRepository {
     if (linkedPayout != null) {
       throw GamaeyaLockedExpenseException();
     }
+    final linkedRefund = await (_db.select(_db.gamaeyaRefunds)
+          ..where((r) => r.transactionId.equals(id))
+          ..limit(1))
+        .getSingleOrNull();
+    if (linkedRefund != null) {
+      throw GamaeyaLockedExpenseException();
+    }
     final existingTx = await (_db.select(_db.transactions)..where((tbl) => tbl.id.equals(id))).getSingleOrNull();
     if (existingTx != null &&
         existingTx.kind == 'income' &&
-        existingTx.description.startsWith('قبض جمعية ')) {
+        (existingTx.description.startsWith('قبض جمعية ') ||
+            existingTx.description.startsWith('استرجاع جمعية '))) {
       throw GamaeyaLockedExpenseException();
     }
     if (existingTx != null &&

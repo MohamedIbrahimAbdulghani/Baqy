@@ -596,7 +596,7 @@ void main() {
       );
 
       final snapshot = await backupRepo.exportSnapshot(db);
-      expect(snapshot.schemaVersion, equals(13));
+      expect(snapshot.schemaVersion, equals(db.schemaVersion));
       expect(snapshot.tables['expected_income_receipt_parts']!.length, equals(1));
 
       await db.clearAllData();

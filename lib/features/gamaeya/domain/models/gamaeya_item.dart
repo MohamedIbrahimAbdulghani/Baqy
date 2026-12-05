@@ -11,6 +11,7 @@ class GamaeyaItem {
     required this.payoutAmount,
     required this.createdAt,
     this.paidCount = 0,
+    this.totalRefundedAmount = 0.0,
     this.payoutTransactionId,
     this.hasReceivedPayout = false,
     this.cancelledAt,
@@ -27,6 +28,7 @@ class GamaeyaItem {
   final double payoutAmount;
   final DateTime createdAt;
   final int paidCount;
+  final double totalRefundedAmount;
   final int? payoutTransactionId;
   final bool hasReceivedPayout;
   final DateTime? cancelledAt;
@@ -52,6 +54,22 @@ class GamaeyaItem {
   bool get canCancel => !isCancelled && !hasReceivedPayout;
 
   bool get canDelete => paidCount == 0 && !hasReceivedPayout;
+
+  double get totalPaidAmount => paidCount * monthlyAmount;
+
+  int get totalPaidPiastres => paidCount * (monthlyAmount * 100).round();
+
+  int get totalRefundedPiastres => (totalRefundedAmount * 100).round();
+
+  int get refundableRemainingPiastres {
+    final diff = totalPaidPiastres - totalRefundedPiastres;
+    return diff > 0 ? diff : 0;
+  }
+
+  double get refundableRemaining => refundableRemainingPiastres / 100.0;
+
+  bool get hasRefundableRemaining =>
+      isCancelled && !hasReceivedPayout && refundableRemainingPiastres > 0;
 
   double get progress {
     if (totalMonths <= 0) return 0.0;
@@ -119,6 +137,7 @@ class GamaeyaItem {
     double? payoutAmount,
     DateTime? createdAt,
     int? paidCount,
+    double? totalRefundedAmount,
     int? payoutTransactionId,
     bool? hasReceivedPayout,
     DateTime? cancelledAt,
@@ -135,6 +154,7 @@ class GamaeyaItem {
       payoutAmount: payoutAmount ?? this.payoutAmount,
       createdAt: createdAt ?? this.createdAt,
       paidCount: paidCount ?? this.paidCount,
+      totalRefundedAmount: totalRefundedAmount ?? this.totalRefundedAmount,
       payoutTransactionId: payoutTransactionId ?? this.payoutTransactionId,
       hasReceivedPayout: hasReceivedPayout ?? this.hasReceivedPayout,
       cancelledAt: cancelledAt ?? this.cancelledAt,

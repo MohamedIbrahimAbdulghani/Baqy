@@ -33,6 +33,7 @@ import 'package:baqy/features/expenses/domain/usecases/add_expense_usecase.dart'
 import 'package:baqy/features/expenses/domain/usecases/build_month_export_data_usecase.dart';
 import 'package:baqy/features/expenses/domain/usecases/get_month_remaining_usecase.dart';
 import 'package:baqy/features/expenses/presentation/providers/expense_providers.dart';
+import 'package:baqy/features/gamaeya/presentation/utils/gamaeya_format_helper.dart';
 import 'package:baqy/features/expenses/presentation/screens/add_expense_screen.dart';
 import 'package:baqy/features/expenses/presentation/widgets/transaction_actions_sheet.dart';
 import 'package:baqy/features/home/presentation/controllers/budget_monitor_controller.dart';
@@ -390,7 +391,7 @@ void main() {
         );
         expect(await gamaeyaRepo.getGamaeyaById(paidGamaeyaId), isNotNull);
 
-        // Case B: Zero payments (even if payout income transaction was recorded) -> deletes gamaeya, keeps transactions
+        // Case B: Zero payments -> deletes gamaeya, keeps existing transactions
         final zeroPaymentsId = await gamaeyaRepo.addGamaeya(
           name: 'جمعية فاضية',
           monthlyAmount: 500,
@@ -398,10 +399,6 @@ void main() {
           payoutTurn: 1,
           startDate: DateTime.utc(2026, 12, 1),
           payoutAmount: 2000,
-        );
-        await gamaeyaRepo.receivePayout(
-          gamaeyaId: zeroPaymentsId,
-          receivedAt: DateTime.utc(2026, 12, 5),
         );
 
         final txCountBefore = (await db.select(db.transactions).get()).length;
@@ -1362,11 +1359,14 @@ void main() {
           throwsA(isA<GamaeyaPayoutNotDueYetException>()),
         );
 
-        // Feb 2027 (turn 3) -> succeeds
+        // Feb 2027 (turn 3) -> succeeds once due installments (1..3) are paid
         final febRepo = GamaeyaRepositoryImpl(
           db,
           clock: () => DateTime.utc(2027, 2, 1),
         );
+        await febRepo.payInstallment(gamaeyaId: gamaeyaId, monthNumber: 1);
+        await febRepo.payInstallment(gamaeyaId: gamaeyaId, monthNumber: 2);
+        await febRepo.payInstallment(gamaeyaId: gamaeyaId, monthNumber: 3);
         final payoutTxId = await febRepo.receivePayout(gamaeyaId: gamaeyaId);
         expect(payoutTxId, greaterThan(0));
       },
@@ -1900,6 +1900,11 @@ void main() {
           startDate: DateTime.utc(now.year, now.month, 1),
           payoutAmount: 3000,
         );
+        await gamaeyaRepo.payInstallment(
+          gamaeyaId: gamaeyaId,
+          monthNumber: 1,
+          paidAt: DateTime.utc(now.year, now.month, 2, 10),
+        );
         await gamaeyaRepo.receivePayout(
           gamaeyaId: gamaeyaId,
           receivedAt: DateTime.utc(now.year, now.month, 3, 10),
@@ -1949,7 +1954,7 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.byIcon(Icons.eco_outlined), findsOneWidget);
-        expect(find.byIcon(Icons.groups_rounded), findsOneWidget);
+        expect(find.byIcon(Icons.groups_rounded), findsNWidgets(2));
         expect(find.byIcon(Icons.restaurant_rounded), findsNothing);
 
         await tester.pumpWidget(const SizedBox.shrink());
@@ -1994,15 +1999,20 @@ void main() {
           startDate: DateTime.utc(now.year, now.month, 1),
           payoutAmount: 3000,
         );
+        await gamaeyaRepo.payInstallment(
+          gamaeyaId: gamaeyaId,
+          monthNumber: 1,
+          paidAt: now,
+        );
         final payoutTxId = await gamaeyaRepo.receivePayout(
           gamaeyaId: gamaeyaId,
           receivedAt: now,
         );
 
-        // Payout counts as normal income in remaining
+        // Payout counts as normal income in remaining (3000 - 1000 installment + 1000 budget)
         final remaining = await expenseRepo.getRemainingOfMonth(ym);
         expect(remaining.income, equals(300000));
-        expect(remaining.remaining, equals(400000));
+        expect(remaining.remaining, equals(300000));
 
         // Repository rejects update & delete
         final foodCat = await expenseRepo.getCategoryByName('أكل');
@@ -2122,6 +2132,7 @@ void main() {
           payoutAmount: 4000,
         );
 
+        await repo.payInstallment(gamaeyaId: g1, monthNumber: 1, paidAt: now);
         final txId1 = await repo.receivePayout(gamaeyaId: g1, receivedAt: now);
 
         final item1 = await repo.getGamaeyaById(g1);
@@ -2134,6 +2145,7 @@ void main() {
         expect(item2.payoutTransactionId, isNull);
 
         // g2 can receive its own payout independently
+        await repo.payInstallment(gamaeyaId: g2, monthNumber: 1, paidAt: now);
         final txId2 = await repo.receivePayout(gamaeyaId: g2, receivedAt: now);
         expect(txId2, isNot(equals(txId1)));
         expect((await repo.getGamaeyaById(g2))!.hasReceivedPayout, isTrue);
@@ -2154,6 +2166,7 @@ void main() {
           startDate: DateTime.utc(2026, 12, 1),
           payoutAmount: 3000,
         );
+        await innerRepo.payInstallment(gamaeyaId: gamaeyaId, monthNumber: 1);
 
         final delayedRepo = _DelayedPayoutGamaeyaRepository(
           db,
@@ -2289,6 +2302,8 @@ void main() {
         expect(find.textContaining('هيفضل زي ما هو'), findsOneWidget);
 
         await tester.tap(find.text('تأكيد الإلغاء'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('لسه ما رجّعش'));
         await tester.pump();
         await tester.pump(const Duration(seconds: 3));
         await tester.pumpAndSettle();
@@ -3024,12 +3039,16 @@ void main() {
         container.dispose();
         await tester.pump(const Duration(milliseconds: 50));
 
-        // At 2026-12-31 22:00Z == 2027-01-01 00:00 Cairo -> succeeds
+        // At 2026-12-31 22:00Z == 2027-01-01 00:00 Cairo -> succeeds once due installments are paid
         final janRepo = GamaeyaRepositoryImpl(
           db,
           clock: () => DateTime.utc(2026, 12, 31, 22, 0),
           notificationService: fakeNotif,
         );
+        await janRepo.payInstallment(gamaeyaId: gamaeyaId, monthNumber: 1);
+        await janRepo.payInstallment(gamaeyaId: gamaeyaId, monthNumber: 2);
+        await janRepo.payInstallment(gamaeyaId: gamaeyaId, monthNumber: 3);
+        await janRepo.payInstallment(gamaeyaId: gamaeyaId, monthNumber: 4);
         final txId = await janRepo.receivePayout(gamaeyaId: gamaeyaId);
         expect(txId, greaterThan(0));
       },
@@ -3253,6 +3272,569 @@ void main() {
         await tester.pumpWidget(const SizedBox.shrink());
         container.dispose();
         await tester.pump(const Duration(milliseconds: 50));
+      },
+    );
+
+    test(
+      '45. Payout is rejected at repository level while any due installment is unpaid',
+      () async {
+        final janClock = DateTime.utc(2027, 1, 15, 12, 0);
+        final clockedRepo = GamaeyaRepositoryImpl(
+          db,
+          clock: () => janClock,
+          notificationService: fakeNotif,
+        );
+        final gamaeyaId = await clockedRepo.addGamaeya(
+          name: 'جمعية دفع قبل القبض',
+          monthlyAmount: 1000,
+          totalMonths: 4,
+          payoutTurn: 2, // Dec 2026 (1), Jan 2027 (2)
+          startDate: DateTime.utc(2026, 12, 1),
+          payoutAmount: 4000,
+        );
+
+        // 2 due installments unpaid -> rejected
+        await expectLater(
+          () => clockedRepo.receivePayout(gamaeyaId: gamaeyaId),
+          throwsA(
+            isA<GamaeyaUnpaidInstallmentsBeforePayoutException>()
+                .having((e) => e.unpaidCount, 'unpaidCount', 2),
+          ),
+        );
+
+        // Pay month 1 -> 1 due installment still unpaid -> still rejected
+        await clockedRepo.payInstallment(gamaeyaId: gamaeyaId, monthNumber: 1);
+        await expectLater(
+          () => clockedRepo.receivePayout(gamaeyaId: gamaeyaId),
+          throwsA(
+            isA<GamaeyaUnpaidInstallmentsBeforePayoutException>()
+                .having((e) => e.unpaidCount, 'unpaidCount', 1),
+          ),
+        );
+
+        // Pay month 2 -> all due installments paid -> payout succeeds
+        await clockedRepo.payInstallment(gamaeyaId: gamaeyaId, monthNumber: 2);
+        final txId = await clockedRepo.receivePayout(gamaeyaId: gamaeyaId);
+        expect(txId, greaterThan(0));
+      },
+    );
+
+    testWidgets(
+      '46. Tapping payout with 1 due unpaid installment shows dialog, pays installment, deducts balance, and requires tapping payout again',
+      (tester) async {
+        final decClock = DateTime.utc(2026, 12, 10, 12, 0);
+        final clockedRepo = GamaeyaRepositoryImpl(
+          db,
+          clock: () => decClock,
+          notificationService: fakeNotif,
+        );
+        await expenseRepo.setMonthBudget(yearMonth: '2026-12', amount: 500000);
+        final gamaeyaId = await clockedRepo.addGamaeya(
+          name: 'جمعية القسط الأول',
+          monthlyAmount: 1000,
+          totalMonths: 3,
+          payoutTurn: 1,
+          startDate: DateTime.utc(2026, 12, 1),
+          payoutAmount: 3000,
+        );
+
+        final container = ProviderContainer(
+          overrides: [
+            appDatabaseProvider.overrideWithValue(db),
+            gamaeyaClockProvider.overrideWithValue(() => decClock),
+            gamaeyaRepositoryProvider.overrideWithValue(clockedRepo),
+          ],
+        );
+
+        await tester.pumpWidget(
+          _buildTestApp(
+            container: container,
+            child: GamaeyaDetailsScreen(gamaeyaId: gamaeyaId),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('قبضت الجمعية'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('لازم تدفع القسط الشهري الأول'), findsOneWidget);
+        await tester.tap(find.text('دفعت القسط').last);
+        await tester.pumpAndSettle();
+
+        // Installment recorded and balance deducted, payout NOT auto-recorded
+        final remAfterPay = await expenseRepo.getRemainingOfMonth('2026-12');
+        expect(remAfterPay.expenses, equals(100000));
+        expect(remAfterPay.remaining, equals(400000));
+        expect((await clockedRepo.getGamaeyaById(gamaeyaId))!.hasReceivedPayout, isFalse);
+
+        // User taps payout again -> now confirmation opens and payout succeeds
+        await tester.tap(find.text('قبضت الجمعية'));
+        await tester.pumpAndSettle();
+        expect(find.text('تأكيد قبض الجمعية'), findsOneWidget);
+        await tester.tap(find.text('تأكيد القبض'));
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 3));
+        await tester.pumpAndSettle();
+
+        expect((await clockedRepo.getGamaeyaById(gamaeyaId))!.hasReceivedPayout, isTrue);
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        container.dispose();
+        await tester.pump(const Duration(milliseconds: 50));
+      },
+    );
+
+    testWidgets(
+      '47. Several unpaid due installments are paid one by one through the dialog before payout',
+      (tester) async {
+        final janClock = DateTime.utc(2027, 1, 10, 12, 0);
+        final clockedRepo = GamaeyaRepositoryImpl(
+          db,
+          clock: () => janClock,
+          notificationService: fakeNotif,
+        );
+        await expenseRepo.setMonthBudget(yearMonth: '2027-01', amount: 500000);
+        final gamaeyaId = await clockedRepo.addGamaeya(
+          name: 'جمعية قسطين',
+          monthlyAmount: 1000,
+          totalMonths: 4,
+          payoutTurn: 2,
+          startDate: DateTime.utc(2026, 12, 1),
+          payoutAmount: 4000,
+        );
+
+        final container = ProviderContainer(
+          overrides: [
+            appDatabaseProvider.overrideWithValue(db),
+            gamaeyaClockProvider.overrideWithValue(() => janClock),
+            gamaeyaRepositoryProvider.overrideWithValue(clockedRepo),
+          ],
+        );
+
+        await tester.pumpWidget(
+          _buildTestApp(
+            container: container,
+            child: GamaeyaDetailsScreen(gamaeyaId: gamaeyaId),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('قبضت الجمعية'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('لسه عليك ٢ قسط، ادفعهم الأول'), findsOneWidget);
+        await tester.tap(find.text('دفعت القسط').last);
+        await tester.pumpAndSettle();
+
+        // Re-checks and asks for the remaining 1 installment
+        expect(find.text('لازم تدفع القسط الشهري الأول'), findsOneWidget);
+        await tester.tap(find.text('دفعت القسط').last);
+        await tester.pumpAndSettle();
+
+        // Both due installments paid, payout still not auto-recorded
+        final payments = await clockedRepo.getPaymentsForGamaeya(gamaeyaId);
+        expect(payments.map((p) => p.monthNumber).toList(), equals([1, 2]));
+        expect((await clockedRepo.getGamaeyaById(gamaeyaId))!.hasReceivedPayout, isFalse);
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        container.dispose();
+        await tester.pump(const Duration(milliseconds: 50));
+      },
+    );
+
+    test(
+      '48. Concurrent double calls cannot record two payouts or two installments for the same month',
+      () async {
+        final decClock = DateTime.utc(2026, 12, 10, 12, 0);
+        final clockedRepo = GamaeyaRepositoryImpl(
+          db,
+          clock: () => decClock,
+          notificationService: fakeNotif,
+        );
+        final gamaeyaId = await clockedRepo.addGamaeya(
+          name: 'جمعية التزامن',
+          monthlyAmount: 1000,
+          totalMonths: 3,
+          payoutTurn: 1,
+          startDate: DateTime.utc(2026, 12, 1),
+          payoutAmount: 3000,
+        );
+
+        final payResults = await Future.wait([
+          clockedRepo.payInstallment(gamaeyaId: gamaeyaId, monthNumber: 1)
+              .then<Object>((v) => v, onError: (e) => e),
+          clockedRepo.payInstallment(gamaeyaId: gamaeyaId, monthNumber: 1)
+              .then<Object>((v) => v, onError: (e) => e),
+        ]);
+        expect(payResults.whereType<int>().length, equals(1));
+        expect(payResults.whereType<DuplicateGamaeyaPaymentException>().length, equals(1));
+
+        final payoutResults = await Future.wait([
+          clockedRepo.receivePayout(gamaeyaId: gamaeyaId)
+              .then<Object>((v) => v, onError: (e) => e),
+          clockedRepo.receivePayout(gamaeyaId: gamaeyaId)
+              .then<Object>((v) => v, onError: (e) => e),
+        ]);
+        expect(payoutResults.whereType<int>().length, equals(1));
+        expect(
+          payoutResults.whereType<GamaeyaPayoutAlreadyReceivedException>().length,
+          equals(1),
+        );
+      },
+    );
+
+    test(
+      '49. Month details lists installment expense first then payout income with exact net',
+      () async {
+        final decClock = DateTime.utc(2026, 12, 10, 12, 0);
+        final clockedRepo = GamaeyaRepositoryImpl(
+          db,
+          clock: () => decClock,
+          notificationService: fakeNotif,
+        );
+        await expenseRepo.setMonthBudget(yearMonth: '2026-12', amount: 100000);
+        final gamaeyaId = await clockedRepo.addGamaeya(
+          name: 'جمعية الشهر',
+          monthlyAmount: 1000,
+          totalMonths: 3,
+          payoutTurn: 1,
+          startDate: DateTime.utc(2026, 12, 1),
+          payoutAmount: 3000,
+        );
+
+        await clockedRepo.payInstallment(
+          gamaeyaId: gamaeyaId,
+          monthNumber: 1,
+          paidAt: DateTime.utc(2026, 12, 5, 10, 0),
+        );
+        await clockedRepo.receivePayout(
+          gamaeyaId: gamaeyaId,
+          receivedAt: DateTime.utc(2026, 12, 15, 10, 0),
+        );
+
+        final monthTxs = await expenseRepo.getAllTransactionsForMonth('2026-12');
+        expect(monthTxs.length, equals(2));
+        expect(monthTxs[0].kind, equals('expense'));
+        expect(monthTxs[0].description, contains('قسط جمعية جمعية الشهر'));
+        expect(monthTxs[0].amount, equals(100000));
+        expect(monthTxs[1].kind, equals('income'));
+        expect(monthTxs[1].description, equals('قبض جمعية جمعية الشهر'));
+        expect(monthTxs[1].amount, equals(300000));
+
+        final remaining = await expenseRepo.getRemainingOfMonth('2026-12');
+        expect(remaining.income, equals(300000));
+        expect(remaining.expenses, equals(100000));
+        expect(remaining.remaining, equals(300000)); // 1000 budget + 3000 payout - 1000 installment
+      },
+    );
+
+    test(
+      '50. Full refund at cancel records one income = total paid, cancels in one transaction, raises balance, and locks refund row',
+      () async {
+        final decClock = DateTime.utc(2026, 12, 15, 12, 0);
+        final clockedRepo = GamaeyaRepositoryImpl(
+          db,
+          clock: () => decClock,
+          notificationService: fakeNotif,
+        );
+        await expenseRepo.setMonthBudget(yearMonth: '2026-12', amount: 500000);
+        final gamaeyaId = await clockedRepo.addGamaeya(
+          name: 'جمعية الاسترجاع الكامل',
+          monthlyAmount: 1000,
+          totalMonths: 4,
+          payoutTurn: 3,
+          startDate: DateTime.utc(2026, 11, 1),
+          payoutAmount: 4000,
+        );
+        await clockedRepo.payInstallment(
+          gamaeyaId: gamaeyaId,
+          monthNumber: 1,
+          paidAt: DateTime.utc(2026, 11, 5),
+        );
+        await clockedRepo.payInstallment(
+          gamaeyaId: gamaeyaId,
+          monthNumber: 2,
+          paidAt: DateTime.utc(2026, 12, 5),
+        );
+
+        final wasDeleted = await clockedRepo.cancelGamaeya(
+          gamaeyaId,
+          refundAmountInPiastres: 200000,
+          refundedAt: DateTime.utc(2026, 12, 15),
+        );
+        expect(wasDeleted, isFalse);
+
+        final item = await clockedRepo.getGamaeyaById(gamaeyaId);
+        expect(item!.isCancelled, isTrue);
+        expect(item.totalPaidAmount, equals(2000.0));
+        expect(item.totalRefundedAmount, equals(2000.0));
+        expect(item.hasRefundableRemaining, isFalse);
+
+        // Installment expenses untouched; remaining rises by exact 2000 refund
+        final remaining = await expenseRepo.getRemainingOfMonth('2026-12');
+        expect(remaining.expenses, equals(100000));
+        expect(remaining.income, equals(200000));
+        expect(remaining.remaining, equals(600000));
+
+        // Refund row is locked from expense edit/delete
+        final monthTxs = await expenseRepo.getAllTransactionsForMonth('2026-12');
+        final refundTx = monthTxs.firstWhere(
+          (t) => t.description == 'استرجاع جمعية جمعية الاسترجاع الكامل',
+        );
+        expect(refundTx.isGamaeyaRefund, isTrue);
+        expect(refundTx.isLockedFromExpenses, isTrue);
+        await expectLater(
+          () => expenseRepo.deleteTransaction(refundTx.id),
+          throwsA(isA<GamaeyaLockedExpenseException>()),
+        );
+      },
+    );
+
+    testWidgets(
+      '51. Partial refund at cancel then later refund of remainder updates card text and hides button when Y == X',
+      (tester) async {
+        final decClock = DateTime.utc(2026, 12, 15, 12, 0);
+        final clockedRepo = GamaeyaRepositoryImpl(
+          db,
+          clock: () => decClock,
+          notificationService: fakeNotif,
+        );
+        await expenseRepo.setMonthBudget(yearMonth: '2026-12', amount: 500000);
+        final gamaeyaId = await clockedRepo.addGamaeya(
+          name: 'جمعية جزئي',
+          monthlyAmount: 1000,
+          totalMonths: 4,
+          payoutTurn: 3,
+          startDate: DateTime.utc(2026, 11, 1),
+          payoutAmount: 4000,
+        );
+        await clockedRepo.payInstallment(
+          gamaeyaId: gamaeyaId,
+          monthNumber: 1,
+          paidAt: DateTime.utc(2026, 11, 5),
+        );
+        await clockedRepo.payInstallment(
+          gamaeyaId: gamaeyaId,
+          monthNumber: 2,
+          paidAt: DateTime.utc(2026, 12, 5),
+        );
+
+        await clockedRepo.cancelGamaeya(
+          gamaeyaId,
+          refundAmountInPiastres: 50000,
+          refundedAt: DateTime.utc(2026, 12, 15),
+        );
+
+        final container = ProviderContainer(
+          overrides: [
+            appDatabaseProvider.overrideWithValue(db),
+            gamaeyaClockProvider.overrideWithValue(() => decClock),
+            gamaeyaRepositoryProvider.overrideWithValue(clockedRepo),
+          ],
+        );
+
+        await tester.pumpWidget(
+          _buildTestApp(
+            container: container,
+            child: GamaeyaDetailsScreen(gamaeyaId: gamaeyaId),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final paid2000 = GamaeyaFormatHelper.formatAmount(2000, isArabic: true);
+        final refunded500 = GamaeyaFormatHelper.formatAmount(500, isArabic: true);
+        expect(find.text('ملغاة · دفعت $paid2000 · رجع $refunded500'), findsOneWidget);
+        expect(find.text('صاحب الجمعية رجّع فلوسي'), findsOneWidget);
+
+        await tester.tap(find.text('صاحب الجمعية رجّع فلوسي'));
+        await tester.pumpAndSettle();
+
+        // Pre-filled with remainder 1,500 -> tap حفظ
+        await tester.tap(find.text('حفظ'));
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 3));
+        await tester.pumpAndSettle();
+
+        expect(find.text('ملغاة · دفعت $paid2000 · رجع $paid2000'), findsOneWidget);
+        expect(find.text('صاحب الجمعية رجّع فلوسي'), findsNothing);
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        container.dispose();
+        await tester.pump(const Duration(milliseconds: 50));
+      },
+    );
+
+    test(
+      '52. Refund above refundable remainder is rejected and two quick saves cannot exceed it',
+      () async {
+        final decClock = DateTime.utc(2026, 12, 15, 12, 0);
+        final clockedRepo = GamaeyaRepositoryImpl(
+          db,
+          clock: () => decClock,
+          notificationService: fakeNotif,
+        );
+        final gamaeyaId = await clockedRepo.addGamaeya(
+          name: 'جمعية حد الاسترجاع',
+          monthlyAmount: 1000,
+          totalMonths: 4,
+          payoutTurn: 3,
+          startDate: DateTime.utc(2026, 12, 1),
+          payoutAmount: 4000,
+        );
+        await clockedRepo.payInstallment(gamaeyaId: gamaeyaId, monthNumber: 1);
+        await clockedRepo.cancelGamaeya(
+          gamaeyaId,
+          refundAmountInPiastres: 40000,
+          refundedAt: decClock,
+        );
+
+        // Above remaining (600) -> rejected
+        await expectLater(
+          () => clockedRepo.recordGamaeyaRefund(
+            gamaeyaId: gamaeyaId,
+            amountInPiastres: 60001,
+            refundedAt: decClock,
+          ),
+          throwsA(isA<GamaeyaRefundExceedsPaidException>()),
+        );
+
+        // Two concurrent saves of 600 -> only one succeeds
+        final results = await Future.wait([
+          clockedRepo
+              .recordGamaeyaRefund(
+                gamaeyaId: gamaeyaId,
+                amountInPiastres: 60000,
+                refundedAt: decClock,
+              )
+              .then<Object>((v) => v, onError: (e) => e),
+          clockedRepo
+              .recordGamaeyaRefund(
+                gamaeyaId: gamaeyaId,
+                amountInPiastres: 60000,
+                refundedAt: decClock,
+              )
+              .then<Object>((v) => v, onError: (e) => e),
+        ]);
+        expect(results.whereType<int>().length, equals(1));
+        expect(
+          results.whereType<GamaeyaRefundExceedsPaidException>().length,
+          equals(1),
+        );
+      },
+    );
+
+    testWidgets(
+      '53. Dismissing cancel-refund dialog cancels nothing, and "لسه ما رجّعش" cancels with zero refund',
+      (tester) async {
+        final decClock = DateTime.utc(2026, 12, 15, 12, 0);
+        final clockedRepo = GamaeyaRepositoryImpl(
+          db,
+          clock: () => decClock,
+          notificationService: fakeNotif,
+        );
+        final gamaeyaId = await clockedRepo.addGamaeya(
+          name: 'جمعية تراجع',
+          monthlyAmount: 1000,
+          totalMonths: 4,
+          payoutTurn: 3,
+          startDate: DateTime.utc(2026, 12, 1),
+          payoutAmount: 4000,
+        );
+        await clockedRepo.payInstallment(gamaeyaId: gamaeyaId, monthNumber: 1);
+
+        final container = ProviderContainer(
+          overrides: [
+            appDatabaseProvider.overrideWithValue(db),
+            gamaeyaClockProvider.overrideWithValue(() => decClock),
+            gamaeyaRepositoryProvider.overrideWithValue(clockedRepo),
+          ],
+        );
+
+        await tester.pumpWidget(
+          _buildTestApp(
+            container: container,
+            child: GamaeyaDetailsScreen(gamaeyaId: gamaeyaId),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final cancelBtn = find.text('إلغاء الجمعية');
+        await tester.ensureVisible(cancelBtn);
+        await tester.tap(cancelBtn);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('تأكيد الإلغاء'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('المنظّم رجّع فلوسك؟'), findsOneWidget);
+
+        // Dismiss dialog by tapping barrier outside
+        await tester.tapAt(const Offset(10, 10));
+        await tester.pumpAndSettle();
+
+        expect((await clockedRepo.getGamaeyaById(gamaeyaId))!.isCancelled, isFalse);
+
+        // Now cancel again and pick "لسه ما رجّعش"
+        await tester.ensureVisible(find.text('إلغاء الجمعية'));
+        await tester.tap(find.text('إلغاء الجمعية'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('تأكيد الإلغاء'));
+        await tester.pumpAndSettle();
+        expect(find.text('المنظّم رجّع فلوسك؟'), findsOneWidget);
+        await tester.tap(find.text('لسه ما رجّعش'));
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 3));
+        await tester.pumpAndSettle();
+
+        final cancelled = await clockedRepo.getGamaeyaById(gamaeyaId);
+        expect(cancelled!.isCancelled, isTrue);
+        expect(cancelled.totalRefundedAmount, equals(0.0));
+        expect(
+          (await (db.select(db.transactions)..where((t) => t.kind.equals('income'))).get()),
+          isEmpty,
+        );
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        container.dispose();
+        await tester.pump(const Duration(milliseconds: 50));
+      },
+    );
+
+    test(
+      '54. Gamaeya with nothing paid still deletes on cancel, and received-with-unpaid still refuses cancel',
+      () async {
+        final decClock = DateTime.utc(2026, 12, 15, 12, 0);
+        final clockedRepo = GamaeyaRepositoryImpl(
+          db,
+          clock: () => decClock,
+          notificationService: fakeNotif,
+        );
+
+        final unpaidId = await clockedRepo.addGamaeya(
+          name: 'جمعية بدون دفع',
+          monthlyAmount: 500,
+          totalMonths: 3,
+          payoutTurn: 2,
+          startDate: DateTime.utc(2026, 12, 1),
+          payoutAmount: 1500,
+        );
+        final deleted = await clockedRepo.cancelGamaeya(unpaidId);
+        expect(deleted, isTrue);
+        expect(await clockedRepo.getGamaeyaById(unpaidId), isNull);
+
+        final receivedId = await clockedRepo.addGamaeya(
+          name: 'جمعية مقبوضة بأقساط',
+          monthlyAmount: 500,
+          totalMonths: 3,
+          payoutTurn: 1,
+          startDate: DateTime.utc(2026, 12, 1),
+          payoutAmount: 1500,
+        );
+        await clockedRepo.payInstallment(gamaeyaId: receivedId, monthNumber: 1);
+        await clockedRepo.receivePayout(gamaeyaId: receivedId);
+        await expectLater(
+          () => clockedRepo.cancelGamaeya(receivedId),
+          throwsA(isA<GamaeyaCannotCancelAfterPayoutException>()),
+        );
       },
     );
   });

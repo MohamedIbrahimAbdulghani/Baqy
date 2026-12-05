@@ -166,3 +166,14 @@ class GamaeyaPayments extends Table {
       ];
 }
 
+@DataClassName('GamaeyaRefundData')
+@TableIndex(name: 'idx_gamaeya_refunds_gamaeya_id', columns: {#gamaeyaId})
+class GamaeyaRefunds extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get gamaeyaId => integer().references(Gamaeyas, #id)();
+  IntColumn get amount => integer()(); // piastres
+  IntColumn get transactionId =>
+      integer().nullable().references(Transactions, #id)();
+  DateTimeColumn get refundedAt => dateTime()(); // UTC
+}
+

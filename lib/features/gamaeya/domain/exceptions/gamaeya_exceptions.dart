@@ -148,3 +148,41 @@ class GamaeyaCannotCancelAfterPayoutException implements Exception {
   @override
   String toString() => message;
 }
+
+class GamaeyaUnpaidInstallmentsBeforePayoutException implements Exception {
+  GamaeyaUnpaidInstallmentsBeforePayoutException({
+    required this.unpaidCount,
+    String? message,
+  }) : message = message ??
+            (unpaidCount == 1
+                ? 'لازم تدفع القسط الشهري الأول'
+                : 'لسه عليك $unpaidCount قسط، ادفعهم الأول');
+
+  final int unpaidCount;
+  final String message;
+
+  @override
+  String toString() => message;
+}
+
+class GamaeyaRefundExceedsPaidException implements Exception {
+  const GamaeyaRefundExceedsPaidException([
+    this.message = 'مبلغ الاسترجاع أكبر من المتبقي المستحق من الأقساط المدفوعة',
+  ]);
+
+  final String message;
+
+  @override
+  String toString() => message;
+}
+
+class GamaeyaRefundNotAllowedException implements Exception {
+  const GamaeyaRefundNotAllowedException([
+    this.message = 'لا يمكن تسجيل استرجاع لهذه الجمعية',
+  ]);
+
+  final String message;
+
+  @override
+  String toString() => message;
+}

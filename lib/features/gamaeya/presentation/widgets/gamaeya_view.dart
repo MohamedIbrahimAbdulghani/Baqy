@@ -8,6 +8,7 @@ import '../../../../core/widgets/empty_state_welcome_card.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../expenses/presentation/providers/expense_providers.dart';
 import '../providers/gamaeya_providers.dart';
+import 'gamaeya_refund_sheet.dart';
 import 'gamaeya_summary_card.dart';
 
 class GamaeyaView extends ConsumerWidget {
@@ -79,6 +80,13 @@ class GamaeyaView extends ConsumerWidget {
                     '/gamaeya-details',
                     extra: displayedItems[i].id,
                   ),
+                  onRecordRefund: displayedItems[i].hasRefundableRemaining
+                      ? () => GamaeyaRefundDialogs.recordLaterRefund(
+                            context: context,
+                            ref: ref,
+                            gamaeya: displayedItems[i],
+                          )
+                      : null,
                 ),
               ],
               if (collapseCancelled && cancelledGamaeyas.isNotEmpty) ...[
@@ -109,6 +117,14 @@ class GamaeyaView extends ConsumerWidget {
                             '/gamaeya-details',
                             extra: cancelledGamaeyas[i].id,
                           ),
+                          onRecordRefund: cancelledGamaeyas[i]
+                                  .hasRefundableRemaining
+                              ? () => GamaeyaRefundDialogs.recordLaterRefund(
+                                    context: context,
+                                    ref: ref,
+                                    gamaeya: cancelledGamaeyas[i],
+                                  )
+                              : null,
                         ),
                       ],
                     ],

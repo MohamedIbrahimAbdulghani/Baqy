@@ -15,6 +15,7 @@ class TransactionItem {
     this.category,
     this.isGamaeyaLinked = false,
     this.isGamaeyaPayoutLinked = false,
+    this.isGamaeyaRefundLinked = false,
   });
 
   final int id;
@@ -30,6 +31,7 @@ class TransactionItem {
   final CategoryItem? category;
   final bool isGamaeyaLinked;
   final bool isGamaeyaPayoutLinked;
+  final bool isGamaeyaRefundLinked;
 
   /// Whether this item represents a debt movement row (borrowed, lent, repaid, received).
   bool get isDebtMovement => kind.startsWith('debt_');
@@ -42,9 +44,17 @@ class TransactionItem {
       isGamaeyaPayoutLinked ||
       (kind == 'income' && description.startsWith('قبض جمعية '));
 
-  /// Whether this item belongs to Gamaeya (installment payment, payout, or category).
+  /// Whether this item represents a Gamaeya refund ("استرجاع جمعية").
+  bool get isGamaeyaRefund =>
+      isGamaeyaRefundLinked ||
+      (kind == 'income' && description.startsWith('استرجاع جمعية '));
+
+  /// Whether this item belongs to Gamaeya (installment payment, payout, refund, or category).
   bool get isGamaeyaMovement =>
-      isGamaeyaLinked || isGamaeyaPayout || category?.name.trim() == 'جمعيات';
+      isGamaeyaLinked ||
+      isGamaeyaPayout ||
+      isGamaeyaRefund ||
+      category?.name.trim() == 'جمعيات';
 
   /// Whether this transaction originates from debts, goals, expected income, or linked gamaeya,
   /// and therefore cannot be edited or deleted from general expense views.
@@ -55,6 +65,7 @@ class TransactionItem {
       source == 'expected_income' ||
       isGamaeyaLinked ||
       isGamaeyaPayout ||
+      isGamaeyaRefund ||
       kind == 'saving' ||
       isDebtMovement ||
       categoryId < 0 ||
@@ -90,6 +101,7 @@ class TransactionItem {
     CategoryItem? category,
     bool? isGamaeyaLinked,
     bool? isGamaeyaPayoutLinked,
+    bool? isGamaeyaRefundLinked,
   }) {
     return TransactionItem(
       id: id ?? this.id,
@@ -106,6 +118,8 @@ class TransactionItem {
       isGamaeyaLinked: isGamaeyaLinked ?? this.isGamaeyaLinked,
       isGamaeyaPayoutLinked:
           isGamaeyaPayoutLinked ?? this.isGamaeyaPayoutLinked,
+      isGamaeyaRefundLinked:
+          isGamaeyaRefundLinked ?? this.isGamaeyaRefundLinked,
     );
   }
 }

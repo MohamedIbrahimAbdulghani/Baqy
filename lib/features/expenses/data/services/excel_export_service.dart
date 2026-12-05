@@ -418,6 +418,35 @@ class ExcelExportService {
       txIndex++;
     }
 
+    if (data.appliedGamaeyaRefund > 0) {
+      opRow++;
+      final isZebra = txIndex % 2 == 1;
+      final rightStyle = isZebra ? cellZebraRight : cellWhiteRight;
+      final centerStyle = isZebra ? cellZebraCenter : cellWhiteCenter;
+      final numberStyle = isZebra ? cellZebraNumber : cellWhiteNumber;
+      opsSheet.cell(CellIndex.indexByColumnRow(columnIndex: 0, rowIndex: opRow))
+        ..value = TextCellValue('-')
+        ..cellStyle = centerStyle;
+      opsSheet.cell(CellIndex.indexByColumnRow(columnIndex: 1, rowIndex: opRow))
+        ..value = TextCellValue('-')
+        ..cellStyle = centerStyle;
+      opsSheet.cell(CellIndex.indexByColumnRow(columnIndex: 2, rowIndex: opRow))
+        ..value = TextCellValue('-')
+        ..cellStyle = centerStyle;
+      opsSheet.cell(CellIndex.indexByColumnRow(columnIndex: 3, rowIndex: opRow))
+        ..value = TextCellValue('جمعيات')
+        ..cellStyle = centerStyle;
+      opsSheet.cell(CellIndex.indexByColumnRow(columnIndex: 4, rowIndex: opRow))
+        ..value = TextCellValue('استرجاع جمعيات −${NumberFormatter.formatWithCommas(data.appliedGamaeyaRefund ~/ 100)}')
+        ..cellStyle = rightStyle;
+      opsSheet.cell(CellIndex.indexByColumnRow(columnIndex: 5, rowIndex: opRow))
+        ..value = TextCellValue(labels['exportTypeIncome'] ?? 'دخل')
+        ..cellStyle = centerStyle;
+      opsSheet.cell(CellIndex.indexByColumnRow(columnIndex: 6, rowIndex: opRow))
+        ..value = DoubleCellValue(-data.appliedGamaeyaRefund / 100.0)
+        ..cellStyle = numberStyle;
+    }
+
     // Operations Grand Total Row at bottom
     opRow++;
     for (var c = 0; c <= 5; c++) {

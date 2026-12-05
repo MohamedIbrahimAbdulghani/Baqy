@@ -683,5 +683,204 @@ void main() {
       expect(savings.length, equals(1));
       expect(savings.first.amount, equals(500000));
     });
+
+    test('9. Migration from v13 to v14 creates gamaeya_refunds table and preserves old cancelled gamaeya without refunds', () async {
+      final db = AppDatabase(
+        NativeDatabase.memory(
+          setup: (rawDb) {
+            rawDb.execute('PRAGMA user_version = 13;');
+            rawDb.execute('''
+              CREATE TABLE categories (
+                id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL,
+                icon TEXT NOT NULL,
+                color TEXT NOT NULL,
+                is_default INTEGER NOT NULL DEFAULT 0,
+                is_archived INTEGER NOT NULL DEFAULT 0,
+                sort_order INTEGER NOT NULL DEFAULT 0,
+                created_by_ai INTEGER NOT NULL DEFAULT 0,
+                created_at INTEGER NOT NULL DEFAULT 0
+              );
+            ''');
+            rawDb.execute('''
+              CREATE TABLE transactions (
+                id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+                amount INTEGER NOT NULL,
+                description TEXT NOT NULL,
+                category_id INTEGER NOT NULL REFERENCES categories (id),
+                kind TEXT NOT NULL,
+                source TEXT NOT NULL,
+                note TEXT,
+                foreign_amount REAL,
+                foreign_currency TEXT,
+                created_at INTEGER NOT NULL
+              );
+            ''');
+            rawDb.execute('''
+              CREATE TABLE gamaeyas (
+                id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL,
+                monthly_amount REAL NOT NULL,
+                total_months INTEGER NOT NULL,
+                payout_turn INTEGER NOT NULL,
+                start_date INTEGER NOT NULL,
+                payout_amount REAL NOT NULL,
+                payout_transaction_id INTEGER REFERENCES transactions (id),
+                cancelled_at INTEGER,
+                created_at INTEGER NOT NULL
+              );
+            ''');
+            rawDb.execute('''
+              CREATE TABLE gamaeya_payments (
+                id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+                gamaeya_id INTEGER NOT NULL REFERENCES gamaeyas (id),
+                month_number INTEGER NOT NULL,
+                transaction_id INTEGER REFERENCES transactions (id),
+                paid_at INTEGER NOT NULL,
+                UNIQUE (gamaeya_id, month_number)
+              );
+            ''');
+            rawDb.execute('''
+              INSERT INTO categories (id, name, icon, color, is_default, sort_order, created_at)
+              VALUES (24, 'جمعيات', 'gamaeya', '#2A9D8F', 1, 24, 1730900000);
+            ''');
+            rawDb.execute('''
+              INSERT INTO transactions (id, amount, description, category_id, kind, source, created_at)
+              VALUES (10, 100000, 'قسط جمعية قديمة – شهر 1 من 5', 24, 'expense', 'text', 1730900100);
+            ''');
+            rawDb.execute('''
+              INSERT INTO gamaeyas (id, name, monthly_amount, total_months, payout_turn, start_date, payout_amount, cancelled_at, created_at)
+              VALUES (1, 'جمعية قديمة', 1000.0, 5, 3, 1730419200, 5000.0, 1730900200, 1730900000);
+            ''');
+            rawDb.execute('''
+              INSERT INTO gamaeya_payments (id, gamaeya_id, month_number, transaction_id, paid_at)
+              VALUES (1, 1, 1, 10, 1730900100);
+            ''');
+          },
+        ),
+      );
+      addTearDown(db.close);
+
+      final tableCheck = await db.customSelect(
+        "SELECT name FROM sqlite_master WHERE type='table' AND name='gamaeya_refunds';",
+      ).get();
+      expect(tableCheck, isNotEmpty);
+
+      final gamaeyas = await db.select(db.gamaeyas).get();
+      expect(gamaeyas.length, equals(1));
+      expect(gamaeyas.first.name, equals('جمعية قديمة'));
+      expect(gamaeyas.first.cancelledAt, isNotNull);
+
+      final refunds = await db.select(db.gamaeyaRefunds).get();
+      expect(refunds, isEmpty);
+    });
+
+    test('10. Backup then restore preserves gamaeya_refunds, and old v13 backup without gamaeya_refunds restores cleanly', () async {
+      final remote = _InMemoryBackupRemoteDataSource();
+      final backupRepo = BackupRepositoryImpl(remote);
+
+      final sourceDb = AppDatabase(NativeDatabase.memory());
+      addTearDown(sourceDb.close);
+
+      final catId = await sourceDb.into(sourceDb.categories).insert(
+            CategoriesCompanion.insert(
+              name: 'دخل',
+              icon: 'income',
+              colorHex: '#4E8B7A',
+            ),
+          );
+      final refundTxId = await sourceDb.into(sourceDb.transactions).insert(
+            TransactionsCompanion.insert(
+              amount: 50000,
+              description: 'استرجاع جمعية البيت',
+              categoryId: catId,
+              kind: 'income',
+              source: 'text',
+              createdAt: DateTime.utc(2026, 12, 10),
+            ),
+          );
+      final gId = await sourceDb.into(sourceDb.gamaeyas).insert(
+            GamaeyasCompanion.insert(
+              name: 'البيت',
+              monthlyAmount: 1000.0,
+              totalMonths: 4,
+              payoutTurn: 2,
+              startDate: DateTime.utc(2026, 12, 1),
+              payoutAmount: 4000.0,
+              cancelledAt: Value(DateTime.utc(2026, 12, 10)),
+            ),
+          );
+      await sourceDb.into(sourceDb.gamaeyaRefunds).insert(
+            GamaeyaRefundsCompanion.insert(
+              gamaeyaId: gId,
+              amount: 50000,
+              transactionId: Value(refundTxId),
+              refundedAt: DateTime.utc(2026, 12, 10),
+            ),
+          );
+
+      await backupRepo.uploadBackup(uid: 'user_v14', db: sourceDb);
+
+      final targetDb = AppDatabase(NativeDatabase.memory());
+      addTearDown(targetDb.close);
+      await backupRepo.restoreBackup(uid: 'user_v14', db: targetDb);
+
+      final restoredRefunds = await targetDb.select(targetDb.gamaeyaRefunds).get();
+      expect(restoredRefunds.length, equals(1));
+      expect(restoredRefunds.first.gamaeyaId, equals(gId));
+      expect(restoredRefunds.first.amount, equals(50000));
+      expect(restoredRefunds.first.transactionId, equals(refundTxId));
+
+      // Now restore an old v13 backup (without gamaeya_refunds key)
+      final oldV13Snapshot = BackupSnapshot(
+        schemaVersion: 13,
+        createdAt: DateTime.utc(2026, 12, 1),
+        tables: {
+          'categories': [
+            {
+              'id': 1,
+              'name': 'أكل',
+              'icon': 'food',
+              'color': '#4E8B7A',
+              'is_default': 1,
+              'is_archived': 0,
+              'sort_order': 1,
+              'created_by_ai': 0,
+              'created_at': 1716000000,
+            },
+          ],
+          'gamaeyas': [
+            {
+              'id': 2,
+              'name': 'جمعية ١٣',
+              'monthly_amount': 500.0,
+              'total_months': 3,
+              'payout_turn': 2,
+              'start_date': 1730419200,
+              'payout_amount': 1500.0,
+              'payout_transaction_id': null,
+              'cancelled_at': 1730900000,
+              'created_at': 1730419200,
+            },
+          ],
+        },
+      );
+      final processed = isolateCompressAndChunk(oldV13Snapshot.toJson());
+      await remote.uploadBackup(
+        uid: 'user_v13',
+        meta: BackupMeta(
+          schemaVersion: 13,
+          chunkCount: processed.chunks.length,
+          updatedAt: DateTime.utc(2026, 12, 1),
+          tableCounts: processed.tableCounts,
+          contentHash: processed.contentHash,
+        ),
+        chunks: processed.chunks,
+      );
+      await backupRepo.restoreBackup(uid: 'user_v13', db: targetDb);
+
+      expect((await targetDb.select(targetDb.gamaeyas).get()).length, equals(1));
+      expect(await targetDb.select(targetDb.gamaeyaRefunds).get(), isEmpty);
+    });
   });
 }

@@ -88,6 +88,7 @@ class MonthExportData {
   final int debtBorrowed; // integer piastres
   final int debtRepaidByMe; // integer piastres
   final int debtReceivedBack; // integer piastres
+  final int appliedGamaeyaRefund; // integer piastres
   final int operationsCount;
   final DateTime createdAt;
   final List<MonthExportCategory> categories;
@@ -107,6 +108,7 @@ class MonthExportData {
     this.debtBorrowed = 0,
     this.debtRepaidByMe = 0,
     this.debtReceivedBack = 0,
+    this.appliedGamaeyaRefund = 0,
     required this.operationsCount,
     required this.createdAt,
     required this.categories,

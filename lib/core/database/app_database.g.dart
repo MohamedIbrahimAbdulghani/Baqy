@@ -6237,6 +6237,374 @@ class GamaeyaPaymentsCompanion extends UpdateCompanion<GamaeyaPaymentData> {
   }
 }
 
+class $GamaeyaRefundsTable extends GamaeyaRefunds
+    with TableInfo<$GamaeyaRefundsTable, GamaeyaRefundData> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $GamaeyaRefundsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _gamaeyaIdMeta = const VerificationMeta(
+    'gamaeyaId',
+  );
+  @override
+  late final GeneratedColumn<int> gamaeyaId = GeneratedColumn<int>(
+    'gamaeya_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES gamaeyas (id)',
+    ),
+  );
+  static const VerificationMeta _amountMeta = const VerificationMeta('amount');
+  @override
+  late final GeneratedColumn<int> amount = GeneratedColumn<int>(
+    'amount',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _transactionIdMeta = const VerificationMeta(
+    'transactionId',
+  );
+  @override
+  late final GeneratedColumn<int> transactionId = GeneratedColumn<int>(
+    'transaction_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES transactions (id)',
+    ),
+  );
+  static const VerificationMeta _refundedAtMeta = const VerificationMeta(
+    'refundedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> refundedAt = GeneratedColumn<DateTime>(
+    'refunded_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    gamaeyaId,
+    amount,
+    transactionId,
+    refundedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'gamaeya_refunds';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<GamaeyaRefundData> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('gamaeya_id')) {
+      context.handle(
+        _gamaeyaIdMeta,
+        gamaeyaId.isAcceptableOrUnknown(data['gamaeya_id']!, _gamaeyaIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_gamaeyaIdMeta);
+    }
+    if (data.containsKey('amount')) {
+      context.handle(
+        _amountMeta,
+        amount.isAcceptableOrUnknown(data['amount']!, _amountMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_amountMeta);
+    }
+    if (data.containsKey('transaction_id')) {
+      context.handle(
+        _transactionIdMeta,
+        transactionId.isAcceptableOrUnknown(
+          data['transaction_id']!,
+          _transactionIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('refunded_at')) {
+      context.handle(
+        _refundedAtMeta,
+        refundedAt.isAcceptableOrUnknown(data['refunded_at']!, _refundedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_refundedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  GamaeyaRefundData map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return GamaeyaRefundData(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      gamaeyaId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}gamaeya_id'],
+      )!,
+      amount: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}amount'],
+      )!,
+      transactionId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}transaction_id'],
+      ),
+      refundedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}refunded_at'],
+      )!,
+    );
+  }
+
+  @override
+  $GamaeyaRefundsTable createAlias(String alias) {
+    return $GamaeyaRefundsTable(attachedDatabase, alias);
+  }
+}
+
+class GamaeyaRefundData extends DataClass
+    implements Insertable<GamaeyaRefundData> {
+  final int id;
+  final int gamaeyaId;
+  final int amount;
+  final int? transactionId;
+  final DateTime refundedAt;
+  const GamaeyaRefundData({
+    required this.id,
+    required this.gamaeyaId,
+    required this.amount,
+    this.transactionId,
+    required this.refundedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['gamaeya_id'] = Variable<int>(gamaeyaId);
+    map['amount'] = Variable<int>(amount);
+    if (!nullToAbsent || transactionId != null) {
+      map['transaction_id'] = Variable<int>(transactionId);
+    }
+    map['refunded_at'] = Variable<DateTime>(refundedAt);
+    return map;
+  }
+
+  GamaeyaRefundsCompanion toCompanion(bool nullToAbsent) {
+    return GamaeyaRefundsCompanion(
+      id: Value(id),
+      gamaeyaId: Value(gamaeyaId),
+      amount: Value(amount),
+      transactionId: transactionId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(transactionId),
+      refundedAt: Value(refundedAt),
+    );
+  }
+
+  factory GamaeyaRefundData.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return GamaeyaRefundData(
+      id: serializer.fromJson<int>(json['id']),
+      gamaeyaId: serializer.fromJson<int>(json['gamaeyaId']),
+      amount: serializer.fromJson<int>(json['amount']),
+      transactionId: serializer.fromJson<int?>(json['transactionId']),
+      refundedAt: serializer.fromJson<DateTime>(json['refundedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'gamaeyaId': serializer.toJson<int>(gamaeyaId),
+      'amount': serializer.toJson<int>(amount),
+      'transactionId': serializer.toJson<int?>(transactionId),
+      'refundedAt': serializer.toJson<DateTime>(refundedAt),
+    };
+  }
+
+  GamaeyaRefundData copyWith({
+    int? id,
+    int? gamaeyaId,
+    int? amount,
+    Value<int?> transactionId = const Value.absent(),
+    DateTime? refundedAt,
+  }) => GamaeyaRefundData(
+    id: id ?? this.id,
+    gamaeyaId: gamaeyaId ?? this.gamaeyaId,
+    amount: amount ?? this.amount,
+    transactionId: transactionId.present
+        ? transactionId.value
+        : this.transactionId,
+    refundedAt: refundedAt ?? this.refundedAt,
+  );
+  GamaeyaRefundData copyWithCompanion(GamaeyaRefundsCompanion data) {
+    return GamaeyaRefundData(
+      id: data.id.present ? data.id.value : this.id,
+      gamaeyaId: data.gamaeyaId.present ? data.gamaeyaId.value : this.gamaeyaId,
+      amount: data.amount.present ? data.amount.value : this.amount,
+      transactionId: data.transactionId.present
+          ? data.transactionId.value
+          : this.transactionId,
+      refundedAt: data.refundedAt.present
+          ? data.refundedAt.value
+          : this.refundedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('GamaeyaRefundData(')
+          ..write('id: $id, ')
+          ..write('gamaeyaId: $gamaeyaId, ')
+          ..write('amount: $amount, ')
+          ..write('transactionId: $transactionId, ')
+          ..write('refundedAt: $refundedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(id, gamaeyaId, amount, transactionId, refundedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is GamaeyaRefundData &&
+          other.id == this.id &&
+          other.gamaeyaId == this.gamaeyaId &&
+          other.amount == this.amount &&
+          other.transactionId == this.transactionId &&
+          other.refundedAt == this.refundedAt);
+}
+
+class GamaeyaRefundsCompanion extends UpdateCompanion<GamaeyaRefundData> {
+  final Value<int> id;
+  final Value<int> gamaeyaId;
+  final Value<int> amount;
+  final Value<int?> transactionId;
+  final Value<DateTime> refundedAt;
+  const GamaeyaRefundsCompanion({
+    this.id = const Value.absent(),
+    this.gamaeyaId = const Value.absent(),
+    this.amount = const Value.absent(),
+    this.transactionId = const Value.absent(),
+    this.refundedAt = const Value.absent(),
+  });
+  GamaeyaRefundsCompanion.insert({
+    this.id = const Value.absent(),
+    required int gamaeyaId,
+    required int amount,
+    this.transactionId = const Value.absent(),
+    required DateTime refundedAt,
+  }) : gamaeyaId = Value(gamaeyaId),
+       amount = Value(amount),
+       refundedAt = Value(refundedAt);
+  static Insertable<GamaeyaRefundData> custom({
+    Expression<int>? id,
+    Expression<int>? gamaeyaId,
+    Expression<int>? amount,
+    Expression<int>? transactionId,
+    Expression<DateTime>? refundedAt,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (gamaeyaId != null) 'gamaeya_id': gamaeyaId,
+      if (amount != null) 'amount': amount,
+      if (transactionId != null) 'transaction_id': transactionId,
+      if (refundedAt != null) 'refunded_at': refundedAt,
+    });
+  }
+
+  GamaeyaRefundsCompanion copyWith({
+    Value<int>? id,
+    Value<int>? gamaeyaId,
+    Value<int>? amount,
+    Value<int?>? transactionId,
+    Value<DateTime>? refundedAt,
+  }) {
+    return GamaeyaRefundsCompanion(
+      id: id ?? this.id,
+      gamaeyaId: gamaeyaId ?? this.gamaeyaId,
+      amount: amount ?? this.amount,
+      transactionId: transactionId ?? this.transactionId,
+      refundedAt: refundedAt ?? this.refundedAt,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (gamaeyaId.present) {
+      map['gamaeya_id'] = Variable<int>(gamaeyaId.value);
+    }
+    if (amount.present) {
+      map['amount'] = Variable<int>(amount.value);
+    }
+    if (transactionId.present) {
+      map['transaction_id'] = Variable<int>(transactionId.value);
+    }
+    if (refundedAt.present) {
+      map['refunded_at'] = Variable<DateTime>(refundedAt.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('GamaeyaRefundsCompanion(')
+          ..write('id: $id, ')
+          ..write('gamaeyaId: $gamaeyaId, ')
+          ..write('amount: $amount, ')
+          ..write('transactionId: $transactionId, ')
+          ..write('refundedAt: $refundedAt')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -6259,6 +6627,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $GamaeyaPaymentsTable gamaeyaPayments = $GamaeyaPaymentsTable(
     this,
   );
+  late final $GamaeyaRefundsTable gamaeyaRefunds = $GamaeyaRefundsTable(this);
   late final Index idxTransactionsCreatedAt = Index(
     'idx_transactions_created_at',
     'CREATE INDEX idx_transactions_created_at ON transactions (created_at)',
@@ -6291,6 +6660,10 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     'idx_expected_income_receipt_parts_receipt_id',
     'CREATE INDEX idx_expected_income_receipt_parts_receipt_id ON expected_income_receipt_parts (receipt_id)',
   );
+  late final Index idxGamaeyaRefundsGamaeyaId = Index(
+    'idx_gamaeya_refunds_gamaeya_id',
+    'CREATE INDEX idx_gamaeya_refunds_gamaeya_id ON gamaeya_refunds (gamaeya_id)',
+  );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -6310,6 +6683,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     expectedIncomeReceiptParts,
     gamaeyas,
     gamaeyaPayments,
+    gamaeyaRefunds,
     idxTransactionsCreatedAt,
     idxTransactionsCategoryCreated,
     idxTransactionsKindCreated,
@@ -6318,6 +6692,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     idxExpectedIncomeReceiptsPlanId,
     idxExpectedIncomeReceiptsDueDate,
     idxExpectedIncomeReceiptPartsReceiptId,
+    idxGamaeyaRefundsGamaeyaId,
   ];
 }
 
@@ -6942,6 +7317,24 @@ final class $$TransactionsTableReferences
       manager.$state.copyWith(prefetchedData: cache),
     );
   }
+
+  static MultiTypedResultKey<$GamaeyaRefundsTable, List<GamaeyaRefundData>>
+  _gamaeyaRefundsRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.gamaeyaRefunds,
+    aliasName: 'transactions__id__gamaeya_refunds__transaction_id',
+  );
+
+  $$GamaeyaRefundsTableProcessedTableManager get gamaeyaRefundsRefs {
+    final manager = $$GamaeyaRefundsTableTableManager(
+      $_db,
+      $_db.gamaeyaRefunds,
+    ).filter((f) => f.transactionId.id.sqlEquals($_itemColumn<int>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_gamaeyaRefundsRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
 }
 
 class $$TransactionsTableFilterComposer
@@ -7140,6 +7533,31 @@ class $$TransactionsTableFilterComposer
           }) => $$GamaeyaPaymentsTableFilterComposer(
             $db: $db,
             $table: $db.gamaeyaPayments,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> gamaeyaRefundsRefs(
+    Expression<bool> Function($$GamaeyaRefundsTableFilterComposer f) f,
+  ) {
+    final $$GamaeyaRefundsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.gamaeyaRefunds,
+      getReferencedColumn: (t) => t.transactionId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$GamaeyaRefundsTableFilterComposer(
+            $db: $db,
+            $table: $db.gamaeyaRefunds,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -7422,6 +7840,31 @@ class $$TransactionsTableAnnotationComposer
     );
     return f(composer);
   }
+
+  Expression<T> gamaeyaRefundsRefs<T extends Object>(
+    Expression<T> Function($$GamaeyaRefundsTableAnnotationComposer a) f,
+  ) {
+    final $$GamaeyaRefundsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.gamaeyaRefunds,
+      getReferencedColumn: (t) => t.transactionId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$GamaeyaRefundsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.gamaeyaRefunds,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 }
 
 class $$TransactionsTableTableManager
@@ -7444,6 +7887,7 @@ class $$TransactionsTableTableManager
             bool expectedIncomeReceiptPartsRefs,
             bool gamaeyasRefs,
             bool gamaeyaPaymentsRefs,
+            bool gamaeyaRefundsRefs,
           })
         > {
   $$TransactionsTableTableManager(_$AppDatabase db, $TransactionsTable table)
@@ -7521,6 +7965,7 @@ class $$TransactionsTableTableManager
                 expectedIncomeReceiptPartsRefs = false,
                 gamaeyasRefs = false,
                 gamaeyaPaymentsRefs = false,
+                gamaeyaRefundsRefs = false,
               }) {
                 return PrefetchHooks(
                   db: db,
@@ -7531,6 +7976,7 @@ class $$TransactionsTableTableManager
                       db.expectedIncomeReceiptParts,
                     if (gamaeyasRefs) db.gamaeyas,
                     if (gamaeyaPaymentsRefs) db.gamaeyaPayments,
+                    if (gamaeyaRefundsRefs) db.gamaeyaRefunds,
                   ],
                   addJoins:
                       <
@@ -7668,6 +8114,26 @@ class $$TransactionsTableTableManager
                           referencedColumn: 'transaction_id',
                           typedResults: items,
                         ),
+                      if (gamaeyaRefundsRefs)
+                        await $_getPrefetchedDataByColumns<
+                          TransactionData,
+                          $TransactionsTable,
+                          GamaeyaRefundData,
+                          $GamaeyaRefundsTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$TransactionsTableReferences
+                              ._gamaeyaRefundsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$TransactionsTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).gamaeyaRefundsRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'transaction_id',
+                          typedResults: items,
+                        ),
                     ];
                   },
                 );
@@ -7695,6 +8161,7 @@ typedef $$TransactionsTableProcessedTableManager =
         bool expectedIncomeReceiptPartsRefs,
         bool gamaeyasRefs,
         bool gamaeyaPaymentsRefs,
+        bool gamaeyaRefundsRefs,
       })
     >;
 typedef $$UserRulesTableCreateCompanionBuilder =
@@ -11294,6 +11761,24 @@ final class $$GamaeyasTableReferences
       manager.$state.copyWith(prefetchedData: cache),
     );
   }
+
+  static MultiTypedResultKey<$GamaeyaRefundsTable, List<GamaeyaRefundData>>
+  _gamaeyaRefundsRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.gamaeyaRefunds,
+    aliasName: 'gamaeyas__id__gamaeya_refunds__gamaeya_id',
+  );
+
+  $$GamaeyaRefundsTableProcessedTableManager get gamaeyaRefundsRefs {
+    final manager = $$GamaeyaRefundsTableTableManager(
+      $_db,
+      $_db.gamaeyaRefunds,
+    ).filter((f) => f.gamaeyaId.id.sqlEquals($_itemColumn<int>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_gamaeyaRefundsRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
 }
 
 class $$GamaeyasTableFilterComposer
@@ -11389,6 +11874,31 @@ class $$GamaeyasTableFilterComposer
           }) => $$GamaeyaPaymentsTableFilterComposer(
             $db: $db,
             $table: $db.gamaeyaPayments,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> gamaeyaRefundsRefs(
+    Expression<bool> Function($$GamaeyaRefundsTableFilterComposer f) f,
+  ) {
+    final $$GamaeyaRefundsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.gamaeyaRefunds,
+      getReferencedColumn: (t) => t.gamaeyaId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$GamaeyaRefundsTableFilterComposer(
+            $db: $db,
+            $table: $db.gamaeyaRefunds,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -11570,6 +12080,31 @@ class $$GamaeyasTableAnnotationComposer
     );
     return f(composer);
   }
+
+  Expression<T> gamaeyaRefundsRefs<T extends Object>(
+    Expression<T> Function($$GamaeyaRefundsTableAnnotationComposer a) f,
+  ) {
+    final $$GamaeyaRefundsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.gamaeyaRefunds,
+      getReferencedColumn: (t) => t.gamaeyaId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$GamaeyaRefundsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.gamaeyaRefunds,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 }
 
 class $$GamaeyasTableTableManager
@@ -11588,6 +12123,7 @@ class $$GamaeyasTableTableManager
           PrefetchHooks Function({
             bool payoutTransactionId,
             bool gamaeyaPaymentsRefs,
+            bool gamaeyaRefundsRefs,
           })
         > {
   $$GamaeyasTableTableManager(_$AppDatabase db, $GamaeyasTable table)
@@ -11658,11 +12194,16 @@ class $$GamaeyasTableTableManager
               )
               .toList(),
           prefetchHooksCallback:
-              ({payoutTransactionId = false, gamaeyaPaymentsRefs = false}) {
+              ({
+                payoutTransactionId = false,
+                gamaeyaPaymentsRefs = false,
+                gamaeyaRefundsRefs = false,
+              }) {
                 return PrefetchHooks(
                   db: db,
                   explicitlyWatchedTables: [
                     if (gamaeyaPaymentsRefs) db.gamaeyaPayments,
+                    if (gamaeyaRefundsRefs) db.gamaeyaRefunds,
                   ],
                   addJoins:
                       <
@@ -11718,6 +12259,26 @@ class $$GamaeyasTableTableManager
                           referencedColumn: 'gamaeya_id',
                           typedResults: items,
                         ),
+                      if (gamaeyaRefundsRefs)
+                        await $_getPrefetchedDataByColumns<
+                          GamaeyaData,
+                          $GamaeyasTable,
+                          GamaeyaRefundData,
+                          $GamaeyaRefundsTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$GamaeyasTableReferences
+                              ._gamaeyaRefundsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$GamaeyasTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).gamaeyaRefundsRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'gamaeya_id',
+                          typedResults: items,
+                        ),
                     ];
                   },
                 );
@@ -11741,6 +12302,7 @@ typedef $$GamaeyasTableProcessedTableManager =
       PrefetchHooks Function({
         bool payoutTransactionId,
         bool gamaeyaPaymentsRefs,
+        bool gamaeyaRefundsRefs,
       })
     >;
 typedef $$GamaeyaPaymentsTableCreateCompanionBuilder =
@@ -12158,6 +12720,415 @@ typedef $$GamaeyaPaymentsTableProcessedTableManager =
       GamaeyaPaymentData,
       PrefetchHooks Function({bool gamaeyaId, bool transactionId})
     >;
+typedef $$GamaeyaRefundsTableCreateCompanionBuilder =
+    GamaeyaRefundsCompanion Function({
+      Value<int> id,
+      required int gamaeyaId,
+      required int amount,
+      Value<int?> transactionId,
+      required DateTime refundedAt,
+    });
+typedef $$GamaeyaRefundsTableUpdateCompanionBuilder =
+    GamaeyaRefundsCompanion Function({
+      Value<int> id,
+      Value<int> gamaeyaId,
+      Value<int> amount,
+      Value<int?> transactionId,
+      Value<DateTime> refundedAt,
+    });
+
+final class $$GamaeyaRefundsTableReferences
+    extends
+        BaseReferences<_$AppDatabase, $GamaeyaRefundsTable, GamaeyaRefundData> {
+  $$GamaeyaRefundsTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static $GamaeyasTable _gamaeyaIdTable(_$AppDatabase db) =>
+      db.gamaeyas.createAlias('gamaeya_refunds__gamaeya_id__gamaeyas__id');
+
+  $$GamaeyasTableProcessedTableManager get gamaeyaId {
+    final $_column = $_itemColumn<int>('gamaeya_id')!;
+
+    final manager = $$GamaeyasTableTableManager(
+      $_db,
+      $_db.gamaeyas,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_gamaeyaIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+
+  static $TransactionsTable _transactionIdTable(_$AppDatabase db) => db
+      .transactions
+      .createAlias('gamaeya_refunds__transaction_id__transactions__id');
+
+  $$TransactionsTableProcessedTableManager? get transactionId {
+    final $_column = $_itemColumn<int>('transaction_id');
+    if ($_column == null) return null;
+    final manager = $$TransactionsTableTableManager(
+      $_db,
+      $_db.transactions,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_transactionIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$GamaeyaRefundsTableFilterComposer
+    extends Composer<_$AppDatabase, $GamaeyaRefundsTable> {
+  $$GamaeyaRefundsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get amount => $composableBuilder(
+    column: $table.amount,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get refundedAt => $composableBuilder(
+    column: $table.refundedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$GamaeyasTableFilterComposer get gamaeyaId {
+    final $$GamaeyasTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.gamaeyaId,
+      referencedTable: $db.gamaeyas,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$GamaeyasTableFilterComposer(
+            $db: $db,
+            $table: $db.gamaeyas,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$TransactionsTableFilterComposer get transactionId {
+    final $$TransactionsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.transactionId,
+      referencedTable: $db.transactions,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$TransactionsTableFilterComposer(
+            $db: $db,
+            $table: $db.transactions,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$GamaeyaRefundsTableOrderingComposer
+    extends Composer<_$AppDatabase, $GamaeyaRefundsTable> {
+  $$GamaeyaRefundsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get amount => $composableBuilder(
+    column: $table.amount,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get refundedAt => $composableBuilder(
+    column: $table.refundedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$GamaeyasTableOrderingComposer get gamaeyaId {
+    final $$GamaeyasTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.gamaeyaId,
+      referencedTable: $db.gamaeyas,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$GamaeyasTableOrderingComposer(
+            $db: $db,
+            $table: $db.gamaeyas,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$TransactionsTableOrderingComposer get transactionId {
+    final $$TransactionsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.transactionId,
+      referencedTable: $db.transactions,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$TransactionsTableOrderingComposer(
+            $db: $db,
+            $table: $db.transactions,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$GamaeyaRefundsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $GamaeyaRefundsTable> {
+  $$GamaeyaRefundsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<int> get amount =>
+      $composableBuilder(column: $table.amount, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get refundedAt => $composableBuilder(
+    column: $table.refundedAt,
+    builder: (column) => column,
+  );
+
+  $$GamaeyasTableAnnotationComposer get gamaeyaId {
+    final $$GamaeyasTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.gamaeyaId,
+      referencedTable: $db.gamaeyas,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$GamaeyasTableAnnotationComposer(
+            $db: $db,
+            $table: $db.gamaeyas,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$TransactionsTableAnnotationComposer get transactionId {
+    final $$TransactionsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.transactionId,
+      referencedTable: $db.transactions,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$TransactionsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.transactions,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$GamaeyaRefundsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $GamaeyaRefundsTable,
+          GamaeyaRefundData,
+          $$GamaeyaRefundsTableFilterComposer,
+          $$GamaeyaRefundsTableOrderingComposer,
+          $$GamaeyaRefundsTableAnnotationComposer,
+          $$GamaeyaRefundsTableCreateCompanionBuilder,
+          $$GamaeyaRefundsTableUpdateCompanionBuilder,
+          (GamaeyaRefundData, $$GamaeyaRefundsTableReferences),
+          GamaeyaRefundData,
+          PrefetchHooks Function({bool gamaeyaId, bool transactionId})
+        > {
+  $$GamaeyaRefundsTableTableManager(
+    _$AppDatabase db,
+    $GamaeyaRefundsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$GamaeyaRefundsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$GamaeyaRefundsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$GamaeyaRefundsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<int> gamaeyaId = const Value.absent(),
+                Value<int> amount = const Value.absent(),
+                Value<int?> transactionId = const Value.absent(),
+                Value<DateTime> refundedAt = const Value.absent(),
+              }) => GamaeyaRefundsCompanion(
+                id: id,
+                gamaeyaId: gamaeyaId,
+                amount: amount,
+                transactionId: transactionId,
+                refundedAt: refundedAt,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required int gamaeyaId,
+                required int amount,
+                Value<int?> transactionId = const Value.absent(),
+                required DateTime refundedAt,
+              }) => GamaeyaRefundsCompanion.insert(
+                id: id,
+                gamaeyaId: gamaeyaId,
+                amount: amount,
+                transactionId: transactionId,
+                refundedAt: refundedAt,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$GamaeyaRefundsTable, GamaeyaRefundData>(table),
+                  $$GamaeyaRefundsTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({gamaeyaId = false, transactionId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (gamaeyaId) {
+                      state =
+                          state.withJoin(
+                                currentTable: table,
+                                currentColumn: table.gamaeyaId,
+                                referencedTable: $$GamaeyaRefundsTableReferences
+                                    ._gamaeyaIdTable(db),
+                                referencedColumn:
+                                    $$GamaeyaRefundsTableReferences
+                                        ._gamaeyaIdTable(db)
+                                        .id,
+                              )
+                              as T;
+                    }
+                    if (transactionId) {
+                      state =
+                          state.withJoin(
+                                currentTable: table,
+                                currentColumn: table.transactionId,
+                                referencedTable: $$GamaeyaRefundsTableReferences
+                                    ._transactionIdTable(db),
+                                referencedColumn:
+                                    $$GamaeyaRefundsTableReferences
+                                        ._transactionIdTable(db)
+                                        .id,
+                              )
+                              as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$GamaeyaRefundsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $GamaeyaRefundsTable,
+      GamaeyaRefundData,
+      $$GamaeyaRefundsTableFilterComposer,
+      $$GamaeyaRefundsTableOrderingComposer,
+      $$GamaeyaRefundsTableAnnotationComposer,
+      $$GamaeyaRefundsTableCreateCompanionBuilder,
+      $$GamaeyaRefundsTableUpdateCompanionBuilder,
+      (GamaeyaRefundData, $$GamaeyaRefundsTableReferences),
+      GamaeyaRefundData,
+      PrefetchHooks Function({bool gamaeyaId, bool transactionId})
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -12197,4 +13168,6 @@ class $AppDatabaseManager {
       $$GamaeyasTableTableManager(_db, _db.gamaeyas);
   $$GamaeyaPaymentsTableTableManager get gamaeyaPayments =>
       $$GamaeyaPaymentsTableTableManager(_db, _db.gamaeyaPayments);
+  $$GamaeyaRefundsTableTableManager get gamaeyaRefunds =>
+      $$GamaeyaRefundsTableTableManager(_db, _db.gamaeyaRefunds);
 }

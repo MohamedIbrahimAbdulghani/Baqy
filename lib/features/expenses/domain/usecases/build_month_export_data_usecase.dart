@@ -1,6 +1,7 @@
 import '../../../../core/utils/cairo_time_helper.dart';
 import '../models/month_export_data.dart';
 import '../repositories/expense_repository.dart';
+import '../utils/gamaeya_month_netting_helper.dart';
 
 class BuildMonthExportDataUseCase {
   final ExpenseRepository _repository;
@@ -39,6 +40,19 @@ class BuildMonthExportDataUseCase {
 
     final totalExpensesPiastres =
         validCatTotals.fold<int>(0, (sum, c) => sum + c.totalAmount);
+
+    final gamaeyaInstallmentsPiastres = transactions
+        .where((tx) =>
+            tx.kind == 'expense' && tx.category?.name.trim() == 'جمعيات')
+        .fold<int>(0, (sum, tx) => sum + tx.amount);
+    final gamaeyaRefundsPiastres = transactions
+        .where((tx) => tx.kind == 'income' && tx.isGamaeyaRefund)
+        .fold<int>(0, (sum, tx) => sum + tx.amount);
+    final appliedGamaeyaRefund =
+        GamaeyaMonthNettingHelper.computeAppliedRefundPiastres(
+      gamaeyaInstallmentsPiastres: gamaeyaInstallmentsPiastres,
+      gamaeyaRefundsPiastres: gamaeyaRefundsPiastres,
+    );
 
     // Map categories with percentage
     final categories = validCatTotals.map((cat) {
@@ -125,6 +139,7 @@ class BuildMonthExportDataUseCase {
       debtBorrowed: remaining.debtBorrowed,
       debtRepaidByMe: remaining.debtRepaidByMe,
       debtReceivedBack: remaining.debtReceivedBack,
+      appliedGamaeyaRefund: appliedGamaeyaRefund,
       operationsCount: transactions.length,
       createdAt: DateTime.now(),
       categories: categories,

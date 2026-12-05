@@ -121,6 +121,7 @@ class BackupRepositoryImpl implements BackupRepository {
     'expected_income_receipt_parts',
     'gamaeyas',
     'gamaeya_payments',
+    'gamaeya_refunds',
   ];
 
   BackupRepositoryImpl(this._remoteDataSource);
@@ -185,6 +186,11 @@ class BackupRepositoryImpl implements BackupRepository {
         .customSelect('SELECT COUNT(*) AS c FROM gamaeya_payments;')
         .getSingle();
     if ((gamaeyaPaymentsRow.data['c'] as num? ?? 0) > 0) return true;
+
+    final gamaeyaRefundsRow = await db
+        .customSelect('SELECT COUNT(*) AS c FROM gamaeya_refunds;')
+        .getSingle();
+    if ((gamaeyaRefundsRow.data['c'] as num? ?? 0) > 0) return true;
 
     final rulesRow = await db
         .customSelect('SELECT COUNT(*) AS c FROM user_rules;')
@@ -330,6 +336,7 @@ class BackupRepositoryImpl implements BackupRepository {
     // 2. Perform restore in ONE database transaction
     await db.transaction(() async {
       // Delete in topological dependency order (children first)
+      await db.customStatement('DELETE FROM gamaeya_refunds;');
       await db.customStatement('DELETE FROM gamaeya_payments;');
       await db.customStatement('DELETE FROM gamaeyas;');
       await db.customStatement('DELETE FROM expected_income_receipt_parts;');
@@ -361,6 +368,7 @@ class BackupRepositoryImpl implements BackupRepository {
         'expected_income_receipt_parts',
         'gamaeyas',
         'gamaeya_payments',
+        'gamaeya_refunds',
       ];
 
       for (final tableName in insertOrder) {

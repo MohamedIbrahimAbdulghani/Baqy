@@ -203,6 +203,17 @@ class PdfExportService {
                       ),
                     ],
                   ),
+                  if (data.appliedGamaeyaRefund > 0) ...[
+                    pw.SizedBox(height: 6.0),
+                    pw.Text(
+                      'استرجاع جمعيات −${formatMoney(data.appliedGamaeyaRefund)}',
+                      style: pw.TextStyle(
+                        font: ttfBold,
+                        fontSize: 9.0,
+                        color: colorDarkGreen,
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ),

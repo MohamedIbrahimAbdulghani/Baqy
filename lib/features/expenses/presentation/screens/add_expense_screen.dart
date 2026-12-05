@@ -150,7 +150,7 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
         );
         if (mounted) {
           setState(() {
-            _amountError = l10n?.gamaeyaAmountMismatchError(
+            _gamaeyaError = l10n?.gamaeyaAmountMismatchError(
                   expectedStr,
                   enteredStr,
                 ) ??
@@ -302,7 +302,7 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
     } on GamaeyaAmountMismatchException catch (e) {
       if (mounted) {
         setState(() {
-          _amountError = e.message;
+          _gamaeyaError = e.message;
           _isSaving = false;
         });
       }
@@ -574,8 +574,11 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
                                 border: InputBorder.none,
                               ),
                               onChanged: (_) {
-                                if (_amountError != null) {
-                                  setState(() => _amountError = null);
+                                if (_amountError != null || _gamaeyaError != null) {
+                                  setState(() {
+                                    _amountError = null;
+                                    _gamaeyaError = null;
+                                  });
                                 }
                               },
                             ),
@@ -711,28 +714,7 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
                                   );
                                 }
                                 if (available.length == 1) {
-                                  if (_gamaeyaError == null) {
-                                    return const SizedBox.shrink();
-                                  }
-                                  return Container(
-                                    padding: const EdgeInsets.all(14.0),
-                                    decoration: BoxDecoration(
-                                      color: Colors.red.withValues(alpha: 0.08),
-                                      borderRadius: BorderRadius.circular(14.0),
-                                      border: Border.all(
-                                        color: Colors.red.withValues(alpha: 0.3),
-                                      ),
-                                    ),
-                                    child: Text(
-                                      _gamaeyaError!,
-                                      style: const TextStyle(
-                                        fontFamily: AppTheme.fontFamily,
-                                        fontSize: 13.5,
-                                        fontWeight: FontWeight.w600,
-                                        color: Colors.red,
-                                      ),
-                                    ),
-                                  );
+                                  return const SizedBox.shrink();
                                 }
 
                                 final dropdownValue = available.any(
@@ -741,78 +723,85 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
                                     ? _selectedGamaeyaId
                                     : null;
 
-                                return Column(
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.stretch,
-                                  children: [
-                                    DropdownButtonFormField<int>(
-                                      initialValue: dropdownValue,
-                                      decoration: InputDecoration(
-                                        labelText: l10n?.gamaeyaSelectLabel ??
-                                            'اختر الجمعية',
-                                        labelStyle: const TextStyle(
-                                          fontFamily: AppTheme.fontFamily,
-                                        ),
-                                        filled: true,
-                                        fillColor: AppColors.card,
-                                        border: OutlineInputBorder(
-                                          borderRadius:
-                                              BorderRadius.circular(14.0),
-                                          borderSide: BorderSide(
-                                            color: _gamaeyaError != null
-                                                ? Colors.red
-                                                : AppColors.dividers,
-                                          ),
-                                        ),
-                                        enabledBorder: OutlineInputBorder(
-                                          borderRadius:
-                                              BorderRadius.circular(14.0),
-                                          borderSide: BorderSide(
-                                            color: _gamaeyaError != null
-                                                ? Colors.red
-                                                : AppColors.dividers,
-                                          ),
-                                        ),
-                                      ),
-                                      items: available.map((g) {
-                                        final amountText =
-                                            GamaeyaFormatHelper.formatAmount(
-                                          g.monthlyAmount,
-                                          isArabic: isArabic,
-                                        );
-                                        return DropdownMenuItem<int>(
-                                          value: g.id,
-                                          child: Text(
-                                            '${g.name} ($amountText ${l10n?.currencyEgp ?? 'جنيه'})',
-                                            style: const TextStyle(
-                                              fontFamily: AppTheme.fontFamily,
-                                              fontSize: 14.0,
-                                            ),
-                                          ),
-                                        );
-                                      }).toList(),
-                                      onChanged: (val) {
-                                        setState(() {
-                                          _selectedGamaeyaId = val;
-                                          _gamaeyaError = null;
-                                        });
-                                      },
+                                return DropdownButtonFormField<int>(
+                                  initialValue: dropdownValue,
+                                  decoration: InputDecoration(
+                                    labelText: l10n?.gamaeyaSelectLabel ??
+                                        'اختر الجمعية',
+                                    labelStyle: const TextStyle(
+                                      fontFamily: AppTheme.fontFamily,
                                     ),
-                                    if (_gamaeyaError != null) ...[
-                                      const SizedBox(height: 6.0),
-                                      Text(
-                                        _gamaeyaError!,
+                                    filled: true,
+                                    fillColor: AppColors.card,
+                                    border: OutlineInputBorder(
+                                      borderRadius:
+                                          BorderRadius.circular(14.0),
+                                      borderSide: BorderSide(
+                                        color: (_gamaeyaError != null &&
+                                                _selectedGamaeyaId == null)
+                                            ? Colors.red
+                                            : AppColors.dividers,
+                                      ),
+                                    ),
+                                    enabledBorder: OutlineInputBorder(
+                                      borderRadius:
+                                          BorderRadius.circular(14.0),
+                                      borderSide: BorderSide(
+                                        color: (_gamaeyaError != null &&
+                                                _selectedGamaeyaId == null)
+                                            ? Colors.red
+                                            : AppColors.dividers,
+                                      ),
+                                    ),
+                                  ),
+                                  items: available.map((g) {
+                                    final amountText =
+                                        GamaeyaFormatHelper.formatAmount(
+                                      g.monthlyAmount,
+                                      isArabic: isArabic,
+                                    );
+                                    return DropdownMenuItem<int>(
+                                      value: g.id,
+                                      child: Text(
+                                        '${g.name} ($amountText ${l10n?.currencyEgp ?? 'جنيه'})',
                                         style: const TextStyle(
                                           fontFamily: AppTheme.fontFamily,
-                                          fontSize: 12.0,
-                                          color: Colors.red,
+                                          fontSize: 14.0,
                                         ),
                                       ),
-                                    ],
-                                  ],
+                                    );
+                                  }).toList(),
+                                  onChanged: (val) {
+                                    setState(() {
+                                      _selectedGamaeyaId = val;
+                                      _gamaeyaError = null;
+                                    });
+                                  },
                                 );
                               },
                             ),
+                            if (_gamaeyaError != null) ...[
+                              const SizedBox(height: 10.0),
+                              Container(
+                                padding: const EdgeInsets.all(14.0),
+                                decoration: BoxDecoration(
+                                  color: Colors.red.withValues(alpha: 0.08),
+                                  borderRadius: BorderRadius.circular(14.0),
+                                  border: Border.all(
+                                    color: Colors.red.withValues(alpha: 0.3),
+                                  ),
+                                ),
+                                child: Text(
+                                  _gamaeyaError!,
+                                  style: const TextStyle(
+                                    fontFamily: AppTheme.fontFamily,
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: Colors.red,
+                                  ),
+                                ),
+                              ),
+                            ],
                           ],
 
                           const SizedBox(height: 32.0),

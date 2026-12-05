@@ -16,6 +16,7 @@ import '../../domain/exceptions/gamaeya_exceptions.dart';
 import '../../domain/models/gamaeya_item.dart';
 import '../providers/gamaeya_providers.dart';
 import '../utils/gamaeya_format_helper.dart';
+import '../widgets/gamaeya_refund_sheet.dart';
 import '../widgets/gamaeya_summary_card.dart';
 
 class GamaeyaDetailsScreen extends ConsumerStatefulWidget {
@@ -155,6 +156,90 @@ class _GamaeyaDetailsScreenState extends ConsumerState<GamaeyaDetailsScreen> {
     }
   }
 
+  Future<List<int>> _getDueUnpaidMonths(GamaeyaItem gamaeya) async {
+    final nowCairo =
+        CairoTimeHelper.toCairo(ref.read(gamaeyaClockProvider)());
+    final payments = await ref
+        .read(gamaeyaRepositoryProvider)
+        .getPaymentsForGamaeya(gamaeya.id);
+    final paidMonths = payments.map((p) => p.monthNumber).toSet();
+    final dueUnpaid = <int>[];
+    for (int m = 1; m <= gamaeya.totalMonths; m++) {
+      if (!paidMonths.contains(m) &&
+          gamaeya.isInstallmentDue(m, nowCairo: nowCairo)) {
+        dueUnpaid.add(m);
+      }
+    }
+    return dueUnpaid;
+  }
+
+  Future<bool?> _showPayDueInstallmentDialog(
+    BuildContext context, {
+    required int unpaidCount,
+  }) {
+    final isArabic = Localizations.localeOf(context).languageCode == 'ar';
+    final countStr =
+        GamaeyaFormatHelper.formatPlainInt(unpaidCount, isArabic: isArabic);
+    final message = unpaidCount == 1
+        ? 'لازم تدفع القسط الشهري الأول'
+        : 'لسه عليك $countStr قسط، ادفعهم الأول';
+
+    return showDialog<bool>(
+      context: context,
+      barrierDismissible: true,
+      builder: (dialogContext) {
+        return Directionality(
+          textDirection: TextDirection.rtl,
+          child: AlertDialog(
+            backgroundColor: AppColors.card,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(20.0),
+            ),
+            title: Text(
+              message,
+              style: TextStyle(
+                fontFamily: AppTheme.fontFamily,
+                fontSize: 17.0,
+                fontWeight: FontWeight.bold,
+                color: AppColors.text,
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(false),
+                child: Text(
+                  'إلغاء',
+                  style: TextStyle(
+                    fontFamily: AppTheme.fontFamily,
+                    color: AppColors.secondaryText,
+                  ),
+                ),
+              ),
+              ElevatedButton(
+                onPressed: () => Navigator.of(dialogContext).pop(true),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.mainGreen,
+                  foregroundColor: Colors.white,
+                  elevation: 0,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10.0),
+                  ),
+                ),
+                child: const Text(
+                  'دفعت القسط',
+                  style: TextStyle(
+                    fontFamily: AppTheme.fontFamily,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
   Future<void> _receivePayout(
     BuildContext context,
     GamaeyaItem gamaeya,
@@ -163,6 +248,48 @@ class _GamaeyaDetailsScreenState extends ConsumerState<GamaeyaDetailsScreen> {
     setState(() => _isReceivingPayout = true);
 
     try {
+      var dueUnpaid = await _getDueUnpaidMonths(gamaeya);
+      if (!context.mounted) return;
+      if (dueUnpaid.isNotEmpty) {
+        while (dueUnpaid.isNotEmpty) {
+          if (!context.mounted) return;
+          final payNow = await _showPayDueInstallmentDialog(
+            context,
+            unpaidCount: dueUnpaid.length,
+          );
+          if (payNow != true || !context.mounted) return;
+
+          final amountInPiastres = (gamaeya.monthlyAmount * 100).round();
+          final nowCairo =
+              CairoTimeHelper.toCairo(ref.read(gamaeyaClockProvider)());
+          final targetYm = ArabicDateHelper.formatYearMonthKey(
+            nowCairo.year,
+            nowCairo.month,
+          );
+          final monthRemaining =
+              await ref.read(getMonthRemainingUseCaseProvider)(targetYm);
+          if (!context.mounted) return;
+          if (amountInPiastres > monthRemaining.remaining) {
+            await InsufficientBalanceDialog.show(
+              context: context,
+              requestedPiastres: amountInPiastres,
+              availablePiastres: monthRemaining.remaining,
+              isGamaeya: true,
+            );
+            return;
+          }
+
+          await ref.read(gamaeyaRepositoryProvider).payInstallment(
+                gamaeyaId: gamaeya.id,
+                monthNumber: dueUnpaid.first,
+              );
+          _invalidateHomeAndExpenses();
+          dueUnpaid = await _getDueUnpaidMonths(gamaeya);
+        }
+        return;
+      }
+
+      if (!context.mounted) return;
       final l10n = AppLocalizations.of(context);
       final isArabic = Localizations.localeOf(context).languageCode == 'ar';
       final payoutStr = GamaeyaFormatHelper.formatAmount(
@@ -204,6 +331,9 @@ class _GamaeyaDetailsScreenState extends ConsumerState<GamaeyaDetailsScreen> {
         subtitle: l10n?.gamaeyaPayoutSuccessSubtitle(payoutStr) ??
             'تم إضافة $payoutStr جنيه إلى رصيد الشهر',
       );
+    } on GamaeyaUnpaidInstallmentsBeforePayoutException catch (e) {
+      if (!context.mounted) return;
+      _showSnackBar(context, e.message);
     } on GamaeyaPayoutAlreadyReceivedException catch (_) {
       if (!context.mounted) return;
       final l10n = AppLocalizations.of(context);
@@ -260,9 +390,36 @@ class _GamaeyaDetailsScreenState extends ConsumerState<GamaeyaDetailsScreen> {
 
       if (confirmed != true || !context.mounted) return;
 
+      int? refundAmountInPiastres;
+      DateTime? refundedAt;
+      if (gamaeya.paidCount > 0 && !gamaeya.hasReceivedPayout) {
+        final nowCairo =
+            CairoTimeHelper.toCairo(ref.read(gamaeyaClockProvider)());
+        final decision = await GamaeyaRefundDialogs.showCancelRefundDialog(
+          context: context,
+          gamaeya: gamaeya,
+          nowCairo: nowCairo,
+        );
+        if (decision == null || !context.mounted) return;
+        if (decision.choice == GamaeyaCancelRefundChoice.full) {
+          refundAmountInPiastres = gamaeya.totalPaidPiastres;
+          refundedAt = decision.refundedAt;
+        } else if (decision.choice == GamaeyaCancelRefundChoice.partial) {
+          refundAmountInPiastres = decision.partialAmountInPiastres;
+          refundedAt = decision.refundedAt;
+        }
+      }
+
       final name = gamaeya.name;
       final wasDeleted =
-          await ref.read(gamaeyaRepositoryProvider).cancelGamaeya(gamaeya.id);
+          await ref.read(gamaeyaRepositoryProvider).cancelGamaeya(
+                gamaeya.id,
+                refundAmountInPiastres: refundAmountInPiastres,
+                refundedAt: refundedAt,
+              );
+      if (refundAmountInPiastres != null) {
+        _invalidateHomeAndExpenses();
+      }
 
       if (!context.mounted) return;
       if (wasDeleted) {
@@ -390,6 +547,13 @@ class _GamaeyaDetailsScreenState extends ConsumerState<GamaeyaDetailsScreen> {
                     GamaeyaSummaryCard(
                       gamaeya: gamaeya,
                       showPayoutAmount: true,
+                      onRecordRefund: gamaeya.hasRefundableRemaining
+                          ? () => GamaeyaRefundDialogs.recordLaterRefund(
+                                context: context,
+                                ref: ref,
+                                gamaeya: gamaeya,
+                              )
+                          : null,
                     ),
 
                     const SizedBox(height: 22.0),

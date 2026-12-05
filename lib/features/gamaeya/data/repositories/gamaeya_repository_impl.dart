@@ -39,6 +39,17 @@ class GamaeyaRepositoryImpl implements GamaeyaRepository {
 
   static const String _gamaeyaCategoryName = 'جمعيات';
   static const String _payoutDescriptionPrefix = 'قبض جمعية ';
+  static const String _refundDescriptionPrefix = 'استرجاع جمعية ';
+
+  void _validateNotFutureDate(DateTime dateUtc) {
+    final pickedCairo = CairoTimeHelper.toCairo(dateUtc);
+    final nowCairo = CairoTimeHelper.toCairo(_clock().toUtc());
+    final pickedDay = DateTime.utc(pickedCairo.year, pickedCairo.month, pickedCairo.day);
+    final today = DateTime.utc(nowCairo.year, nowCairo.month, nowCairo.day);
+    if (pickedDay.isAfter(today)) {
+      throw ArgumentError('لا يمكن اختيار تاريخ في المستقبل');
+    }
+  }
 
   String _sanitizeName(String name) {
     final stripped =
@@ -119,6 +130,7 @@ class GamaeyaRepositoryImpl implements GamaeyaRepository {
     final createdAtSec = row.read<int>('created_at');
     final payoutTransactionId = row.read<int?>('payout_transaction_id');
     final cancelledAtSec = row.read<int?>('cancelled_at');
+    final refundedPiastres = row.read<int?>('refunded_piastres') ?? 0;
     return GamaeyaItem(
       id: row.read<int>('id'),
       name: row.read<String>('name'),
@@ -131,6 +143,7 @@ class GamaeyaRepositoryImpl implements GamaeyaRepository {
       createdAt:
           DateTime.fromMillisecondsSinceEpoch(createdAtSec * 1000, isUtc: true),
       paidCount: row.read<int>('paid_count'),
+      totalRefundedAmount: refundedPiastres / 100.0,
       payoutTransactionId: payoutTransactionId,
       hasReceivedPayout: payoutTransactionId != null,
       cancelledAt: cancelledAtSec == null
@@ -154,7 +167,8 @@ class GamaeyaRepositoryImpl implements GamaeyaRepository {
       g.payout_transaction_id,
       g.cancelled_at,
       g.created_at,
-      COUNT(p.id) AS paid_count
+      COUNT(p.id) AS paid_count,
+      COALESCE((SELECT SUM(r.amount) FROM gamaeya_refunds r WHERE r.gamaeya_id = g.id), 0) AS refunded_piastres
     FROM gamaeyas g
     LEFT JOIN gamaeya_payments p ON p.gamaeya_id = g.id
     GROUP BY g.id
@@ -173,7 +187,8 @@ class GamaeyaRepositoryImpl implements GamaeyaRepository {
       g.payout_transaction_id,
       g.cancelled_at,
       g.created_at,
-      COUNT(p.id) AS paid_count
+      COUNT(p.id) AS paid_count,
+      COALESCE((SELECT SUM(r.amount) FROM gamaeya_refunds r WHERE r.gamaeya_id = g.id), 0) AS refunded_piastres
     FROM gamaeyas g
     LEFT JOIN gamaeya_payments p ON p.gamaeya_id = g.id
     WHERE g.id = ?1
@@ -202,7 +217,7 @@ class GamaeyaRepositoryImpl implements GamaeyaRepository {
     return _db
         .customSelect(
           _selectAllQuery,
-          readsFrom: {_db.gamaeyas, _db.gamaeyaPayments},
+          readsFrom: {_db.gamaeyas, _db.gamaeyaPayments, _db.gamaeyaRefunds},
         )
         .watch()
         .asyncMap((rows) => Future.wait(rows.map(_hydrateRow)));
@@ -214,7 +229,7 @@ class GamaeyaRepositoryImpl implements GamaeyaRepository {
         .customSelect(
           _selectByIdQuery,
           variables: [Variable<int>(id)],
-          readsFrom: {_db.gamaeyas, _db.gamaeyaPayments},
+          readsFrom: {_db.gamaeyas, _db.gamaeyaPayments, _db.gamaeyaRefunds},
         )
         .watchSingleOrNull()
         .asyncMap((row) async => row == null ? null : await _hydrateRow(row));
@@ -312,7 +327,19 @@ class GamaeyaRepositoryImpl implements GamaeyaRepository {
   }
 
   @override
-  Future<bool> cancelGamaeya(int id) async {
+  Future<bool> cancelGamaeya(
+    int id, {
+    int? refundAmountInPiastres,
+    DateTime? refundedAt,
+  }) async {
+    if (refundAmountInPiastres != null && refundAmountInPiastres <= 0) {
+      throw ArgumentError('مبلغ الاسترجاع يجب أن يكون أكبر من الصفر');
+    }
+    final effectiveRefundedAt = (refundedAt ?? _clock()).toUtc();
+    if (refundAmountInPiastres != null) {
+      _validateNotFutureDate(effectiveRefundedAt);
+    }
+
     final deleted = await _db.transaction(() async {
       final existing = await (_db.select(_db.gamaeyas)
             ..where((g) => g.id.equals(id)))
@@ -321,6 +348,9 @@ class GamaeyaRepositoryImpl implements GamaeyaRepository {
         throw ArgumentError('الجمعية غير موجودة');
       }
       if (existing.cancelledAt != null) {
+        if (refundAmountInPiastres != null) {
+          throw const GamaeyaCancelledException();
+        }
         return false;
       }
 
@@ -338,11 +368,43 @@ class GamaeyaRepositoryImpl implements GamaeyaRepository {
       }
 
       if (payments.isEmpty) {
+        if (refundAmountInPiastres != null) {
+          throw const GamaeyaRefundNotAllowedException();
+        }
         await (_db.delete(_db.gamaeyaPayments)
               ..where((p) => p.gamaeyaId.equals(id)))
             .go();
         await (_db.delete(_db.gamaeyas)..where((g) => g.id.equals(id))).go();
         return true;
+      }
+
+      if (refundAmountInPiastres != null) {
+        final totalPaidPiastres =
+            payments.length * (existing.monthlyAmount * 100).round();
+        if (refundAmountInPiastres > totalPaidPiastres) {
+          throw const GamaeyaRefundExceedsPaidException();
+        }
+
+        final catId = await _resolveDefaultIncomeCategoryId();
+        final description = '$_refundDescriptionPrefix${existing.name}';
+        final txId = await _db.into(_db.transactions).insert(
+              TransactionsCompanion.insert(
+                amount: refundAmountInPiastres,
+                description: description,
+                categoryId: catId,
+                kind: 'income',
+                source: 'text',
+                createdAt: effectiveRefundedAt,
+              ),
+            );
+        await _db.into(_db.gamaeyaRefunds).insert(
+              GamaeyaRefundsCompanion.insert(
+                gamaeyaId: id,
+                amount: refundAmountInPiastres,
+                transactionId: Value(txId),
+                refundedAt: effectiveRefundedAt,
+              ),
+            );
       }
 
       await (_db.update(_db.gamaeyas)..where((g) => g.id.equals(id))).write(
@@ -356,6 +418,73 @@ class GamaeyaRepositoryImpl implements GamaeyaRepository {
     await _reminderPrefs.removeSettings(id);
     await _notificationService.cancelGamaeyaNotification(id);
     return deleted;
+  }
+
+  @override
+  Future<int> recordGamaeyaRefund({
+    required int gamaeyaId,
+    required int amountInPiastres,
+    DateTime? refundedAt,
+  }) async {
+    if (amountInPiastres <= 0) {
+      throw ArgumentError('مبلغ الاسترجاع يجب أن يكون أكبر من الصفر');
+    }
+    final effectiveRefundedAt = (refundedAt ?? _clock()).toUtc();
+    _validateNotFutureDate(effectiveRefundedAt);
+
+    return await _db.transaction(() async {
+      final existing = await (_db.select(_db.gamaeyas)
+            ..where((g) => g.id.equals(gamaeyaId)))
+          .getSingleOrNull();
+      if (existing == null) {
+        throw ArgumentError('الجمعية غير موجودة');
+      }
+      if (existing.cancelledAt == null || existing.payoutTransactionId != null) {
+        throw const GamaeyaRefundNotAllowedException();
+      }
+
+      final payments = await (_db.select(_db.gamaeyaPayments)
+            ..where((p) => p.gamaeyaId.equals(gamaeyaId)))
+          .get();
+      if (payments.isEmpty) {
+        throw const GamaeyaRefundNotAllowedException();
+      }
+
+      final totalPaidPiastres =
+          payments.length * (existing.monthlyAmount * 100).round();
+      final existingRefunds = await (_db.select(_db.gamaeyaRefunds)
+            ..where((r) => r.gamaeyaId.equals(gamaeyaId)))
+          .get();
+      final totalRefundedPiastres =
+          existingRefunds.fold<int>(0, (sum, r) => sum + r.amount);
+      final remainingPiastres = totalPaidPiastres - totalRefundedPiastres;
+
+      if (remainingPiastres <= 0 || amountInPiastres > remainingPiastres) {
+        throw const GamaeyaRefundExceedsPaidException();
+      }
+
+      final catId = await _resolveDefaultIncomeCategoryId();
+      final description = '$_refundDescriptionPrefix${existing.name}';
+      final txId = await _db.into(_db.transactions).insert(
+            TransactionsCompanion.insert(
+              amount: amountInPiastres,
+              description: description,
+              categoryId: catId,
+              kind: 'income',
+              source: 'text',
+              createdAt: effectiveRefundedAt,
+            ),
+          );
+
+      return await _db.into(_db.gamaeyaRefunds).insert(
+            GamaeyaRefundsCompanion.insert(
+              gamaeyaId: gamaeyaId,
+              amount: amountInPiastres,
+              transactionId: Value(txId),
+              refundedAt: effectiveRefundedAt,
+            ),
+          );
+    });
   }
 
   @override
@@ -585,6 +714,25 @@ class GamaeyaRepositoryImpl implements GamaeyaRepository {
         throw GamaeyaPayoutNotDueYetException(
           year: payoutMy.year,
           month: payoutMy.month,
+        );
+      }
+
+      final payments = await (_db.select(_db.gamaeyaPayments)
+            ..where((p) => p.gamaeyaId.equals(gamaeyaId)))
+          .get();
+      final paidMonths = payments.map((p) => p.monthNumber).toSet();
+      int unpaidDueCount = 0;
+      for (int m = 1; m <= gamaeya.totalMonths; m++) {
+        if (paidMonths.contains(m)) continue;
+        final dueMy = _monthYearForTurn(gamaeya.startDate, m);
+        final dueIdx = GamaeyaItem.monthIndex(dueMy.year, dueMy.month);
+        if (currentMonthIdx >= dueIdx) {
+          unpaidDueCount++;
+        }
+      }
+      if (unpaidDueCount > 0) {
+        throw GamaeyaUnpaidInstallmentsBeforePayoutException(
+          unpaidCount: unpaidDueCount,
         );
       }
 

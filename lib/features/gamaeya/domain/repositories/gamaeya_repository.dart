@@ -35,7 +35,21 @@ abstract class GamaeyaRepository {
   /// Cancels a gamaeya.
   /// If nothing was paid and nothing was received, deletes the group completely (returns true).
   /// Otherwise marks it cancelled (returns false) while preserving all transactions and cancelling reminders.
-  Future<bool> cancelGamaeya(int id);
+  /// If [refundAmountInPiastres] is provided (> 0 and <= total paid), records a refund income transaction
+  /// and cancels the gamaeya in ONE database transaction.
+  Future<bool> cancelGamaeya(
+    int id, {
+    int? refundAmountInPiastres,
+    DateTime? refundedAt,
+  });
+
+  /// Records a refund income transaction for an already cancelled gamaeya.
+  /// Validates that [amountInPiastres] > 0 and <= (totalPaid - totalRefunded).
+  Future<int> recordGamaeyaRefund({
+    required int gamaeyaId,
+    required int amountInPiastres,
+    DateTime? refundedAt,
+  });
 
   /// Deletes a gamaeya only if it has zero paid installments.
   /// Any already recorded transactions are preserved.

@@ -20,12 +20,13 @@ part 'app_database.g.dart';
   ExpectedIncomeReceiptParts,
   Gamaeyas,
   GamaeyaPayments,
+  GamaeyaRefunds,
 ])
 class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? e]) : super(e ?? openEncryptedConnection());
 
   @override
-  int get schemaVersion => 13;
+  int get schemaVersion => 14;
 
   static const List<({String name, String icon, String color, int sortOrder})>
       defaultCategoryDefinitions = [
@@ -88,6 +89,7 @@ class AppDatabase extends _$AppDatabase {
             'CREATE INDEX IF NOT EXISTS idx_expected_income_receipts_plan_id ON expected_income_receipts (plan_id);',
             'CREATE INDEX IF NOT EXISTS idx_expected_income_receipts_due_date ON expected_income_receipts (due_date);',
             'CREATE INDEX IF NOT EXISTS idx_expected_income_receipt_parts_receipt_id ON expected_income_receipt_parts (receipt_id);',
+            'CREATE INDEX IF NOT EXISTS idx_gamaeya_refunds_gamaeya_id ON gamaeya_refunds (gamaeya_id);',
           ];
           for (final sql in indices) {
             try {
@@ -469,6 +471,20 @@ class AppDatabase extends _$AppDatabase {
           }
         }
 
+        if (from < 14) {
+          if (kDebugMode) {
+            debugPrint('[DB_DEBUG] onUpgrade (v13->v14): creating gamaeya_refunds table');
+          }
+          if (!await tableExists('gamaeya_refunds')) {
+            await m.createTable(gamaeyaRefunds);
+          }
+          try {
+            await customStatement(
+              'CREATE INDEX IF NOT EXISTS idx_gamaeya_refunds_gamaeya_id ON gamaeya_refunds (gamaeya_id);',
+            );
+          } catch (_) {}
+        }
+
         if (kDebugMode) {
           debugPrint('[DB_DEBUG] onUpgrade: finished migration successfully in ${sw.elapsedMilliseconds}ms');
         }
@@ -526,6 +542,7 @@ class AppDatabase extends _$AppDatabase {
   /// Child tables referencing parent tables via foreign keys are deleted first.
   Future<void> clearAllData() async {
     await transaction(() async {
+      await delete(gamaeyaRefunds).go();
       await delete(gamaeyaPayments).go();
       await delete(gamaeyas).go();
       await delete(expectedIncomeReceiptParts).go();
