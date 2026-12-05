@@ -36,6 +36,7 @@ import 'package:baqy/features/expenses/presentation/providers/expense_providers.
 import 'package:baqy/features/gamaeya/presentation/utils/gamaeya_format_helper.dart';
 import 'package:baqy/features/expenses/presentation/screens/add_expense_screen.dart';
 import 'package:baqy/features/expenses/presentation/widgets/transaction_actions_sheet.dart';
+import 'package:baqy/features/home/domain/utils/month_insights_calculator.dart';
 import 'package:baqy/features/home/presentation/controllers/budget_monitor_controller.dart';
 import 'package:baqy/features/home/presentation/widgets/recent_transactions_section.dart';
 import 'package:baqy/features/gamaeya/data/repositories/gamaeya_repository_impl.dart';
@@ -3570,10 +3571,10 @@ void main() {
         expect(item.totalRefundedAmount, equals(2000.0));
         expect(item.hasRefundableRemaining, isFalse);
 
-        // Installment expenses untouched; remaining rises by exact 2000 refund
+        // Installment expenses row stays in DB; monthly netSpent/netIncome apply Dec's 1000 installment against 2000 refund
         final remaining = await expenseRepo.getRemainingOfMonth('2026-12');
-        expect(remaining.expenses, equals(100000));
-        expect(remaining.income, equals(200000));
+        expect(remaining.expenses, equals(0));
+        expect(remaining.income, equals(100000));
         expect(remaining.remaining, equals(600000));
 
         // Refund row is locked from expense edit/delete
@@ -3835,6 +3836,378 @@ void main() {
           () => clockedRepo.cancelGamaeya(receivedId),
           throwsA(isA<GamaeyaCannotCancelAfterPayoutException>()),
         );
+      },
+    );
+
+    test(
+      '55. Refund equal to installment in same month sets netSpent=0, hides "جمعيات" category, keeps income=0 and remaining unchanged',
+      () async {
+        final decClock = DateTime.utc(2026, 12, 15, 12, 0);
+        final clockedRepo = GamaeyaRepositoryImpl(
+          db,
+          clock: () => decClock,
+          notificationService: fakeNotif,
+        );
+        await expenseRepo.setMonthBudget(yearMonth: '2026-12', amount: 100000);
+        final gId = await clockedRepo.addGamaeya(
+          name: 'جمعية التساوي',
+          monthlyAmount: 500,
+          totalMonths: 4,
+          payoutTurn: 3,
+          startDate: DateTime.utc(2026, 12, 1),
+          payoutAmount: 2000,
+        );
+        await clockedRepo.payInstallment(
+          gamaeyaId: gId,
+          monthNumber: 1,
+          paidAt: DateTime.utc(2026, 12, 5),
+        );
+        final beforeCancel = await expenseRepo.getRemainingOfMonth('2026-12');
+        expect(beforeCancel.expenses, equals(50000));
+        expect(beforeCancel.remaining, equals(50000));
+
+        await clockedRepo.cancelGamaeya(
+          gId,
+          refundAmountInPiastres: 50000,
+          refundedAt: DateTime.utc(2026, 12, 15),
+        );
+
+        final afterRefund = await expenseRepo.getRemainingOfMonth('2026-12');
+        expect(afterRefund.expenses, equals(0));
+        expect(afterRefund.income, equals(0));
+        expect(afterRefund.remaining, equals(100000)); // budget 1000 - 500 + 500 = 1000
+
+        final cats = await expenseRepo.getTotalsPerCategoryPerMonth('2026-12');
+        expect(cats.any((c) => c.category.name == 'جمعيات'), isFalse);
+
+        // Refund row itself stays visible in day/month transactions
+        final allTxs = await expenseRepo.getAllTransactionsForMonth('2026-12');
+        expect(allTxs.any((t) => t.isGamaeyaRefund && t.amount == 50000), isTrue);
+      },
+    );
+
+    test(
+      '56. Partial refund reduces netSpent by refund, reduces "جمعيات" category, and keeps remaining unchanged',
+      () async {
+        final decClock = DateTime.utc(2026, 12, 15, 12, 0);
+        final clockedRepo = GamaeyaRepositoryImpl(
+          db,
+          clock: () => decClock,
+          notificationService: fakeNotif,
+        );
+        await expenseRepo.setMonthBudget(yearMonth: '2026-12', amount: 100000);
+        final gId = await clockedRepo.addGamaeya(
+          name: 'جمعية جزئي نفس الشهر',
+          monthlyAmount: 500,
+          totalMonths: 4,
+          payoutTurn: 3,
+          startDate: DateTime.utc(2026, 12, 1),
+          payoutAmount: 2000,
+        );
+        await clockedRepo.payInstallment(
+          gamaeyaId: gId,
+          monthNumber: 1,
+          paidAt: DateTime.utc(2026, 12, 5),
+        );
+        await clockedRepo.cancelGamaeya(
+          gId,
+          refundAmountInPiastres: 20000,
+          refundedAt: DateTime.utc(2026, 12, 15),
+        );
+
+        final rem = await expenseRepo.getRemainingOfMonth('2026-12');
+        expect(rem.expenses, equals(30000));
+        expect(rem.income, equals(0));
+        expect(rem.remaining, equals(70000));
+
+        final cats = await expenseRepo.getTotalsPerCategoryPerMonth('2026-12');
+        final gCat = cats.firstWhere((c) => c.category.name == 'جمعيات');
+        expect(gCat.totalAmount, equals(30000));
+      },
+    );
+
+    test(
+      '57. Refund in a later month only offsets that month\'s own installments; excess stays income; remaining unchanged in both months',
+      () async {
+        final janClock = DateTime.utc(2027, 1, 15, 12, 0);
+        final clockedRepo = GamaeyaRepositoryImpl(
+          db,
+          clock: () => janClock,
+          notificationService: fakeNotif,
+        );
+        await expenseRepo.setMonthBudget(yearMonth: '2026-12', amount: 100000);
+        await expenseRepo.setMonthBudget(yearMonth: '2027-01', amount: 100000);
+        final foodCat = await expenseRepo.getCategoryByName('أكل');
+        await expenseRepo.addTransaction(
+          amount: 20000,
+          description: 'غدا',
+          categoryId: foodCat!.id,
+          kind: 'expense',
+          source: 'text',
+          createdAt: DateTime.utc(2027, 1, 3),
+        );
+
+        final gId = await clockedRepo.addGamaeya(
+          name: 'جمعية شهرين',
+          monthlyAmount: 500,
+          totalMonths: 4,
+          payoutTurn: 3,
+          startDate: DateTime.utc(2026, 12, 1),
+          payoutAmount: 2000,
+        );
+        await clockedRepo.payInstallment(
+          gamaeyaId: gId,
+          monthNumber: 1,
+          paidAt: DateTime.utc(2026, 12, 5),
+        );
+        await clockedRepo.payInstallment(
+          gamaeyaId: gId,
+          monthNumber: 2,
+          paidAt: DateTime.utc(2027, 1, 5),
+        );
+        // Full 1000 refund arrives in Jan 2027 (which only has 500 gamaeya installment + 200 food)
+        await clockedRepo.cancelGamaeya(
+          gId,
+          refundAmountInPiastres: 100000,
+          refundedAt: DateTime.utc(2027, 1, 15),
+        );
+
+        final decRem = await expenseRepo.getRemainingOfMonth('2026-12');
+        expect(decRem.expenses, equals(50000));
+        expect(decRem.income, equals(0));
+        expect(decRem.remaining, equals(50000));
+
+        final janRem = await expenseRepo.getRemainingOfMonth('2027-01');
+        // Jan's 500 gamaeya installment is cancelled out, food 200 stays spent; excess 500 stays income
+        expect(janRem.expenses, equals(20000));
+        expect(janRem.income, equals(50000));
+        expect(janRem.remaining, equals(130000)); // 1000 budget + 500 excess - 200 food = 1300
+
+        final janCats = await expenseRepo.getTotalsPerCategoryPerMonth('2027-01');
+        expect(janCats.any((c) => c.category.name == 'جمعيات'), isFalse);
+        expect(janCats.firstWhere((c) => c.category.name == 'أكل').totalAmount, equals(20000));
+      },
+    );
+
+    test(
+      '58. Two gamaeyas with refunds in the same month aggregate cleanly',
+      () async {
+        final decClock = DateTime.utc(2026, 12, 15, 12, 0);
+        final clockedRepo = GamaeyaRepositoryImpl(
+          db,
+          clock: () => decClock,
+          notificationService: fakeNotif,
+        );
+        await expenseRepo.setMonthBudget(yearMonth: '2026-12', amount: 300000);
+        final g1 = await clockedRepo.addGamaeya(
+          name: 'جمعية ١',
+          monthlyAmount: 500,
+          totalMonths: 3,
+          payoutTurn: 2,
+          startDate: DateTime.utc(2026, 12, 1),
+          payoutAmount: 1500,
+        );
+        final g2 = await clockedRepo.addGamaeya(
+          name: 'جمعية ٢',
+          monthlyAmount: 400,
+          totalMonths: 3,
+          payoutTurn: 2,
+          startDate: DateTime.utc(2026, 12, 1),
+          payoutAmount: 1200,
+        );
+        await clockedRepo.payInstallment(gamaeyaId: g1, monthNumber: 1);
+        await clockedRepo.payInstallment(gamaeyaId: g2, monthNumber: 1);
+        await clockedRepo.cancelGamaeya(g1, refundAmountInPiastres: 50000, refundedAt: decClock);
+        await clockedRepo.cancelGamaeya(g2, refundAmountInPiastres: 20000, refundedAt: decClock);
+
+        final rem = await expenseRepo.getRemainingOfMonth('2026-12');
+        expect(rem.expenses, equals(20000)); // 900 - 700 = 200
+        expect(rem.income, equals(0));
+        expect(rem.remaining, equals(280000));
+
+        final cats = await expenseRepo.getTotalsPerCategoryPerMonth('2026-12');
+        expect(cats.firstWhere((c) => c.category.name == 'جمعيات').totalAmount, equals(20000));
+      },
+    );
+
+    test(
+      '59. Budget warning and insights percentage use netSpent, and month with no refunds is unchanged',
+      () async {
+        final decClock = DateTime.utc(2026, 12, 15, 12, 0);
+        final clockedRepo = GamaeyaRepositoryImpl(
+          db,
+          clock: () => decClock,
+          notificationService: fakeNotif,
+        );
+        await expenseRepo.setMonthBudget(yearMonth: '2026-12', amount: 100000);
+        final foodCat = await expenseRepo.getCategoryByName('أكل');
+        await expenseRepo.addTransaction(
+          amount: 40000,
+          description: 'سوبر ماركت',
+          categoryId: foodCat!.id,
+          kind: 'expense',
+          source: 'text',
+          createdAt: DateTime.utc(2026, 12, 3),
+        );
+        final gId = await clockedRepo.addGamaeya(
+          name: 'جمعية التحذير',
+          monthlyAmount: 500,
+          totalMonths: 3,
+          payoutTurn: 2,
+          startDate: DateTime.utc(2026, 12, 1),
+          payoutAmount: 1500,
+        );
+        await clockedRepo.payInstallment(
+          gamaeyaId: gId,
+          monthNumber: 1,
+          paidAt: DateTime.utc(2026, 12, 5),
+        );
+
+        // Before refund: 900 / 1000 = 90% >= 80% warning
+        final before = await expenseRepo.getRemainingOfMonth('2026-12');
+        expect(before.expenses, equals(90000));
+        expect(
+          BudgetMonitorController.isThresholdReached(
+            totalBudget: before.monthMoney / 100.0,
+            spentAmount: before.expenses / 100.0,
+          ),
+          isTrue,
+        );
+
+        // Refund 500 -> netSpent = 400 / 1000 = 40% -> no longer >= 80%
+        await clockedRepo.cancelGamaeya(
+          gId,
+          refundAmountInPiastres: 50000,
+          refundedAt: decClock,
+        );
+        final after = await expenseRepo.getRemainingOfMonth('2026-12');
+        expect(after.expenses, equals(40000));
+        expect(
+          BudgetMonitorController.isThresholdReached(
+            totalBudget: after.monthMoney / 100.0,
+            spentAmount: after.expenses / 100.0,
+          ),
+          isFalse,
+        );
+        final insights = MonthInsightsCalculator.calculate(
+          year: 2026,
+          month: 12,
+          remainingPiastres: after.remaining,
+          spentPiastres: after.expenses,
+          monthMoneyPiastres: after.monthMoney,
+          prevMonthSpentPiastres: null,
+          currMonthName: 'ديسمبر',
+          prevMonthName: 'نوفمبر',
+          now: decClock,
+        );
+        expect(insights.comparisonText, contains('٤٠٪'));
+
+        // Month with no refunds (Nov 2026) is completely unchanged
+        await expenseRepo.setMonthBudget(yearMonth: '2026-11', amount: 100000);
+        await expenseRepo.addTransaction(
+          amount: 25000,
+          description: 'أكل',
+          categoryId: foodCat.id,
+          kind: 'expense',
+          source: 'text',
+          createdAt: DateTime.utc(2026, 11, 5),
+        );
+        final nov = await expenseRepo.getRemainingOfMonth('2026-11');
+        expect(nov.expenses, equals(25000));
+        expect(nov.income, equals(0));
+        expect(nov.remaining, equals(75000));
+      },
+    );
+
+    test(
+      '60. PDF and Excel exports match screen totals (netSpent/netIncome) and include reconciling line',
+      () async {
+        final decClock = DateTime.utc(2026, 12, 15, 12, 0);
+        final clockedRepo = GamaeyaRepositoryImpl(
+          db,
+          clock: () => decClock,
+          notificationService: fakeNotif,
+        );
+        await expenseRepo.setMonthBudget(yearMonth: '2026-12', amount: 100000);
+        final gId = await clockedRepo.addGamaeya(
+          name: 'جمعية التصدير',
+          monthlyAmount: 500,
+          totalMonths: 3,
+          payoutTurn: 2,
+          startDate: DateTime.utc(2026, 12, 1),
+          payoutAmount: 1500,
+        );
+        await clockedRepo.payInstallment(
+          gamaeyaId: gId,
+          monthNumber: 1,
+          paidAt: DateTime.utc(2026, 12, 5),
+        );
+        await clockedRepo.cancelGamaeya(
+          gId,
+          refundAmountInPiastres: 50000,
+          refundedAt: decClock,
+        );
+
+        final buildUseCase = BuildMonthExportDataUseCase(expenseRepo);
+        final exportData = await buildUseCase(
+          yearMonth: '2026-12',
+          formatDayName: (_) => 'السبت',
+          formatTime: (_) => '12:00',
+          typeExpenseLabel: 'مصروف',
+          typeIncomeLabel: 'دخل',
+          typeSavingLabel: 'تحويش',
+          monthTitle: 'ديسمبر ٢٠٢٦',
+          categoryIncomeLabel: 'دخل',
+        );
+        expect(exportData, isNotNull);
+        expect(exportData!.expenses, equals(0));
+        expect(exportData.income, equals(0));
+        expect(exportData.remaining, equals(100000));
+        expect(exportData.appliedGamaeyaRefund, equals(50000));
+        expect(exportData.categories, isEmpty);
+
+        final regularFont = File(
+          'assets/fonts/Cairo-Regular.ttf',
+        ).readAsBytesSync();
+        final boldFont = File('assets/fonts/Cairo-Bold.ttf').readAsBytesSync();
+        const labels = {
+          'exportReportTitle': 'تقرير مصاريف الشهر',
+          'exportSummaryTitle': 'الملخص',
+          'exportTotalExpenses': 'إجمالي المصاريف',
+          'exportRemainingAmount': 'المبلغ المتبقي',
+          'exportMonthBudget': 'ميزانية الشهر',
+          'exportTotalIncome': 'إجمالي الدخل',
+          'exportOperationsCount': 'عدد العمليات',
+          'exportDailyTitle': 'توزيع المصاريف اليومية',
+          'exportCategoriesTitle': 'التصنيفات',
+          'exportOperationsTitle': 'العمليات',
+          'exportTypeExpense': 'مصروف',
+          'exportTypeIncome': 'دخل',
+          'exportTypeSaving': 'تحويش',
+          'exportTotalLabel': 'الإجمالي العام',
+          'exportPageOf': 'صفحة {current} من {total}',
+          'currencyEgp': 'جنيه',
+        };
+        final pdfBytes = await PdfExportService.generate(
+          data: exportData,
+          fontRegularBytes: regularFont,
+          fontBoldBytes: boldFont,
+          labels: labels,
+          isArabic: true,
+        );
+        expect(pdfBytes.length, greaterThan(100));
+
+        final excelBytes = ExcelExportService.generate(
+          data: exportData,
+          labels: labels,
+        );
+        final excel = Excel.decodeBytes(excelBytes);
+        final opsSheet = excel['العمليات'];
+        final allCellTexts = opsSheet.rows
+            .expand((r) => r)
+            .map((c) => c?.value?.toString() ?? '')
+            .join(' ');
+        expect(allCellTexts, contains('استرجاع جمعيات'));
       },
     );
   });
