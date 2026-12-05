@@ -1101,7 +1101,7 @@ void main() {
       expect(sched, isNotNull);
       expect(sched!.notificationMoment, equals(DateTime(2026, 6, 15, 18, 0, 3)));
 
-      // Completing the occurrence cancels the partial reminder
+      // Completing the occurrence cancels the 2026 partial reminder and advances to 2027
       await expectedRepo.confirmReceipt(
         planId: planId,
         dueDate: DateTime.utc(2026, 6, 15),
@@ -1110,9 +1110,19 @@ void main() {
       );
       expect(
         fakeNotif.scheduledReminders.where(
-          (e) => e.$1 == NotificationService.expectedIncomeNotificationId(planId),
+          (e) =>
+              e.$1 == NotificationService.expectedIncomeNotificationId(planId) &&
+              e.$2.year == 2026,
         ),
         isEmpty,
+      );
+      expect(
+        fakeNotif.scheduledReminders.any(
+          (e) =>
+              e.$1 == NotificationService.expectedIncomeNotificationId(planId) &&
+              e.$2 == DateTime(2027, 6, 14, 9, 0, 0),
+        ),
+        isTrue,
       );
     });
 
