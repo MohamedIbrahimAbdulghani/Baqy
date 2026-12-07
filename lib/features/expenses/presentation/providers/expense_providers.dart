@@ -5,7 +5,6 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 import '../../../../core/constants/app_colors.dart';
@@ -1025,22 +1024,20 @@ class VoiceRecordingNotifier extends Notifier<bool> {
       final file = File(savedPath);
       if (await file.exists() && await file.length() >= 100) {
         final parser = ref.read(geminiExpenseParserProvider);
-        if (parser.apiKey != null && parser.apiKey!.isNotEmpty) {
-          try {
-            final result = await parser.parseGoalAudio(file);
-            geminiRequestMs = geminiSw.elapsedMilliseconds;
-            if (result != null && result.targetAmountEgp > 0) {
-              goalResult = ParsedGoalResult(
-                name: GoalRepositoryImpl.sanitizeName(result.goalName),
-                targetAmount: result.targetAmountEgp,
-                icon: GoalIconHelper.validateOrResolve(
-                  result.icon,
-                  goalName: result.goalName,
-                ),
-              );
-            }
-          } catch (_) {}
-        }
+        try {
+          final result = await parser.parseGoalAudio(file);
+          geminiRequestMs = geminiSw.elapsedMilliseconds;
+          if (result != null && result.targetAmountEgp > 0) {
+            goalResult = ParsedGoalResult(
+              name: GoalRepositoryImpl.sanitizeName(result.goalName),
+              targetAmount: result.targetAmountEgp,
+              icon: GoalIconHelper.validateOrResolve(
+                result.icon,
+                goalName: result.goalName,
+              ),
+            );
+          }
+        } catch (_) {}
       }
     }
     if (geminiRequestMs == 0) geminiRequestMs = geminiSw.elapsedMilliseconds;
@@ -1114,24 +1111,6 @@ class VoiceRecordingNotifier extends Notifier<bool> {
     }
 
     final parser = ref.read(geminiExpenseParserProvider);
-    final useAiLogic = ref.read(useAiLogicProvider);
-    if (!useAiLogic) {
-      final key = parser.apiKey;
-      if (key == null || key.isEmpty) {
-        ref.read(voiceIsAnalyzingProvider.notifier).setVal(false);
-        if (activeContext != null && activeContext.mounted) {
-          _showConfigErrorDialog(
-            context: activeContext,
-            message:
-                'مفتاح GEMINI_API_KEY غير موجود في ملف .env أو إعدادات التطبيق. يرجى إضافته لمعالجة الصوت بالذكاء الاصطناعي.',
-            onManual: () {
-              activeContext.push('/add-expense');
-            },
-          );
-        }
-        return;
-      }
-    }
 
     final categories = await ref.read(getCategoriesUseCaseProvider)();
     final userRules = await ref
@@ -1365,71 +1344,6 @@ class VoiceRecordingNotifier extends Notifier<bool> {
       ),
     );
     return result ?? false;
-  }
-
-  void _showConfigErrorDialog({
-    required BuildContext context,
-    required String message,
-    required VoidCallback onManual,
-  }) {
-    showDialog(
-      context: context,
-      builder: (ctx) => Directionality(
-        textDirection: TextDirection.rtl,
-        child: AlertDialog(
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-          ),
-          backgroundColor: AppColors.card,
-          title: const Row(
-            children: [
-              Icon(Icons.key_off_rounded, color: Colors.amber),
-              SizedBox(width: 8),
-              Text(
-                'إعدادات الذكاء الاصطناعي',
-                style: TextStyle(
-                  fontFamily: AppTheme.fontFamily,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ],
-          ),
-          content: Text(
-            message,
-            style: const TextStyle(
-              fontFamily: AppTheme.fontFamily,
-              fontSize: 14,
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(ctx).pop(),
-              child: const Text(
-                'إغلاق',
-                style: TextStyle(fontFamily: AppTheme.fontFamily),
-              ),
-            ),
-            ElevatedButton(
-              onPressed: () {
-                Navigator.of(ctx).pop();
-                onManual();
-              },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.mainGreen,
-                foregroundColor: Colors.white,
-              ),
-              child: const Text(
-                'إضافة يدوي',
-                style: TextStyle(
-                  fontFamily: AppTheme.fontFamily,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
   }
 
   // Backward compatibility static helpers
@@ -1704,12 +1618,8 @@ class VoiceRecordingNotifier extends Notifier<bool> {
   }
 }
 
-final useAiLogicProvider = Provider<bool>((ref) {
-  return GeminiExpenseParser.useAiLogicFlag;
-});
-
 final geminiExpenseParserProvider = Provider<GeminiExpenseParser>((ref) {
-  return GeminiExpenseParser(useAiLogic: ref.watch(useAiLogicProvider));
+  return GeminiExpenseParser();
 });
 
 final skipVoiceReviewProvider = Provider<bool>((ref) => false);

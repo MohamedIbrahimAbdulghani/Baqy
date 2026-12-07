@@ -2,11 +2,11 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'package:drift/native.dart';
+import 'package:firebase_ai/firebase_ai.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:http/http.dart' as http;
-import 'package:http/testing.dart';
 import 'package:baqy/core/database/app_database.dart';
 import 'package:baqy/core/services/notification_service.dart';
 import 'package:baqy/core/utils/arabic_date_helper.dart';
@@ -61,12 +61,39 @@ class _FakeVoiceNotificationService extends NotificationService {
   }
 }
 
-http.Response _utf8JsonResponse(Map<String, dynamic> body, [int status = 200]) {
-  return http.Response.bytes(
-    utf8.encode(jsonEncode(body)),
-    status,
-    headers: {'content-type': 'application/json; charset=utf-8'},
-  );
+class _FakeGeminiAudioTransport implements GeminiAudioTransport {
+  _FakeGeminiAudioTransport(this._handler);
+
+  final Future<String> Function({
+    required String model,
+    required String systemPrompt,
+    required Uint8List audioBytes,
+    required String userText,
+    required Schema responseSchema,
+    required Duration timeout,
+    required bool includeThinking,
+  }) _handler;
+
+  @override
+  Future<String> sendAudio({
+    required String model,
+    required String systemPrompt,
+    required Uint8List audioBytes,
+    required String userText,
+    required Schema responseSchema,
+    required Duration timeout,
+    bool includeThinking = true,
+  }) {
+    return _handler(
+      model: model,
+      systemPrompt: systemPrompt,
+      audioBytes: audioBytes,
+      userText: userText,
+      responseSchema: responseSchema,
+      timeout: timeout,
+      includeThinking: includeThinking,
+    );
+  }
 }
 
 void main() {
@@ -89,51 +116,41 @@ void main() {
     test(
       '1. Model chain has at most ONE primary and ONE backup (fallback order: primary -> backup)',
       () async {
-        final requestedUrls = <String>[];
+        final requestedModels = <String>[];
 
-        final mockClient = MockClient((request) async {
-          requestedUrls.add(request.url.path);
+        final transport = _FakeGeminiAudioTransport(({
+          required model,
+          required systemPrompt,
+          required audioBytes,
+          required userText,
+          required responseSchema,
+          required timeout,
+          required includeThinking,
+        }) async {
+          requestedModels.add(model);
 
-          if (request.url.path.contains('gemini-3.6-flash')) {
-            return _utf8JsonResponse({
-              'error': {'code': 429, 'message': 'Rate limited'},
-            }, 429);
-          } else if (request.url.path.contains('gemini-3.5-flash-lite')) {
-            return _utf8JsonResponse({
-              'candidates': [
+          if (model.contains('gemini-3.6-flash')) {
+            throw QuotaExceeded('Rate limited');
+          } else if (model.contains('gemini-3.5-flash-lite')) {
+            return jsonEncode({
+              'transcript': 'فطار ب 50 جنيه',
+              'operations': [
                 {
-                  'finishReason': 'STOP',
-                  'content': {
-                    'parts': [
-                      {
-                        'text': jsonEncode({
-                          'transcript': 'فطار ب 50 جنيه',
-                          'operations': [
-                            {
-                              'amount_egp': 50,
-                              'description': 'فطار',
-                              'category_name': 'أكل',
-                              'is_new_category': false,
-                              'source_text': 'فطار ب 50 جنيه',
-                              'confidence': 0.99,
-                              'needs_review': false,
-                            },
-                          ],
-                        }),
-                      },
-                    ],
-                  },
+                  'amount_egp': 50,
+                  'description': 'فطار',
+                  'category_name': 'أكل',
+                  'is_new_category': false,
+                  'source_text': 'فطار ب 50 جنيه',
+                  'confidence': 0.99,
+                  'needs_review': false,
                 },
               ],
             });
           }
-          return http.Response('Not found', 404);
+          throw ServerException('Not found');
         });
 
-        final parser = GeminiExpenseParser(
-          client: mockClient,
-          apiKey: 'test_key',
-        );
+        final parser = GeminiExpenseParser(audioTransport: transport);
         expect(GeminiExpenseParser.modelName, 'gemini-3.6-flash');
         expect(GeminiExpenseParser.backupModelName, 'gemini-3.5-flash-lite');
 
@@ -144,162 +161,135 @@ void main() {
         expect(result.operations.length, 1);
         expect(result.operations.first.amount, 50);
 
-        expect(requestedUrls.length, 2);
-        expect(requestedUrls[0], contains('gemini-3.6-flash'));
-        expect(requestedUrls[1], contains('gemini-3.5-flash-lite'));
+        expect(requestedModels.length, 2);
+        expect(requestedModels[0], 'gemini-3.6-flash');
+        expect(requestedModels[1], 'gemini-3.5-flash-lite');
       },
     );
 
     test(
-      '2. Audio request sends maxOutputTokens 4096 and thinkingLevel MINIMAL for primary and backup',
+      '2. Audio request passes audioAiLogicSchema and includeThinking true for primary and backup',
       () async {
-        final interceptedBodies = <Map<String, dynamic>>[];
+        final attempts = <({String model, Schema schema, bool includeThinking})>[];
 
-        final mockClient = MockClient((request) async {
-          final body = jsonDecode(request.body) as Map<String, dynamic>;
-          interceptedBodies.add(body);
+        final transport = _FakeGeminiAudioTransport(({
+          required model,
+          required systemPrompt,
+          required audioBytes,
+          required userText,
+          required responseSchema,
+          required timeout,
+          required includeThinking,
+        }) async {
+          attempts.add((
+            model: model,
+            schema: responseSchema,
+            includeThinking: includeThinking,
+          ));
 
-          if (request.url.path.contains('gemini-3.6-flash')) {
-            return _utf8JsonResponse({
-              'error': {'code': 503, 'message': 'Unavailable'},
-            }, 503);
+          if (model.contains('gemini-3.6-flash')) {
+            throw ServerException('Unavailable');
           }
 
-          return _utf8JsonResponse({
-            'candidates': [
+          return jsonEncode({
+            'transcript': 'قهوة ب 50',
+            'operations': [
               {
-                'finishReason': 'STOP',
-                'content': {
-                  'parts': [
-                    {
-                      'text': jsonEncode({
-                        'transcript': 'قهوة ب 50',
-                        'operations': [
-                          {
-                            'amount_egp': 50,
-                            'description': 'قهوة',
-                            'category_name': 'مشروبات وكافيهات',
-                            'is_new_category': false,
-                            'source_text': 'قهوة ب 50',
-                            'confidence': 0.99,
-                            'needs_review': false,
-                          },
-                        ],
-                      }),
-                    },
-                  ],
-                },
+                'amount_egp': 50,
+                'description': 'قهوة',
+                'category_name': 'مشروبات وكافيهات',
+                'is_new_category': false,
+                'source_text': 'قهوة ب 50',
+                'confidence': 0.99,
+                'needs_review': false,
               },
             ],
           });
         });
 
-        final parser = GeminiExpenseParser(
-          client: mockClient,
-          apiKey: 'test_key',
-        );
+        final parser = GeminiExpenseParser(audioTransport: transport);
         final result = await parser.parseAudio(audioFile);
 
         expect(result, isNotNull);
-        expect(interceptedBodies.length, 2);
-
-        for (final body in interceptedBodies) {
-          final genConfig = body['generationConfig'] as Map<String, dynamic>;
-          expect(genConfig['maxOutputTokens'], equals(4096));
-          expect(
-            genConfig['thinkingConfig'],
-            equals({'thinkingLevel': 'MINIMAL'}),
-          );
+        expect(attempts.length, 2);
+        for (final attempt in attempts) {
+          expect(attempt.schema, GeminiExpenseParser.audioAiLogicSchema);
+          expect(attempt.includeThinking, isTrue);
         }
       },
     );
 
     test(
-      '3. Truncated JSON with MAX_TOKENS is treated as a failure and moves to backup',
+      '3. Truncated JSON is treated as a failure and moves to backup',
       () async {
-        final requestedUrls = <String>[];
+        final requestedModels = <String>[];
 
-        final mockClient = MockClient((request) async {
-          requestedUrls.add(request.url.path);
+        final transport = _FakeGeminiAudioTransport(({
+          required model,
+          required systemPrompt,
+          required audioBytes,
+          required userText,
+          required responseSchema,
+          required timeout,
+          required includeThinking,
+        }) async {
+          requestedModels.add(model);
 
-          if (request.url.path.contains('gemini-3.6-flash')) {
-            return _utf8JsonResponse({
-              'candidates': [
-                {
-                  'finishReason': 'MAX_TOKENS',
-                  'content': {
-                    'parts': [
-                      {
-                        // Truncated JSON response
-                        'text':
-                            '{"transcript":"فطار ب 50","operations":[{"amount_egp":50',
-                      },
-                    ],
-                  },
-                },
-              ],
-            });
+          if (model.contains('gemini-3.6-flash')) {
+            return '{"transcript":"فطار ب 50","operations":[{"amount_egp":50';
           }
 
-          return _utf8JsonResponse({
-            'candidates': [
+          return jsonEncode({
+            'transcript': 'فطار ب 50',
+            'operations': [
               {
-                'finishReason': 'STOP',
-                'content': {
-                  'parts': [
-                    {
-                      'text': jsonEncode({
-                        'transcript': 'فطار ب 50',
-                        'operations': [
-                          {
-                            'amount_egp': 50,
-                            'description': 'فطار',
-                            'category_name': 'أكل',
-                            'is_new_category': false,
-                            'source_text': 'فطار ب 50',
-                            'confidence': 0.98,
-                            'needs_review': false,
-                          },
-                        ],
-                      }),
-                    },
-                  ],
-                },
+                'amount_egp': 50,
+                'description': 'فطار',
+                'category_name': 'أكل',
+                'is_new_category': false,
+                'source_text': 'فطار ب 50',
+                'confidence': 0.98,
+                'needs_review': false,
               },
             ],
           });
         });
 
-        final parser = GeminiExpenseParser(
-          client: mockClient,
-          apiKey: 'test_key',
-        );
+        final parser = GeminiExpenseParser(audioTransport: transport);
         final result = await parser.parseAudio(audioFile);
 
         expect(result, isNotNull);
         expect(result!.operations.length, 1);
         expect(result.operations.first.amount, 50);
-        expect(requestedUrls.length, 2);
-        expect(requestedUrls[0], contains('gemini-3.6-flash'));
-        expect(requestedUrls[1], contains('gemini-3.5-flash-lite'));
+        expect(requestedModels.length, 2);
+        expect(requestedModels[0], 'gemini-3.6-flash');
+        expect(requestedModels[1], 'gemini-3.5-flash-lite');
       },
     );
 
     test('4. Offline goes local immediately without sending audio', () async {
-      int httpRequestCount = 0;
+      int transportRequestCount = 0;
 
-      final mockClient = MockClient((request) async {
-        httpRequestCount++;
-        return http.Response('Server error', 500);
+      final transport = _FakeGeminiAudioTransport(({
+        required model,
+        required systemPrompt,
+        required audioBytes,
+        required userText,
+        required responseSchema,
+        required timeout,
+        required includeThinking,
+      }) async {
+        transportRequestCount++;
+        throw ServerException('Server error');
       });
 
-      final parser = GeminiExpenseParser(client: mockClient, apiKey: 'test_key')
+      final parser = GeminiExpenseParser(audioTransport: transport)
         ..isOfflineForTesting = true;
 
       final result = await parser.parseAudio(audioFile);
 
       expect(result, isNull);
-      expect(httpRequestCount, equals(0));
+      expect(transportRequestCount, equals(0));
 
       const fallbackSpeechText = 'اشتريت قهوة بخمسين وركبت اوبر بتلاتين';
       final localOps = EgyptianExpenseParser.parse(fallbackSpeechText);
@@ -313,16 +303,19 @@ void main() {
     test(
       '5. When both Gemini models fail, parseAudio returns null and local parser handles text fallback',
       () async {
-        final mockClient = MockClient((request) async {
-          return _utf8JsonResponse({
-            'error': {'code': 503, 'message': 'Service unavailable'},
-          }, 503);
+        final transport = _FakeGeminiAudioTransport(({
+          required model,
+          required systemPrompt,
+          required audioBytes,
+          required userText,
+          required responseSchema,
+          required timeout,
+          required includeThinking,
+        }) async {
+          throw ServerException('Service unavailable');
         });
 
-        final parser = GeminiExpenseParser(
-          client: mockClient,
-          apiKey: 'test_key',
-        );
+        final parser = GeminiExpenseParser(audioTransport: transport);
         final geminiResult = await parser.parseAudio(audioFile);
 
         expect(geminiResult, isNull);
@@ -342,59 +335,44 @@ void main() {
     );
 
     test(
-      '6. A 400 caused by the thinking parameter retries the same model once without it',
+      '6. A thinking-related error retries the same model once without thinking',
       () async {
-        final requestedUrls = <String>[];
-        final sentBodies = <Map<String, dynamic>>[];
+        final attempts = <({String model, bool includeThinking})>[];
 
-        final mockClient = MockClient((request) async {
-          requestedUrls.add(request.url.path);
-          final body = jsonDecode(request.body) as Map<String, dynamic>;
-          sentBodies.add(body);
+        final transport = _FakeGeminiAudioTransport(({
+          required model,
+          required systemPrompt,
+          required audioBytes,
+          required userText,
+          required responseSchema,
+          required timeout,
+          required includeThinking,
+        }) async {
+          attempts.add((model: model, includeThinking: includeThinking));
 
-          if (sentBodies.length == 1) {
-            return _utf8JsonResponse({
-              'error': {
-                'code': 400,
-                'message':
-                    'Invalid JSON payload received. Unknown name "thinkingLevel" at generation_config.thinking_config',
-              },
-            }, 400);
+          if (attempts.length == 1) {
+            throw ServerException(
+              'Invalid JSON payload received. Unknown name "thinkingLevel" at generation_config.thinking_config',
+            );
           }
 
-          return _utf8JsonResponse({
-            'candidates': [
+          return jsonEncode({
+            'transcript': 'غدا ب 120 جنيه',
+            'operations': [
               {
-                'finishReason': 'STOP',
-                'content': {
-                  'parts': [
-                    {
-                      'text': jsonEncode({
-                        'transcript': 'غدا ب 120 جنيه',
-                        'operations': [
-                          {
-                            'amount_egp': 120,
-                            'description': 'غدا',
-                            'category_name': 'أكل',
-                            'is_new_category': false,
-                            'source_text': 'غدا ب 120 جنيه',
-                            'confidence': 0.99,
-                            'needs_review': false,
-                          },
-                        ],
-                      }),
-                    },
-                  ],
-                },
+                'amount_egp': 120,
+                'description': 'غدا',
+                'category_name': 'أكل',
+                'is_new_category': false,
+                'source_text': 'غدا ب 120 جنيه',
+                'confidence': 0.99,
+                'needs_review': false,
               },
             ],
           });
         });
 
-        final parser = GeminiExpenseParser(
-          client: mockClient,
-          apiKey: 'test_key',
-        );
+        final parser = GeminiExpenseParser(audioTransport: transport);
         final result = await parser.parseAudio(audioFile);
 
         expect(result, isNotNull);
@@ -402,62 +380,47 @@ void main() {
         expect(result.operations.first.amount, 120);
 
         // Retried the SAME primary model once (backup model was NOT called)
-        expect(requestedUrls.length, 2);
-        expect(requestedUrls[0], contains('gemini-3.6-flash'));
-        expect(requestedUrls[1], contains('gemini-3.6-flash'));
-
-        final firstGenConfig =
-            sentBodies[0]['generationConfig'] as Map<String, dynamic>;
-        final secondGenConfig =
-            sentBodies[1]['generationConfig'] as Map<String, dynamic>;
-        expect(
-          firstGenConfig['thinkingConfig'],
-          equals({'thinkingLevel': 'MINIMAL'}),
-        );
-        expect(secondGenConfig.containsKey('thinkingConfig'), isFalse);
-        expect(secondGenConfig['maxOutputTokens'], equals(4096));
+        expect(attempts.length, 2);
+        expect(attempts[0].model, 'gemini-3.6-flash');
+        expect(attempts[0].includeThinking, isTrue);
+        expect(attempts[1].model, 'gemini-3.6-flash');
+        expect(attempts[1].includeThinking, isFalse);
       },
     );
 
     test(
-      '7. Slow DNS does not block the request (4s timeout proceeds to HTTP call)',
+      '7. Slow DNS does not block the request (4s timeout proceeds to transport call)',
       () async {
-        int httpCallCount = 0;
+        int transportCallCount = 0;
 
-        final mockClient = MockClient((request) async {
-          httpCallCount++;
-          return _utf8JsonResponse({
-            'candidates': [
+        final transport = _FakeGeminiAudioTransport(({
+          required model,
+          required systemPrompt,
+          required audioBytes,
+          required userText,
+          required responseSchema,
+          required timeout,
+          required includeThinking,
+        }) async {
+          transportCallCount++;
+          return jsonEncode({
+            'transcript': 'مواصلات ب 25',
+            'operations': [
               {
-                'finishReason': 'STOP',
-                'content': {
-                  'parts': [
-                    {
-                      'text': jsonEncode({
-                        'transcript': 'مواصلات ب 25',
-                        'operations': [
-                          {
-                            'amount_egp': 25,
-                            'description': 'مواصلات',
-                            'category_name': 'مواصلات',
-                            'is_new_category': false,
-                            'source_text': 'مواصلات ب 25',
-                            'confidence': 0.99,
-                            'needs_review': false,
-                          },
-                        ],
-                      }),
-                    },
-                  ],
-                },
+                'amount_egp': 25,
+                'description': 'مواصلات',
+                'category_name': 'مواصلات',
+                'is_new_category': false,
+                'source_text': 'مواصلات ب 25',
+                'confidence': 0.99,
+                'needs_review': false,
               },
             ],
           });
         });
 
         final parser = GeminiExpenseParser(
-          client: mockClient,
-          apiKey: 'test_key',
+          audioTransport: transport,
           dnsLookup: (_) async {
             await Future<void>.delayed(const Duration(seconds: 5));
             return [];
@@ -466,7 +429,7 @@ void main() {
 
         final result = await parser.parseAudio(audioFile);
 
-        expect(httpCallCount, 1);
+        expect(transportCallCount, 1);
         expect(result, isNotNull);
         expect(result!.operations.length, 1);
         expect(result.operations.first.amount, 25);
@@ -474,59 +437,50 @@ void main() {
     );
 
     test('8. Valid answer with 3 expenses is parsed completely', () async {
-      final mockClient = MockClient((request) async {
-        return _utf8JsonResponse({
-          'candidates': [
+      final transport = _FakeGeminiAudioTransport(({
+        required model,
+        required systemPrompt,
+        required audioBytes,
+        required userText,
+        required responseSchema,
+        required timeout,
+        required includeThinking,
+      }) async {
+        return jsonEncode({
+          'transcript': 'ركبت اوبر ب 70 وجبت غدا ب 200 وشربت قهوة ب 55',
+          'operations': [
             {
-              'finishReason': 'STOP',
-              'content': {
-                'parts': [
-                  {
-                    'text': jsonEncode({
-                      'transcript':
-                          'ركبت اوبر ب 70 وجبت غدا ب 200 وشربت قهوة ب 55',
-                      'operations': [
-                        {
-                          'amount_egp': 70,
-                          'description': 'أوبر',
-                          'category_name': 'مواصلات',
-                          'is_new_category': false,
-                          'source_text': 'ركبت اوبر ب 70',
-                          'confidence': 0.98,
-                          'needs_review': false,
-                        },
-                        {
-                          'amount_egp': 200,
-                          'description': 'غدا',
-                          'category_name': 'أكل',
-                          'is_new_category': false,
-                          'source_text': 'وجبت غدا ب 200',
-                          'confidence': 0.98,
-                          'needs_review': false,
-                        },
-                        {
-                          'amount_egp': 55,
-                          'description': 'قهوة',
-                          'category_name': 'مشروبات وكافيهات',
-                          'is_new_category': false,
-                          'source_text': 'وشربت قهوة ب 55',
-                          'confidence': 0.98,
-                          'needs_review': false,
-                        },
-                      ],
-                    }),
-                  },
-                ],
-              },
+              'amount_egp': 70,
+              'description': 'أوبر',
+              'category_name': 'مواصلات',
+              'is_new_category': false,
+              'source_text': 'ركبت اوبر ب 70',
+              'confidence': 0.98,
+              'needs_review': false,
+            },
+            {
+              'amount_egp': 200,
+              'description': 'غدا',
+              'category_name': 'أكل',
+              'is_new_category': false,
+              'source_text': 'وجبت غدا ب 200',
+              'confidence': 0.98,
+              'needs_review': false,
+            },
+            {
+              'amount_egp': 55,
+              'description': 'قهوة',
+              'category_name': 'مشروبات وكافيهات',
+              'is_new_category': false,
+              'source_text': 'وشربت قهوة ب 55',
+              'confidence': 0.98,
+              'needs_review': false,
             },
           ],
         });
       });
 
-      final parser = GeminiExpenseParser(
-        client: mockClient,
-        apiKey: 'test_key',
-      );
+      final parser = GeminiExpenseParser(audioTransport: transport);
       final result = await parser.parseAudio(audioFile);
 
       expect(result, isNotNull);
@@ -584,16 +538,19 @@ void main() {
     testWidgets(
       '9. When both models fail, shows retry dialog and NEVER opens empty VoiceExpenseReviewSheet',
       (tester) async {
-        final mockClient = MockClient((request) async {
-          return _utf8JsonResponse({
-            'error': {'code': 503, 'message': 'Service unavailable'},
-          }, 503);
+        final transport = _FakeGeminiAudioTransport(({
+          required model,
+          required systemPrompt,
+          required audioBytes,
+          required userText,
+          required responseSchema,
+          required timeout,
+          required includeThinking,
+        }) async {
+          throw ServerException('Service unavailable');
         });
 
-        final parser = GeminiExpenseParser(
-          client: mockClient,
-          apiKey: 'test_key',
-        );
+        final parser = GeminiExpenseParser(audioTransport: transport);
 
         final container = ProviderContainer(
           overrides: [
@@ -652,48 +609,38 @@ void main() {
       '10. Tapping retry in retry dialog re-runs processAudioFile and opens review sheet on success',
       (tester) async {
         int requestBatch = 0;
-        final mockClient = MockClient((request) async {
+        final transport = _FakeGeminiAudioTransport(({
+          required model,
+          required systemPrompt,
+          required audioBytes,
+          required userText,
+          required responseSchema,
+          required timeout,
+          required includeThinking,
+        }) async {
           // First 2 calls (primary + backup) fail; 3rd call (retry) succeeds
           requestBatch++;
           if (requestBatch <= 2) {
-            return _utf8JsonResponse({
-              'error': {'code': 503, 'message': 'Temporary failure'},
-            }, 503);
+            throw ServerException('Temporary failure');
           }
 
-          return _utf8JsonResponse({
-            'candidates': [
+          return jsonEncode({
+            'transcript': 'فطار ب 80 جنيه',
+            'operations': [
               {
-                'finishReason': 'STOP',
-                'content': {
-                  'parts': [
-                    {
-                      'text': jsonEncode({
-                        'transcript': 'فطار ب 80 جنيه',
-                        'operations': [
-                          {
-                            'amount_egp': 80,
-                            'description': 'فطار',
-                            'category_name': 'أكل',
-                            'is_new_category': false,
-                            'source_text': 'فطار ب 80 جنيه',
-                            'confidence': 0.99,
-                            'needs_review': false,
-                          },
-                        ],
-                      }),
-                    },
-                  ],
-                },
+                'amount_egp': 80,
+                'description': 'فطار',
+                'category_name': 'أكل',
+                'is_new_category': false,
+                'source_text': 'فطار ب 80 جنيه',
+                'confidence': 0.99,
+                'needs_review': false,
               },
             ],
           });
         });
 
-        final parser = GeminiExpenseParser(
-          client: mockClient,
-          apiKey: 'test_key',
-        );
+        final parser = GeminiExpenseParser(audioTransport: transport);
 
         final container = ProviderContainer(
           overrides: [
@@ -757,30 +704,22 @@ void main() {
     testWidgets(
       '11. Zero operations (even when isFromShortcut is true) shows retry dialog and NEVER opens empty review sheet',
       (tester) async {
-        final mockClient = MockClient((request) async {
-          return _utf8JsonResponse({
-            'candidates': [
-              {
-                'finishReason': 'STOP',
-                'content': {
-                  'parts': [
-                    {
-                      'text': jsonEncode({
-                        'transcript': 'كلام فاضي',
-                        'operations': [],
-                      }),
-                    },
-                  ],
-                },
-              },
-            ],
+        final transport = _FakeGeminiAudioTransport(({
+          required model,
+          required systemPrompt,
+          required audioBytes,
+          required userText,
+          required responseSchema,
+          required timeout,
+          required includeThinking,
+        }) async {
+          return jsonEncode({
+            'transcript': 'كلام فاضي',
+            'operations': [],
           });
         });
 
-        final parser = GeminiExpenseParser(
-          client: mockClient,
-          apiKey: 'test_key',
-        );
+        final parser = GeminiExpenseParser(audioTransport: transport);
 
         final container = ProviderContainer(
           overrides: [
@@ -834,50 +773,42 @@ void main() {
     testWidgets(
       '12. Shortcut or skipVoiceReview with a needs-review operation (unverified amount) opens review sheet and does NOT auto-save',
       (tester) async {
-        final mockClient = MockClient((request) async {
-          return _utf8JsonResponse({
-            'candidates': [
+        final transport = _FakeGeminiAudioTransport(({
+          required model,
+          required systemPrompt,
+          required audioBytes,
+          required userText,
+          required responseSchema,
+          required timeout,
+          required includeThinking,
+        }) async {
+          return jsonEncode({
+            'transcript': 'فطار ب 80 وحاجة تانية',
+            'operations': [
               {
-                'finishReason': 'STOP',
-                'content': {
-                  'parts': [
-                    {
-                      'text': jsonEncode({
-                        'transcript': 'فطار ب 80 وحاجة تانية',
-                        'operations': [
-                          {
-                            'amount_egp': 80,
-                            'description': 'فطار',
-                            'category_name': 'أكل',
-                            'is_new_category': false,
-                            'source_text': 'فطار ب 80',
-                            'confidence': 0.99,
-                            'needs_review': false,
-                          },
-                          {
-                            // Hallucinated amount NOT in transcript, even with high confidence
-                            'amount_egp': 999,
-                            'description': 'حاجة تانية',
-                            'category_name': 'أخرى',
-                            'is_new_category': false,
-                            'source_text': 'حاجة تانية',
-                            'confidence': 0.99,
-                            'needs_review': false,
-                          },
-                        ],
-                      }),
-                    },
-                  ],
-                },
+                'amount_egp': 80,
+                'description': 'فطار',
+                'category_name': 'أكل',
+                'is_new_category': false,
+                'source_text': 'فطار ب 80',
+                'confidence': 0.99,
+                'needs_review': false,
+              },
+              {
+                // Hallucinated amount NOT in transcript, even with high confidence
+                'amount_egp': 999,
+                'description': 'حاجة تانية',
+                'category_name': 'أخرى',
+                'is_new_category': false,
+                'source_text': 'حاجة تانية',
+                'confidence': 0.99,
+                'needs_review': false,
               },
             ],
           });
         });
 
-        final parser = GeminiExpenseParser(
-          client: mockClient,
-          apiKey: 'test_key',
-        );
+        final parser = GeminiExpenseParser(audioTransport: transport);
 
         final container = ProviderContainer(
           overrides: [
@@ -941,40 +872,32 @@ void main() {
     testWidgets(
       '13. All-clear shortcut operations auto-save to DB without opening review sheet',
       (tester) async {
-        final mockClient = MockClient((request) async {
-          return _utf8JsonResponse({
-            'candidates': [
+        final transport = _FakeGeminiAudioTransport(({
+          required model,
+          required systemPrompt,
+          required audioBytes,
+          required userText,
+          required responseSchema,
+          required timeout,
+          required includeThinking,
+        }) async {
+          return jsonEncode({
+            'transcript': 'قهوة بخمسين جنيه',
+            'operations': [
               {
-                'finishReason': 'STOP',
-                'content': {
-                  'parts': [
-                    {
-                      'text': jsonEncode({
-                        'transcript': 'قهوة بخمسين جنيه',
-                        'operations': [
-                          {
-                            'amount_egp': 50,
-                            'description': 'قهوة',
-                            'category_name': 'مشروبات وكافيهات',
-                            'is_new_category': false,
-                            'source_text': 'قهوة بخمسين جنيه',
-                            'confidence': 0.99,
-                            'needs_review': false,
-                          },
-                        ],
-                      }),
-                    },
-                  ],
-                },
+                'amount_egp': 50,
+                'description': 'قهوة',
+                'category_name': 'مشروبات وكافيهات',
+                'is_new_category': false,
+                'source_text': 'قهوة بخمسين جنيه',
+                'confidence': 0.99,
+                'needs_review': false,
               },
             ],
           });
         });
 
-        final parser = GeminiExpenseParser(
-          client: mockClient,
-          apiKey: 'test_key',
-        );
+        final parser = GeminiExpenseParser(audioTransport: transport);
 
         final container = ProviderContainer(
           overrides: [
@@ -1038,40 +961,32 @@ void main() {
           amount: 2000, // 20 EGP < 50 EGP
         );
 
-        final mockClient = MockClient((request) async {
-          return _utf8JsonResponse({
-            'candidates': [
+        final transport = _FakeGeminiAudioTransport(({
+          required model,
+          required systemPrompt,
+          required audioBytes,
+          required userText,
+          required responseSchema,
+          required timeout,
+          required includeThinking,
+        }) async {
+          return jsonEncode({
+            'transcript': 'قهوة بخمسين جنيه',
+            'operations': [
               {
-                'finishReason': 'STOP',
-                'content': {
-                  'parts': [
-                    {
-                      'text': jsonEncode({
-                        'transcript': 'قهوة بخمسين جنيه',
-                        'operations': [
-                          {
-                            'amount_egp': 50,
-                            'description': 'قهوة',
-                            'category_name': 'مشروبات وكافيهات',
-                            'is_new_category': false,
-                            'source_text': 'قهوة بخمسين جنيه',
-                            'confidence': 0.99,
-                            'needs_review': false,
-                          },
-                        ],
-                      }),
-                    },
-                  ],
-                },
+                'amount_egp': 50,
+                'description': 'قهوة',
+                'category_name': 'مشروبات وكافيهات',
+                'is_new_category': false,
+                'source_text': 'قهوة بخمسين جنيه',
+                'confidence': 0.99,
+                'needs_review': false,
               },
             ],
           });
         });
 
-        final parser = GeminiExpenseParser(
-          client: mockClient,
-          apiKey: 'test_key',
-        );
+        final parser = GeminiExpenseParser(audioTransport: transport);
 
         final container = ProviderContainer(
           overrides: [
@@ -1126,40 +1041,32 @@ void main() {
     testWidgets(
       '13b. Shortcut undo snackbar auto-dismisses after 5s even when accessibleNavigation is enabled',
       (tester) async {
-        final mockClient = MockClient((request) async {
-          return _utf8JsonResponse({
-            'candidates': [
+        final transport = _FakeGeminiAudioTransport(({
+          required model,
+          required systemPrompt,
+          required audioBytes,
+          required userText,
+          required responseSchema,
+          required timeout,
+          required includeThinking,
+        }) async {
+          return jsonEncode({
+            'transcript': 'قهوة بخمسين جنيه',
+            'operations': [
               {
-                'finishReason': 'STOP',
-                'content': {
-                  'parts': [
-                    {
-                      'text': jsonEncode({
-                        'transcript': 'قهوة بخمسين جنيه',
-                        'operations': [
-                          {
-                            'amount_egp': 50,
-                            'description': 'قهوة',
-                            'category_name': 'مشروبات وكافيهات',
-                            'is_new_category': false,
-                            'source_text': 'قهوة بخمسين جنيه',
-                            'confidence': 0.99,
-                            'needs_review': false,
-                          },
-                        ],
-                      }),
-                    },
-                  ],
-                },
+                'amount_egp': 50,
+                'description': 'قهوة',
+                'category_name': 'مشروبات وكافيهات',
+                'is_new_category': false,
+                'source_text': 'قهوة بخمسين جنيه',
+                'confidence': 0.99,
+                'needs_review': false,
               },
             ],
           });
         });
 
-        final parser = GeminiExpenseParser(
-          client: mockClient,
-          apiKey: 'test_key',
-        );
+        final parser = GeminiExpenseParser(audioTransport: transport);
 
         final container = ProviderContainer(
           overrides: [
@@ -1212,102 +1119,6 @@ void main() {
     );
 
     testWidgets(
-      '13c. Shortcut auto-save shows insufficient balance dialog when budget is too low, skips save, and dismisses cleanly',
-      (tester) async {
-        final nowCairo = CairoTimeHelper.toCairo(DateTime.now());
-        final currentYm =
-            ArabicDateHelper.formatYearMonthKey(nowCairo.year, nowCairo.month);
-        await ExpenseRepositoryImpl(db).setMonthBudget(
-          yearMonth: currentYm,
-          amount: 2000, // 20 EGP < 50 EGP
-        );
-
-        final mockClient = MockClient((request) async {
-          return _utf8JsonResponse({
-            'candidates': [
-              {
-                'finishReason': 'STOP',
-                'content': {
-                  'parts': [
-                    {
-                      'text': jsonEncode({
-                        'transcript': 'قهوة بخمسين جنيه',
-                        'operations': [
-                          {
-                            'amount_egp': 50,
-                            'description': 'قهوة',
-                            'category_name': 'مشروبات وكافيهات',
-                            'is_new_category': false,
-                            'source_text': 'قهوة بخمسين جنيه',
-                            'confidence': 0.99,
-                            'needs_review': false,
-                          },
-                        ],
-                      }),
-                    },
-                  ],
-                },
-              },
-            ],
-          });
-        });
-
-        final parser = GeminiExpenseParser(
-          client: mockClient,
-          apiKey: 'test_key',
-        );
-
-        final container = ProviderContainer(
-          overrides: [
-            appDatabaseProvider.overrideWithValue(db),
-            geminiExpenseParserProvider.overrideWithValue(parser),
-            audioRecordingServiceProvider.overrideWithValue(
-              _FakeAudioRecordingService(),
-            ),
-          ],
-        );
-        addTearDown(container.dispose);
-
-        late BuildContext hostContext;
-        await tester.pumpWidget(
-          buildHost(
-            container,
-            child: Builder(
-              builder: (context) {
-                hostContext = context;
-                return const SizedBox.shrink();
-              },
-            ),
-          ),
-        );
-        await tester.pump();
-
-        late Future<void> processFuture;
-        await tester.runAsync(() async {
-          processFuture = container
-              .read(voiceRecordingProvider.notifier)
-              .processAudioFile(
-                audioFile.path,
-                context: hostContext,
-                isFromShortcut: true,
-              );
-          await Future<void>.delayed(const Duration(milliseconds: 250));
-        });
-        await tester.pumpAndSettle();
-
-        expect(find.text('المبلغ أكبر من الإجمالي المتوفر'), findsOneWidget);
-        expect(await db.select(db.transactions).get(), isEmpty);
-
-        await tester.tap(find.text('تمام، فهمت'));
-        await tester.pumpAndSettle();
-        await tester.runAsync(
-          () => processFuture.timeout(const Duration(seconds: 5)),
-        );
-        expect(find.text('المبلغ أكبر من الإجمالي المتوفر'), findsNothing);
-      },
-    );
-
-    testWidgets(
       '13d. Background auto-save without context sends generic notification without amount or name when save is skipped',
       (tester) async {
         final fakeNotif = _FakeVoiceNotificationService();
@@ -1324,40 +1135,32 @@ void main() {
           amount: 2000, // 20 EGP < 50 EGP
         );
 
-        final mockClient = MockClient((request) async {
-          return _utf8JsonResponse({
-            'candidates': [
+        final transport = _FakeGeminiAudioTransport(({
+          required model,
+          required systemPrompt,
+          required audioBytes,
+          required userText,
+          required responseSchema,
+          required timeout,
+          required includeThinking,
+        }) async {
+          return jsonEncode({
+            'transcript': 'قهوة بخمسين جنيه',
+            'operations': [
               {
-                'finishReason': 'STOP',
-                'content': {
-                  'parts': [
-                    {
-                      'text': jsonEncode({
-                        'transcript': 'قهوة بخمسين جنيه',
-                        'operations': [
-                          {
-                            'amount_egp': 50,
-                            'description': 'قهوة',
-                            'category_name': 'مشروبات وكافيهات',
-                            'is_new_category': false,
-                            'source_text': 'قهوة بخمسين جنيه',
-                            'confidence': 0.99,
-                            'needs_review': false,
-                          },
-                        ],
-                      }),
-                    },
-                  ],
-                },
+                'amount_egp': 50,
+                'description': 'قهوة',
+                'category_name': 'مشروبات وكافيهات',
+                'is_new_category': false,
+                'source_text': 'قهوة بخمسين جنيه',
+                'confidence': 0.99,
+                'needs_review': false,
               },
             ],
           });
         });
 
-        final parser = GeminiExpenseParser(
-          client: mockClient,
-          apiKey: 'test_key',
-        );
+        final parser = GeminiExpenseParser(audioTransport: transport);
 
         final container = ProviderContainer(
           overrides: [
@@ -1480,7 +1283,7 @@ void main() {
     );
   });
 
-  group('Goal Audio Parity Tests (4096, MAX_TOKENS, 15s/10s, thinking retry)', () {
+  group('Goal Audio Parity Tests (15s/10s, thinking retry, backup failover)', () {
     late Directory tempDir;
     late File audioFile;
 
@@ -1497,124 +1300,90 @@ void main() {
     });
 
     test(
-      '15. parseGoalAudio uses maxOutputTokens 4096, thinkingLevel MINIMAL, and retries same model on 400 thinking error',
+      '15. parseGoalAudio uses goalAiLogicSchema, includeThinking true, and retries same model on thinking error',
       () async {
-        final requestedUrls = <String>[];
-        final sentBodies = <Map<String, dynamic>>[];
+        final attempts = <({String model, Schema schema, bool includeThinking})>[];
 
-        final mockClient = MockClient((request) async {
-          requestedUrls.add(request.url.path);
-          final body = jsonDecode(request.body) as Map<String, dynamic>;
-          sentBodies.add(body);
+        final transport = _FakeGeminiAudioTransport(({
+          required model,
+          required systemPrompt,
+          required audioBytes,
+          required userText,
+          required responseSchema,
+          required timeout,
+          required includeThinking,
+        }) async {
+          attempts.add((
+            model: model,
+            schema: responseSchema,
+            includeThinking: includeThinking,
+          ));
 
-          if (sentBodies.length == 1) {
-            return _utf8JsonResponse({
-              'error': {
-                'code': 400,
-                'message': 'Invalid thinkingLevel parameter',
-              },
-            }, 400);
+          if (attempts.length == 1) {
+            throw ServerException('Invalid thinkingLevel parameter');
           }
 
-          return _utf8JsonResponse({
-            'candidates': [
-              {
-                'finishReason': 'STOP',
-                'content': {
-                  'parts': [
-                    {
-                      'text': jsonEncode({
-                        'transcript': 'عايز اشتري لابتوب بعشرين الف',
-                        'goal_name': 'لابتوب',
-                        'target_amount_egp': 20000,
-                        'icon': 'laptop',
-                      }),
-                    },
-                  ],
-                },
-              },
-            ],
+          return jsonEncode({
+            'transcript': 'عايز اشتري لابتوب بعشرين الف',
+            'goal_name': 'لابتوب',
+            'target_amount_egp': 20000,
+            'icon': 'laptop',
           });
         });
 
-        final parser = GeminiExpenseParser(
-          client: mockClient,
-          apiKey: 'test_key',
-        );
+        final parser = GeminiExpenseParser(audioTransport: transport);
         final result = await parser.parseGoalAudio(audioFile);
 
         expect(result, isNotNull);
         expect(result!.goalName, 'لابتوب');
         expect(result.targetAmountEgp, 20000);
-        expect(requestedUrls.length, 2);
-        expect(requestedUrls[0], contains('gemini-3.6-flash'));
-        expect(requestedUrls[1], contains('gemini-3.6-flash'));
-
-        final gen0 = sentBodies[0]['generationConfig'] as Map<String, dynamic>;
-        final gen1 = sentBodies[1]['generationConfig'] as Map<String, dynamic>;
-        expect(gen0['maxOutputTokens'], 4096);
-        expect(gen0['thinkingConfig'], {'thinkingLevel': 'MINIMAL'});
-        expect(gen1['maxOutputTokens'], 4096);
-        expect(gen1.containsKey('thinkingConfig'), isFalse);
+        expect(attempts.length, 2);
+        expect(attempts[0].model, 'gemini-3.6-flash');
+        expect(attempts[0].schema, GeminiExpenseParser.goalAiLogicSchema);
+        expect(attempts[0].includeThinking, isTrue);
+        expect(attempts[1].model, 'gemini-3.6-flash');
+        expect(attempts[1].schema, GeminiExpenseParser.goalAiLogicSchema);
+        expect(attempts[1].includeThinking, isFalse);
       },
     );
 
     test(
-      '16. parseGoalAudio treats MAX_TOKENS as failure and fails over to backup model',
+      '16. parseGoalAudio treats truncated JSON as failure and fails over to backup model',
       () async {
-        final requestedUrls = <String>[];
+        final requestedModels = <String>[];
 
-        final mockClient = MockClient((request) async {
-          requestedUrls.add(request.url.path);
+        final transport = _FakeGeminiAudioTransport(({
+          required model,
+          required systemPrompt,
+          required audioBytes,
+          required userText,
+          required responseSchema,
+          required timeout,
+          required includeThinking,
+        }) async {
+          requestedModels.add(model);
 
-          if (request.url.path.contains('gemini-3.6-flash')) {
-            return _utf8JsonResponse({
-              'candidates': [
-                {
-                  'finishReason': 'MAX_TOKENS',
-                  'content': {
-                    'parts': [
-                      {'text': '{"transcript":"عايز'},
-                    ],
-                  },
-                },
-              ],
-            });
+          if (model.contains('gemini-3.6-flash')) {
+            return '{"transcript":"عايز';
           }
 
-          return _utf8JsonResponse({
-            'candidates': [
-              {
-                'finishReason': 'STOP',
-                'content': {
-                  'parts': [
-                    {
-                      'text': jsonEncode({
-                        'transcript': 'عربية ب 300000',
-                        'goal_name': 'عربية',
-                        'target_amount_egp': 300000,
-                        'icon': 'directions_car',
-                      }),
-                    },
-                  ],
-                },
-              },
-            ],
+          return jsonEncode({
+            'transcript': 'عربية ب 300000',
+            'goal_name': 'عربية',
+            'target_amount_egp': 300000,
+            'icon': 'directions_car',
           });
         });
 
-        final parser = GeminiExpenseParser(
-          client: mockClient,
-          apiKey: 'test_key',
-        );
+        final parser = GeminiExpenseParser(audioTransport: transport);
         final result = await parser.parseGoalAudio(audioFile);
 
         expect(result, isNotNull);
         expect(result!.goalName, 'عربية');
         expect(result.targetAmountEgp, 300000);
-        expect(requestedUrls.length, 2);
-        expect(requestedUrls[0], contains('gemini-3.6-flash'));
-        expect(requestedUrls[1], contains('gemini-3.5-flash-lite'));
+        expect(requestedModels.length, 2);
+        expect(requestedModels[0], 'gemini-3.6-flash');
+        expect(requestedModels[1], 'gemini-3.5-flash-lite');
       },
     );
 
@@ -1630,45 +1399,39 @@ void main() {
           const Duration(seconds: 10),
         );
 
-        final requestedUrls = <String>[];
-        final mockClient = MockClient((request) async {
-          requestedUrls.add(request.url.path);
-          if (request.url.path.contains('gemini-3.6-flash')) {
+        final requestedModels = <({String model, Duration timeout})>[];
+        final transport = _FakeGeminiAudioTransport(({
+          required model,
+          required systemPrompt,
+          required audioBytes,
+          required userText,
+          required responseSchema,
+          required timeout,
+          required includeThinking,
+        }) async {
+          requestedModels.add((model: model, timeout: timeout));
+          if (model.contains('gemini-3.6-flash')) {
             throw TimeoutException('Simulated 15s primary timeout');
           }
-          return _utf8JsonResponse({
-            'candidates': [
-              {
-                'finishReason': 'STOP',
-                'content': {
-                  'parts': [
-                    {
-                      'text': jsonEncode({
-                        'transcript': 'سفر ب 15000',
-                        'goal_name': 'سفر',
-                        'target_amount_egp': 15000,
-                        'icon': 'flight',
-                      }),
-                    },
-                  ],
-                },
-              },
-            ],
+          return jsonEncode({
+            'transcript': 'سفر ب 15000',
+            'goal_name': 'سفر',
+            'target_amount_egp': 15000,
+            'icon': 'flight',
           });
         });
 
-        final parser = GeminiExpenseParser(
-          client: mockClient,
-          apiKey: 'test_key',
-        );
+        final parser = GeminiExpenseParser(audioTransport: transport);
         final result = await parser.parseGoalAudio(audioFile);
 
         expect(result, isNotNull);
         expect(result!.goalName, 'سفر');
         expect(result.targetAmountEgp, 15000);
-        expect(requestedUrls.length, 2);
-        expect(requestedUrls[0], contains('gemini-3.6-flash'));
-        expect(requestedUrls[1], contains('gemini-3.5-flash-lite'));
+        expect(requestedModels.length, 2);
+        expect(requestedModels[0].model, 'gemini-3.6-flash');
+        expect(requestedModels[0].timeout, const Duration(seconds: 15));
+        expect(requestedModels[1].model, 'gemini-3.5-flash-lite');
+        expect(requestedModels[1].timeout, const Duration(seconds: 10));
       },
     );
   });

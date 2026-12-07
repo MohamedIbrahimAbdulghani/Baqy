@@ -1038,4 +1038,65 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get okGotIt => 'تمام، فهمت';
+
+  @override
+  String get forgotPinButton => 'نسيت رمز المرور؟';
+
+  @override
+  String get forgotPinVerifying => 'جاري التحقق...';
+
+  @override
+  String get forgotPinTitle => 'إعادة تعيين رمز المرور';
+
+  @override
+  String get forgotPinConfirmMessage =>
+      'لتعيين رمز مرور جديد، يلزم التحقق من هويتك عبر نفس حساب جوجل المسجل حالياً على الجهاز:';
+
+  @override
+  String get forgotPinConfirmNote =>
+      'بعد التحقق بنجاح ستتمكن من اختيار رمز مرور جديد على جهازك مباشرة.';
+
+  @override
+  String get forgotPinVerifyAction => 'التحقق عبر جوجل';
+
+  @override
+  String get forgotPinNotSignedInMessage =>
+      'لا يمكن إعادة تعيين رمز المرور بدون تسجيل الدخول بحساب جوجل المرتبط بالتطبيق.';
+
+  @override
+  String get forgotPinSignInAction => 'تسجيل الدخول';
+
+  @override
+  String get forgotPinCancelledError =>
+      'تم إلغاء التحقق. لم يتم تغيير رمز المرور.';
+
+  @override
+  String get forgotPinAccountMismatchError =>
+      'الحساب المختار مختلف عن الحساب المسجل حالياً. يُرجى اختيار نفس حساب جوجل.';
+
+  @override
+  String get forgotPinFailedError =>
+      'تعذر التحقق من حساب جوجل. يُرجى التحقق من الإنترنت والمحاولة مرة أخرى.';
+
+  @override
+  String get forgotPinErrorTitle => 'تعذر التحقق من الحساب';
+
+  @override
+  String get resetPinEnterNewTitle => 'أدخل رمز المرور الجديد';
+
+  @override
+  String get resetPinConfirmNewTitle => 'تأكيد رمز المرور الجديد';
+
+  @override
+  String get resetPinEnterNewSubtitle =>
+      'اختر رمزاً مكوّناً من 4 أرقام لفتح التطبيق';
+
+  @override
+  String get resetPinConfirmNewSubtitle => 'أعد كتابة الرمز نفسه للتأكيد';
+
+  @override
+  String get resetPinMismatchError => 'الرمز غير متطابق، حاول مرة أخرى';
+
+  @override
+  String get forgotPinOk => 'حسناً';
 }

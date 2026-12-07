@@ -196,9 +196,6 @@ class FakeGeminiExpenseParser extends Fake implements GeminiExpenseParser {
   GeminiAudioErrorType errorType = GeminiAudioErrorType.none;
 
   @override
-  String? get apiKey => 'fake_api_key';
-
-  @override
   String get lastErrorMessage => errorMessage;
 
   @override

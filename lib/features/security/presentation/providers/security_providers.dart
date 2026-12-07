@@ -1,17 +1,13 @@
 import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../auth/domain/models/google_reauth_status.dart';
+import '../../../auth/presentation/providers/auth_providers.dart';
 import '../../data/repositories/security_repository_impl.dart';
 import '../../domain/models/security_settings.dart';
 import '../../domain/repositories/security_repository.dart';
-import '../../domain/usecases/reset_passcode_usecase.dart';
 
 final securityRepositoryProvider = Provider<SecurityRepository>((ref) {
   return SecurityRepositoryImpl();
-});
-
-final resetPasscodeUseCaseProvider = Provider<ResetPasscodeUseCase>((ref) {
-  final repo = ref.watch(securityRepositoryProvider);
-  return ResetPasscodeUseCase(repo);
 });
 
 class SecuritySettingsNotifier extends AsyncNotifier<SecuritySettings> {
@@ -75,17 +71,16 @@ class SecuritySettingsNotifier extends AsyncNotifier<SecuritySettings> {
     return success;
   }
 
-  Future<String> resetPasscodeAndSendEmail({
-    required String email,
-    String? userName,
-  }) async {
-    final useCase = ref.read(resetPasscodeUseCaseProvider);
-    final newPin = await useCase.execute(
-      email: email,
-      userName: userName,
-    );
+  Future<GoogleReauthStatus> reauthenticateForPinReset() async {
+    final authRepo = ref.read(authRepositoryProvider);
+    return authRepo.reauthenticateWithGoogle();
+  }
+
+  Future<void> completePinReset(String newPin) async {
+    final repo = ref.read(securityRepositoryProvider);
+    await repo.savePin(newPin);
+    await repo.resetFailedAttempts();
     await refresh();
-    return newPin;
   }
 }
 

@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'package:baqy/core/database/app_database.dart';
 import 'package:baqy/core/utils/arabic_date_helper.dart';
 import 'package:baqy/core/utils/cairo_time_helper.dart';
@@ -18,148 +17,12 @@ import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:http/http.dart' as http;
-import 'package:http/testing.dart';
-
-http.Response utf8Response(String body, [int status = 200]) {
-  return http.Response.bytes(
-    utf8.encode(body),
-    status,
-    headers: {'content-type': 'application/json; charset=utf-8'},
-  );
-}
 
 void main() {
-  group('15 Required Sentences: Dynamic Categories, Currencies & Rules', () {
-    // 1. Long 7-operations sentence
-    test('1. Complex long Egyptian sentence with 7 expenses and ignored narrative', () async {
-      const input =
-          'خرجت النهارده ركبت المواصلات ب70 جنيه رحت المحكمة خلصت وانا مروح ركبت توك توك ب30 جنيه وجبت فطار ب100 جنيه ونمت صحيت نزلت اشتريت لبس ب3000 جنيه واخدت فرابيه وايت موكا ب70 جنيه وبعد كده رحت لصحابي شربت قهوة معاهم ب70 جنيه وجبت اكل ومروح ب300 جنيه';
-
-      final mockResponse = jsonEncode({
-        'candidates': [
-          {
-            'content': {
-              'parts': [
-                {
-                  'text': jsonEncode([
-                    {
-                      'amount_egp': 70,
-                      'description': 'مواصلات',
-                      'category_name': 'مواصلات',
-                      'is_new_category': false,
-                      'source_text': 'ركبت المواصلات ب70 جنيه',
-                      'confidence': 0.98
-                    },
-                    {
-                      'amount_egp': 30,
-                      'description': 'توك توك',
-                      'category_name': 'مواصلات',
-                      'is_new_category': false,
-                      'source_text': 'ركبت توك توك ب30 جنيه',
-                      'confidence': 0.98
-                    },
-                    {
-                      'amount_egp': 100,
-                      'description': 'فطار',
-                      'category_name': 'أكل',
-                      'is_new_category': false,
-                      'source_text': 'وجبت فطار ب100 جنيه',
-                      'confidence': 0.98
-                    },
-                    {
-                      'amount_egp': 3000,
-                      'description': 'لبس',
-                      'category_name': 'ملابس',
-                      'is_new_category': false,
-                      'source_text': 'اشتريت لبس ب3000 جنيه',
-                      'confidence': 0.98
-                    },
-                    {
-                      'amount_egp': 70,
-                      'description': 'فرابيه وايت موكا',
-                      'category_name': 'مشروبات',
-                      'is_new_category': false,
-                      'source_text': 'واخدت فرابيه وايت موكا ب70 جنيه',
-                      'confidence': 0.98
-                    },
-                    {
-                      'amount_egp': 70,
-                      'description': 'قهوة مع الأصحاب',
-                      'category_name': 'مشروبات',
-                      'is_new_category': false,
-                      'source_text': 'شربت قهوة معاهم ب70 جنيه',
-                      'confidence': 0.98
-                    },
-                    {
-                      'amount_egp': 300,
-                      'description': 'أكل',
-                      'category_name': 'أكل',
-                      'is_new_category': false,
-                      'source_text': 'وجبت اكل ومروح ب300 جنيه',
-                      'confidence': 0.98
-                    }
-                  ])
-                }
-              ]
-            }
-          }
-        ]
-      });
-
-      final parser = GeminiExpenseParser(
-        client: MockClient((req) async => utf8Response(mockResponse)),
-        apiKey: 'test_key',
-      );
-      final result = await parser.parse(input);
-
-      expect(result, isNotNull);
-      expect(result!.length, equals(7));
-      expect(result[0].amount, equals(70));
-      expect(result[0].category, equals('مواصلات'));
-      expect(result[3].amount, equals(3000));
-      expect(result[3].category, equals('ملابس'));
-      expect(result[4].category, equals('مشروبات وكافيهات'));
-    });
-
+  group('Required Sentences: Local Fallback & Dynamic Categories, Currencies & Rules', () {
     // 2. برفيوم ← عناية شخصية
     test('2. برفيوم ← عناية شخصية', () async {
       const input = 'اشتريت برفيوم ب 1200 جنيه';
-
-      final mockResponse = jsonEncode({
-        'candidates': [
-          {
-            'content': {
-              'parts': [
-                {
-                  'text': jsonEncode([
-                    {
-                      'amount_egp': 1200,
-                      'description': 'برفيوم',
-                      'category_name': 'عناية شخصية',
-                      'is_new_category': false,
-                      'source_text': 'اشتريت برفيوم ب 1200 جنيه',
-                      'confidence': 0.97
-                    }
-                  ])
-                }
-              ]
-            }
-          }
-        ]
-      });
-
-      final parser = GeminiExpenseParser(
-        client: MockClient((req) async => utf8Response(mockResponse)),
-        apiKey: 'test_key',
-      );
-      final result = await parser.parse(input);
-
-      expect(result, isNotNull);
-      expect(result!.first.amount, equals(1200));
-      expect(result.first.category, equals('عناية شخصية'));
-
-      // Also verify local fallback
       final fallback = EgyptianExpenseParser.parse(input);
       expect(fallback.first.amount, equals(1200));
       expect(fallback.first.category, equals('عناية شخصية'));
@@ -168,40 +31,6 @@ void main() {
     // 3. فرابيه ← مشروبات
     test('3. فرابيه ← مشروبات', () async {
       const input = 'شربت فرابيه كراميل ب 85 جنيه';
-
-      final mockResponse = jsonEncode({
-        'candidates': [
-          {
-            'content': {
-              'parts': [
-                {
-                  'text': jsonEncode([
-                    {
-                      'amount_egp': 85,
-                      'description': 'فرابيه كراميل',
-                      'category_name': 'مشروبات',
-                      'is_new_category': false,
-                      'source_text': 'شربت فرابيه كراميل ب 85 جنيه',
-                      'confidence': 0.96
-                    }
-                  ])
-                }
-              ]
-            }
-          }
-        ]
-      });
-
-      final parser = GeminiExpenseParser(
-        client: MockClient((req) async => utf8Response(mockResponse)),
-        apiKey: 'test_key',
-      );
-      final result = await parser.parse(input);
-
-      expect(result, isNotNull);
-      expect(result!.first.amount, equals(85));
-      expect(result.first.category, equals('مشروبات وكافيهات'));
-
       final fallback = EgyptianExpenseParser.parse(input);
       expect(fallback.first.amount, equals(85));
       expect(fallback.first.category, equals('مشروبات وكافيهات'));
@@ -210,40 +39,6 @@ void main() {
     // 4. شاحن ← إلكترونيات
     test('4. شاحن ← إلكترونيات', () async {
       const input = 'اشتريت شاحن سريع ب 250 جنيه';
-
-      final mockResponse = jsonEncode({
-        'candidates': [
-          {
-            'content': {
-              'parts': [
-                {
-                  'text': jsonEncode([
-                    {
-                      'amount_egp': 250,
-                      'description': 'شاحن سريع',
-                      'category_name': 'إلكترونيات',
-                      'is_new_category': false,
-                      'source_text': 'اشتريت شاحن سريع ب 250 جنيه',
-                      'confidence': 0.96
-                    }
-                  ])
-                }
-              ]
-            }
-          }
-        ]
-      });
-
-      final parser = GeminiExpenseParser(
-        client: MockClient((req) async => utf8Response(mockResponse)),
-        apiKey: 'test_key',
-      );
-      final result = await parser.parse(input);
-
-      expect(result, isNotNull);
-      expect(result!.first.amount, equals(250));
-      expect(result.first.category, equals('إلكترونيات'));
-
       final fallback = EgyptianExpenseParser.parse(input);
       expect(fallback.first.amount, equals(250));
       expect(fallback.first.category, equals('إلكترونيات'));
@@ -252,126 +47,9 @@ void main() {
     // 5. قسط ← ديون وأقساط
     test('5. قسط ← ديون وأقساط', () async {
       const input = 'دفعت قسط الشقة 3500 جنيه';
-
-      final mockResponse = jsonEncode({
-        'candidates': [
-          {
-            'content': {
-              'parts': [
-                {
-                  'text': jsonEncode([
-                    {
-                      'amount_egp': 3500,
-                      'description': 'قسط الشقة',
-                      'category_name': 'ديون وأقساط',
-                      'is_new_category': false,
-                      'source_text': 'دفعت قسط الشقة 3500 جنيه',
-                      'confidence': 0.98
-                    }
-                  ])
-                }
-              ]
-            }
-          }
-        ]
-      });
-
-      final parser = GeminiExpenseParser(
-        client: MockClient((req) async => utf8Response(mockResponse)),
-        apiKey: 'test_key',
-      );
-      final result = await parser.parse(input);
-
-      expect(result, isNotNull);
-      expect(result!.first.amount, equals(3500));
-      expect(result.first.category, equals('ديون وأقساط'));
-
       final fallback = EgyptianExpenseParser.parse(input);
       expect(fallback.first.amount, equals(3500));
       expect(fallback.first.category, equals('ديون وأقساط'));
-    });
-
-    // 6. ذهب وملوش تصنيف ← يتنشئ تصنيف جديد
-    test('6. ذهب وملوش تصنيف ← يتنشئ تصنيف جديد', () async {
-      const input = 'اشتريت سبيكة ذهب ب 15000 جنيه';
-
-      final mockResponse = jsonEncode({
-        'candidates': [
-          {
-            'content': {
-              'parts': [
-                {
-                  'text': jsonEncode([
-                    {
-                      'amount_egp': 15000,
-                      'description': 'سبيكة ذهب',
-                      'category_name': 'ذهب ومجوهرات',
-                      'is_new_category': true,
-                      'new_category': {
-                        'name': 'ذهب ومجوهرات',
-                        'icon': 'trending_up',
-                        'color': '#4E8B7A'
-                      },
-                      'source_text': 'اشتريت سبيكة ذهب ب 15000 جنيه',
-                      'confidence': 0.95
-                    }
-                  ])
-                }
-              ]
-            }
-          }
-        ]
-      });
-
-      final parser = GeminiExpenseParser(
-        client: MockClient((req) async => utf8Response(mockResponse)),
-        apiKey: 'test_key',
-      );
-      final result = await parser.parse(input, categories: ['أكل', 'مواصلات']);
-
-      expect(result, isNotNull);
-      expect(result!.first.amount, equals(15000));
-      expect(result.first.isNewCategory, isTrue);
-      expect(result.first.newCategoryProposal?.name, equals('ذهب ومجوهرات'));
-    });
-
-    // 7. تصنيف موجود يستخدم مباشرة دون تكرار
-    test('7. تصنيف تم إنشاؤه يستخدم بعدها دون تكرار', () async {
-      const input = 'اشتريت اسهم ب 4000 جنيه';
-
-      final mockResponse = jsonEncode({
-        'candidates': [
-          {
-            'content': {
-              'parts': [
-                {
-                  'text': jsonEncode([
-                    {
-                      'amount_egp': 4000,
-                      'description': 'اسهم',
-                      'category_name': 'استثمار وادخار',
-                      'is_new_category': false,
-                      'source_text': 'اشتريت اسهم ب 4000 جنيه',
-                      'confidence': 0.97
-                    }
-                  ])
-                }
-              ]
-            }
-          }
-        ]
-      });
-
-      final parser = GeminiExpenseParser(
-        client: MockClient((req) async => utf8Response(mockResponse)),
-        apiKey: 'test_key',
-      );
-      final result = await parser.parse(input, categories: ['استثمار وادخار']);
-
-      expect(result, isNotNull);
-      expect(result!.first.amount, equals(4000));
-      expect(result.first.isNewCategory, isFalse);
-      expect(result.first.category, equals('استثمار وادخار'));
     });
 
     // 8. جملة بمبلغ واحد
@@ -415,45 +93,6 @@ void main() {
     // 12. عملة أجنبية بمعادلة: "اشتريت $150 ب 8400 جنيه" ← عملية واحدة 8400
     test('12. "اشتريت \$150 ب 8400 جنيه" ← عملية واحدة 8400', () async {
       const input = 'اشتريت \$150 ب 8400 جنيه';
-
-      final mockResponse = jsonEncode({
-        'candidates': [
-          {
-            'content': {
-              'parts': [
-                {
-                  'text': jsonEncode([
-                    {
-                      'amount_egp': 8400,
-                      'description': 'دولار',
-                      'category_name': 'استثمار وادخار',
-                      'is_new_category': false,
-                      'foreign_amount': 150,
-                      'foreign_currency': 'USD',
-                      'source_text': 'اشتريت \$150 ب 8400 جنيه',
-                      'confidence': 0.98
-                    }
-                  ])
-                }
-              ]
-            }
-          }
-        ]
-      });
-
-      final parser = GeminiExpenseParser(
-        client: MockClient((req) async => utf8Response(mockResponse)),
-        apiKey: 'test_key',
-      );
-      final result = await parser.parse(input);
-
-      expect(result, isNotNull);
-      expect(result!.length, equals(1));
-      expect(result.first.amount, equals(8400));
-      expect(result.first.foreignAmount, equals(150.0));
-      expect(result.first.foreignCurrency, equals('USD'));
-
-      // Also test fallback equivalence
       final fallback = EgyptianExpenseParser.parse(input);
       expect(fallback.length, equals(1));
       expect(fallback.first.amount, equals(8400));
@@ -464,46 +103,6 @@ void main() {
     // 13. عملة أجنبية بمعادلة: "اشتريت سماعة ب 50 دولار يعني 2500 جنيه" ← واحدة 2500
     test('13. "اشتريت سماعة ب 50 دولار يعني 2500 جنيه" ← واحدة 2500', () async {
       const input = 'اشتريت سماعة ب 50 دولار يعني 2500 جنيه';
-
-      final mockResponse = jsonEncode({
-        'candidates': [
-          {
-            'content': {
-              'parts': [
-                {
-                  'text': jsonEncode([
-                    {
-                      'amount_egp': 2500,
-                      'description': 'سماعة',
-                      'category_name': 'إلكترونيات',
-                      'is_new_category': false,
-                      'foreign_amount': 50,
-                      'foreign_currency': 'USD',
-                      'source_text': 'اشتريت سماعة ب 50 دولار يعني 2500 جنيه',
-                      'confidence': 0.98
-                    }
-                  ])
-                }
-              ]
-            }
-          }
-        ]
-      });
-
-      final parser = GeminiExpenseParser(
-        client: MockClient((req) async => utf8Response(mockResponse)),
-        apiKey: 'test_key',
-      );
-      final result = await parser.parse(input);
-
-      expect(result, isNotNull);
-      expect(result!.length, equals(1));
-      expect(result.first.amount, equals(2500));
-      expect(result.first.foreignAmount, equals(50.0));
-      expect(result.first.foreignCurrency, equals('USD'));
-      expect(result.first.category, equals('إلكترونيات'));
-
-      // Also fallback
       final fallback = EgyptianExpenseParser.parse(input);
       expect(fallback.length, equals(1));
       expect(fallback.first.amount, equals(2500));
@@ -514,46 +113,6 @@ void main() {
     // 14. "دفعت 50 يورو" ← بدون مبلغ جنيه، محتاج مراجعة
     test('14. "دفعت 50 يورو" ← بدون مبلغ جنيه، محتاج مراجعة', () async {
       const input = 'دفعت 50 يورو';
-
-      final mockResponse = jsonEncode({
-        'candidates': [
-          {
-            'content': {
-              'parts': [
-                {
-                  'text': jsonEncode([
-                    {
-                      'amount_egp': null,
-                      'description': 'يورو',
-                      'category_name': 'أخرى',
-                      'is_new_category': false,
-                      'foreign_amount': 50,
-                      'foreign_currency': 'EUR',
-                      'source_text': 'دفعت 50 يورو',
-                      'confidence': 0.4
-                    }
-                  ])
-                }
-              ]
-            }
-          }
-        ]
-      });
-
-      final parser = GeminiExpenseParser(
-        client: MockClient((req) async => utf8Response(mockResponse)),
-        apiKey: 'test_key',
-      );
-      final result = await parser.parse(input);
-
-      expect(result, isNotNull);
-      expect(result!.length, equals(1));
-      expect(result.first.amount, isNull);
-      expect(result.first.foreignAmount, equals(50.0));
-      expect(result.first.foreignCurrency, equals('EUR'));
-      expect(result.first.needsReview, isTrue);
-
-      // Local fallback
       final fallback = EgyptianExpenseParser.parse(input);
       expect(fallback.length, equals(1));
       expect(fallback.first.amount, isNull);
@@ -565,51 +124,6 @@ void main() {
     // 15. "اشتريت تيشيرت ب 400 وبنطلون ب 600" ← اتنين
     test('15. "اشتريت تيشيرت ب 400 وبنطلون ب 600" ← اتنين', () async {
       const input = 'اشتريت تيشيرت ب 400 وبنطلون ب 600';
-
-      final mockResponse = jsonEncode({
-        'candidates': [
-          {
-            'content': {
-              'parts': [
-                {
-                  'text': jsonEncode([
-                    {
-                      'amount_egp': 400,
-                      'description': 'تيشيرت',
-                      'category_name': 'ملابس',
-                      'is_new_category': false,
-                      'source_text': 'اشتريت تيشيرت ب 400',
-                      'confidence': 0.98
-                    },
-                    {
-                      'amount_egp': 600,
-                      'description': 'بنطلون',
-                      'category_name': 'ملابس',
-                      'is_new_category': false,
-                      'source_text': 'وبنطلون ب 600',
-                      'confidence': 0.98
-                    }
-                  ])
-                }
-              ]
-            }
-          }
-        ]
-      });
-
-      final parser = GeminiExpenseParser(
-        client: MockClient((req) async => utf8Response(mockResponse)),
-        apiKey: 'test_key',
-      );
-      final result = await parser.parse(input);
-
-      expect(result, isNotNull);
-      expect(result!.length, equals(2));
-      expect(result[0].amount, equals(400));
-      expect(result[0].category, equals('ملابس'));
-      expect(result[1].amount, equals(600));
-      expect(result[1].category, equals('ملابس'));
-
       final fallback = EgyptianExpenseParser.parse(input);
       expect(fallback.length, equals(2));
       expect(fallback[0].amount, equals(400));
@@ -1267,42 +781,6 @@ void main() {
         expect(matched, equals('صدقات'));
       }
     });
-
-    test('GeminiExpenseParser parses "اديت عمتي 2000 جنيه صدقه" without falling to أخرى', () async {
-      const input = 'اديت عمتي 2000 جنيه صدقه';
-      final mockResponse = jsonEncode({
-        'candidates': [
-          {
-            'content': {
-              'parts': [
-                {
-                  'text': jsonEncode([
-                    {
-                      'amount_egp': 2000,
-                      'description': 'صدقة',
-                      'category_name': 'صدقة',
-                      'is_new_category': false,
-                      'source_text': 'اديت عمتي 2000 جنيه صدقه',
-                      'confidence': 0.98,
-                    }
-                  ])
-                }
-              ]
-            }
-          }
-        ]
-      });
-
-      final parser = GeminiExpenseParser(
-        client: MockClient((req) async => utf8Response(mockResponse)),
-        apiKey: 'test_key',
-      );
-      final result = await parser.parse(input);
-      expect(result, isNotNull);
-      expect(result!.length, equals(1));
-      expect(result.first.amount, equals(2000));
-      expect(result.first.category, equals('صدقات'));
-    });
   });
 
   group('11 Mandatory Test Cases & Continuous Recording Persistence', () {
@@ -1384,48 +862,6 @@ void main() {
       expect(res.length, equals(1));
       expect(res.first.amount, equals(3000));
       expect(CategoryMatcher.matchName(categoryName: res.first.category, availableNames: GeminiExpenseParser.defaultCategoryNames), equals('ملابس'));
-    });
-
-    test('11. Dynamic new category proposed by Gemini when no existing category matches', () async {
-      const input = 'اشتريت اشتراك نادي ب 600';
-      final mockResponse = jsonEncode({
-        'candidates': [
-          {
-            'content': {
-              'parts': [
-                {
-                  'text': jsonEncode([
-                    {
-                      'amount_egp': 600,
-                      'description': 'اشتراك نادي',
-                      'category_name': 'نوادي ورياضة',
-                      'is_new_category': true,
-                      'new_category': {
-                        'name': 'نوادي ورياضة',
-                        'icon': 'fitness_center',
-                        'color': '#2ECC71'
-                      },
-                      'source_text': 'اشتريت اشتراك نادي ب 600',
-                      'confidence': 0.95
-                    }
-                  ])
-                }
-              ]
-            }
-          }
-        ]
-      });
-
-      final parser = GeminiExpenseParser(
-        client: MockClient((req) async => utf8Response(mockResponse)),
-        apiKey: 'test_key',
-      );
-      final result = await parser.parse(input);
-      expect(result, isNotNull);
-      expect(result!.first.amount, equals(600));
-      expect(result.first.isNewCategory, isTrue);
-      expect(result.first.newCategoryProposal?.name, equals('نوادي ورياضة'));
-      expect(result.first.newCategoryProposal?.icon, equals('fitness_center'));
     });
 
     test('12. Voice Session Accumulator: does not lose text across 20s simulated silence pause and session restarts', () {

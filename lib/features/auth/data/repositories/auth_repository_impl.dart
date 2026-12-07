@@ -5,6 +5,7 @@ import 'package:google_sign_in/google_sign_in.dart';
 import '../../domain/exceptions/auth_exceptions.dart';
 import '../../domain/models/account_status.dart';
 import '../../domain/models/auth_user.dart';
+import '../../domain/models/google_reauth_status.dart';
 import '../../domain/repositories/auth_repository.dart';
 
 class AuthRepositoryImpl implements AuthRepository {
@@ -154,6 +155,74 @@ class AuthRepositoryImpl implements AuthRepository {
       }
       rethrow;
     }
+  }
+
+  @override
+  Future<GoogleReauthStatus> reauthenticateWithGoogle() async {
+    final user = _firebaseAuth.currentUser;
+    if (user == null) {
+      return GoogleReauthStatus.notSignedIn;
+    }
+
+    try {
+      await _ensureInitialized();
+      GoogleSignInAccount? account;
+      try {
+        account = await _googleSignIn.authenticate();
+      } on GoogleSignInException catch (e) {
+        if (e.code == GoogleSignInExceptionCode.canceled ||
+            (e.description?.contains('No credential') ?? false)) {
+          return GoogleReauthStatus.cancelled;
+        }
+        return GoogleReauthStatus.failed;
+      }
+
+      if (!_isSameGoogleAccount(user, account)) {
+        return GoogleReauthStatus.accountMismatch;
+      }
+
+      final idToken = account.authentication.idToken;
+      if (idToken == null || idToken.isEmpty) {
+        return GoogleReauthStatus.failed;
+      }
+
+      final credential = GoogleAuthProvider.credential(idToken: idToken);
+      await user.reauthenticateWithCredential(credential);
+      return GoogleReauthStatus.success;
+    } on FirebaseAuthException catch (e) {
+      if (e.code == 'user-mismatch') {
+        return GoogleReauthStatus.accountMismatch;
+      }
+      return GoogleReauthStatus.failed;
+    } on GoogleSignInException catch (e) {
+      if (e.code == GoogleSignInExceptionCode.canceled ||
+          (e.description?.contains('No credential') ?? false)) {
+        return GoogleReauthStatus.cancelled;
+      }
+      return GoogleReauthStatus.failed;
+    } catch (_) {
+      return GoogleReauthStatus.failed;
+    }
+  }
+
+  bool _isSameGoogleAccount(User currentUser, GoogleSignInAccount account) {
+    for (final info in currentUser.providerData) {
+      if (info.providerId == 'google.com' &&
+          info.uid != null &&
+          info.uid!.isNotEmpty) {
+        if (info.uid != account.id) {
+          return false;
+        }
+      }
+    }
+    final currentEmail = currentUser.email?.trim().toLowerCase();
+    final selectedEmail = account.email.trim().toLowerCase();
+    if (currentEmail != null &&
+        currentEmail.isNotEmpty &&
+        currentEmail != selectedEmail) {
+      return false;
+    }
+    return true;
   }
 
   @override

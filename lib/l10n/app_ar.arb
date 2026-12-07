@@ -661,5 +661,23 @@
       }
     }
   },
-  "okGotIt": "تمام، فهمت"
+  "okGotIt": "تمام، فهمت",
+  "forgotPinButton": "نسيت رمز المرور؟",
+  "forgotPinVerifying": "جاري التحقق...",
+  "forgotPinTitle": "إعادة تعيين رمز المرور",
+  "forgotPinConfirmMessage": "لتعيين رمز مرور جديد، يلزم التحقق من هويتك عبر نفس حساب جوجل المسجل حالياً على الجهاز:",
+  "forgotPinConfirmNote": "بعد التحقق بنجاح ستتمكن من اختيار رمز مرور جديد على جهازك مباشرة.",
+  "forgotPinVerifyAction": "التحقق عبر جوجل",
+  "forgotPinNotSignedInMessage": "لا يمكن إعادة تعيين رمز المرور بدون تسجيل الدخول بحساب جوجل المرتبط بالتطبيق.",
+  "forgotPinSignInAction": "تسجيل الدخول",
+  "forgotPinCancelledError": "تم إلغاء التحقق. لم يتم تغيير رمز المرور.",
+  "forgotPinAccountMismatchError": "الحساب المختار مختلف عن الحساب المسجل حالياً. يُرجى اختيار نفس حساب جوجل.",
+  "forgotPinFailedError": "تعذر التحقق من حساب جوجل. يُرجى التحقق من الإنترنت والمحاولة مرة أخرى.",
+  "forgotPinErrorTitle": "تعذر التحقق من الحساب",
+  "resetPinEnterNewTitle": "أدخل رمز المرور الجديد",
+  "resetPinConfirmNewTitle": "تأكيد رمز المرور الجديد",
+  "resetPinEnterNewSubtitle": "اختر رمزاً مكوّناً من 4 أرقام لفتح التطبيق",
+  "resetPinConfirmNewSubtitle": "أعد كتابة الرمز نفسه للتأكيد",
+  "resetPinMismatchError": "الرمز غير متطابق، حاول مرة أخرى",
+  "forgotPinOk": "حسناً"
 }

@@ -15,10 +15,4 @@ abstract class SecurityRepository {
   Future<void> setLockOnExitEnabled(bool enabled);
   Future<SecuritySettings> recordFailedAttempt();
   Future<void> resetFailedAttempts();
-  Future<String> generateAndSaveNewPin();
-  Future<bool> sendPasscodeResetEmail({
-    required String email,
-    required String newPin,
-    String? userName,
-  });
 }

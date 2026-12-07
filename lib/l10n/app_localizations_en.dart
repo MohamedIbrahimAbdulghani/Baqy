@@ -1049,4 +1049,65 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get okGotIt => 'Got it';
+
+  @override
+  String get forgotPinButton => 'Forgot PIN?';
+
+  @override
+  String get forgotPinVerifying => 'Verifying...';
+
+  @override
+  String get forgotPinTitle => 'Reset PIN';
+
+  @override
+  String get forgotPinConfirmMessage =>
+      'To set a new PIN, please verify your identity with the same Google account currently signed in:';
+
+  @override
+  String get forgotPinConfirmNote =>
+      'Once verified, you can choose a new PIN directly on your device.';
+
+  @override
+  String get forgotPinVerifyAction => 'Verify with Google';
+
+  @override
+  String get forgotPinNotSignedInMessage =>
+      'You cannot reset your PIN without signing in with the Google account linked to the app.';
+
+  @override
+  String get forgotPinSignInAction => 'Sign In';
+
+  @override
+  String get forgotPinCancelledError =>
+      'Verification was cancelled. Your PIN was not changed.';
+
+  @override
+  String get forgotPinAccountMismatchError =>
+      'The selected Google account does not match the currently signed-in account.';
+
+  @override
+  String get forgotPinFailedError =>
+      'Could not verify your Google account. Please check your internet connection and try again.';
+
+  @override
+  String get forgotPinErrorTitle => 'Verification Failed';
+
+  @override
+  String get resetPinEnterNewTitle => 'Enter New PIN';
+
+  @override
+  String get resetPinConfirmNewTitle => 'Confirm New PIN';
+
+  @override
+  String get resetPinEnterNewSubtitle =>
+      'Choose a 4-digit PIN to unlock the app';
+
+  @override
+  String get resetPinConfirmNewSubtitle => 'Re-enter the same PIN to confirm';
+
+  @override
+  String get resetPinMismatchError => 'PINs do not match, try again';
+
+  @override
+  String get forgotPinOk => 'OK';
 }

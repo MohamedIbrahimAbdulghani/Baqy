@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:convert';
+import 'package:crypto/crypto.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -8,16 +10,19 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:baqy/core/constants/app_colors.dart';
 import 'package:baqy/core/widgets/whatsapp_icon.dart';
+import 'package:baqy/features/auth/domain/models/account_status.dart';
 import 'package:baqy/features/auth/domain/models/auth_user.dart';
+import 'package:baqy/features/auth/domain/models/google_reauth_status.dart';
+import 'package:baqy/features/auth/domain/repositories/auth_repository.dart';
 import 'package:baqy/features/auth/presentation/providers/auth_providers.dart';
 import 'package:baqy/features/expenses/domain/models/month_remaining.dart';
 import 'package:baqy/features/expenses/presentation/providers/expense_providers.dart';
 import 'package:baqy/features/security/data/repositories/security_repository_impl.dart';
 import 'package:baqy/features/security/domain/models/security_settings.dart';
 import 'package:baqy/features/security/domain/repositories/security_repository.dart';
-import 'package:baqy/features/security/domain/usecases/reset_passcode_usecase.dart';
 import 'package:baqy/features/security/presentation/providers/security_providers.dart';
 import 'package:baqy/features/security/presentation/screens/app_lock_screen.dart';
+import 'package:baqy/features/security/presentation/screens/reset_pin_screen.dart';
 import 'package:baqy/features/security/presentation/widgets/pin_keypad.dart';
 import 'package:baqy/features/security/presentation/widgets/app_lock_gate.dart';
 import 'package:baqy/features/settings/presentation/screens/settings_screen.dart';
@@ -30,6 +35,8 @@ class FakeActiveUserIdNotifier extends ActiveUserIdNotifier {
 
 class FakeSecureStorage extends Fake implements FlutterSecureStorage {
   final Map<String, String> _data = {};
+
+  Map<String, String> get debugData => Map.unmodifiable(_data);
 
   @override
   Future<String?> read({
@@ -132,6 +139,7 @@ class FakeSecurityRepository implements SecurityRepository {
   Future<void> savePin(String pin) async {
     savedPin = pin;
     settings = settings.copyWith(isAppLockEnabled: true, hasPinSet: true);
+    await resetFailedAttempts();
   }
 
   @override
@@ -176,30 +184,40 @@ class FakeSecurityRepository implements SecurityRepository {
       lockedUntil: null,
     );
   }
+}
 
-  String? lastSentEmail;
-  String? lastSentPin;
-  bool shouldFailEmail = false;
+class FakeReauthAuthRepository implements AuthRepository {
+  FakeReauthAuthRepository({
+    this.user,
+    this.reauthStatus = GoogleReauthStatus.success,
+  });
+
+  AuthUser? user;
+  GoogleReauthStatus reauthStatus;
+  int reauthCallCount = 0;
 
   @override
-  Future<String> generateAndSaveNewPin() async {
-    savedPin = '8888';
-    await savePin('8888');
-    await resetFailedAttempts();
-    return '8888';
+  Stream<AuthUser?> get authStateChanges => Stream.value(user);
+
+  @override
+  AuthUser? get currentUser => user;
+
+  @override
+  Future<AuthUser?> signInWithGoogle() async => user;
+
+  @override
+  Future<GoogleReauthStatus> reauthenticateWithGoogle() async {
+    reauthCallCount++;
+    return reauthStatus;
   }
 
   @override
-  Future<bool> sendPasscodeResetEmail({
-    required String email,
-    required String newPin,
-    String? userName,
-  }) async {
-    if (shouldFailEmail) return false;
-    lastSentEmail = email;
-    lastSentPin = newPin;
-    return true;
+  Future<void> signOut() async {
+    user = null;
   }
+
+  @override
+  Future<AccountStatus> checkAccountStatus() async => AccountStatus.active;
 }
 
 Widget buildTestApp({
@@ -254,7 +272,7 @@ void main() {
       expect(settingsAfterFail.failedAttempts, equals(1));
     });
 
-    test('5 failed attempts triggers 60-second lockout', () async {
+    test('5 failed attempts triggers 60-second lockout in secure storage', () async {
       final fakeStorage = FakeSecureStorage();
       SharedPreferences.setMockInitialValues({});
       final prefs = await SharedPreferences.getInstance();
@@ -266,12 +284,15 @@ void main() {
 
       await repo.savePin('1111');
 
+      // Wrong PIN increments counter in secure storage, not SharedPreferences
       for (int i = 0; i < 4; i++) {
         expect(await repo.verifyPin('9999'), isFalse);
       }
       var settings = await repo.getSettings();
       expect(settings.failedAttempts, equals(4));
       expect(settings.isLockedOut, isFalse);
+      expect(fakeStorage.debugData['baqy_security_failed_attempts'], equals('4'));
+      expect(prefs.containsKey('baqy_security_failed_attempts'), isFalse);
 
       // 5th attempt locks out
       expect(await repo.verifyPin('9999'), isFalse);
@@ -279,6 +300,76 @@ void main() {
       expect(settings.failedAttempts, equals(5));
       expect(settings.isLockedOut, isTrue);
       expect(settings.lockoutSecondsRemaining, greaterThanOrEqualTo(58));
+      expect(fakeStorage.debugData['baqy_security_failed_attempts'], equals('5'));
+      expect(fakeStorage.debugData['baqy_security_locked_until_ms'], isNotNull);
+      expect(prefs.containsKey('baqy_security_locked_until_ms'), isFalse);
+    });
+
+    test('old-format SHA-256 hash verifies and silently upgrades to PBKDF2', () async {
+      final fakeStorage = FakeSecureStorage();
+      final legacyHash = sha256
+          .convert(utf8.encode('1234:baqy_salt_financial_sec_2026'))
+          .toString();
+      await fakeStorage.write(key: 'baqy_user_passcode_hash', value: legacyHash);
+
+      SharedPreferences.setMockInitialValues({'baqy_app_lock_enabled': true});
+      final prefs = await SharedPreferences.getInstance();
+
+      final repo = SecurityRepositoryImpl(
+        secureStorage: fakeStorage,
+        prefs: prefs,
+      );
+
+      // Old format verifies
+      expect(await repo.verifyPin('1234'), isTrue);
+
+      // Silently upgraded to PBKDF2-HMAC-SHA256 with per-install random salt
+      final upgradedHash = fakeStorage.debugData['baqy_user_passcode_hash'];
+      final installSalt = fakeStorage.debugData['baqy_user_passcode_salt'];
+      expect(upgradedHash, isNotNull);
+      expect(upgradedHash, isNot(equals(legacyHash)));
+      expect(upgradedHash!.startsWith('pbkdf2_sha256\$120000\$'), isTrue);
+      expect(installSalt, isNotNull);
+      expect(installSalt!.isNotEmpty, isTrue);
+
+      // Upgraded PIN still verifies and wrong PIN fails
+      expect(await repo.verifyPin('1234'), isTrue);
+      expect(await repo.verifyPin('9999'), isFalse);
+    });
+
+    test('migrates old failed attempt counter and lockout timestamp from SharedPreferences to SecureStorage once', () async {
+      final fakeStorage = FakeSecureStorage();
+      final futureMs = DateTime.now()
+          .add(const Duration(seconds: 45))
+          .millisecondsSinceEpoch;
+      SharedPreferences.setMockInitialValues({
+        'baqy_app_lock_enabled': true,
+        'baqy_security_failed_attempts': 3,
+        'baqy_security_locked_until_ms': futureMs,
+      });
+      final prefs = await SharedPreferences.getInstance();
+
+      final repo = SecurityRepositoryImpl(
+        secureStorage: fakeStorage,
+        prefs: prefs,
+      );
+      await repo.savePin('1234');
+      // Re-seed legacy prefs to test migration on getSettings cleanly
+      await fakeStorage.delete(key: 'baqy_security_failed_attempts');
+      await fakeStorage.delete(key: 'baqy_security_locked_until_ms');
+      await prefs.setInt('baqy_security_failed_attempts', 3);
+      await prefs.setInt('baqy_security_locked_until_ms', futureMs);
+
+      final settings = await repo.getSettings();
+      expect(settings.failedAttempts, equals(3));
+      expect(settings.isLockedOut, isTrue);
+      expect(fakeStorage.debugData['baqy_security_failed_attempts'], equals('3'));
+      expect(
+        fakeStorage.debugData['baqy_security_locked_until_ms'],
+        equals(futureMs.toString()),
+      );
+      expect(prefs.containsKey('baqy_security_failed_attempts'), isFalse);
+      expect(prefs.containsKey('baqy_security_locked_until_ms'), isFalse);
     });
   });
 
@@ -381,123 +472,253 @@ void main() {
     });
   });
 
-  group('Forgot Passcode & Email Reset Flow', () {
-    test('generateAndSaveNewPin generates a 4-digit PIN and resets lockout', () async {
-      final fakeStorage = FakeSecureStorage();
-      SharedPreferences.setMockInitialValues({});
-      final prefs = await SharedPreferences.getInstance();
-
-      final repo = SecurityRepositoryImpl(
-        secureStorage: fakeStorage,
-        prefs: prefs,
+  group('Forgot PIN & Google Re-Authentication Flow', () {
+    testWidgets('successful Google re-auth opens ResetPinScreen, saves new PIN, resets attempts, and unlocks', (tester) async {
+      final fakeRepo = FakeSecurityRepository(
+        initialSettings: const SecuritySettings(
+          isAppLockEnabled: true,
+          hasPinSet: true,
+          failedAttempts: 3,
+        ),
       );
-
-      // Save initial PIN '1234'
-      await repo.savePin('1234');
-      // Simulate failed attempts
-      await repo.recordFailedAttempt();
-      await repo.recordFailedAttempt();
-      var settings = await repo.getSettings();
-      expect(settings.failedAttempts, equals(2));
-
-      // Generate new PIN
-      final newPin = await repo.generateAndSaveNewPin();
-      expect(newPin.length, equals(4));
-      expect(int.tryParse(newPin), isNotNull);
-
-      // Verify lockout & failed attempts are reset
-      settings = await repo.getSettings();
-      expect(settings.failedAttempts, equals(0));
-
-      // Verify old PIN no longer works and new PIN works
-      expect(await repo.verifyPin('1234'), isFalse);
-      expect(await repo.verifyPin(newPin), isTrue);
-    });
-
-    test('ResetPasscodeUseCase coordinates PIN generation and email sending', () async {
-      final fakeRepo = FakeSecurityRepository();
-      final useCase = ResetPasscodeUseCase(fakeRepo);
-
-      final newPin = await useCase.execute(
-        email: 'mohamed@example.com',
-        userName: 'محمد',
-      );
-
-      expect(newPin, equals('8888'));
-      expect(fakeRepo.lastSentEmail, equals('mohamed@example.com'));
-      expect(fakeRepo.lastSentPin, equals('8888'));
-      expect(await fakeRepo.verifyPin('8888'), isTrue);
-    });
-
-    test('ResetPasscodeUseCase throws Exception when sendPasscodeResetEmail fails', () async {
-      final fakeRepo = FakeSecurityRepository()..shouldFailEmail = true;
-      final useCase = ResetPasscodeUseCase(fakeRepo);
-
-      expect(
-        () => useCase.execute(email: 'mohamed@example.com'),
-        throwsA(isA<Exception>()),
-      );
-    });
-
-    testWidgets('AppLockScreen shows forgot passcode button, confirms, and resets passcode', (tester) async {
-      final fakeRepo = FakeSecurityRepository();
       const testUser = AuthUser(
         uid: 'user_123',
         email: 'baqy.user@gmail.com',
         displayName: 'مستخدم باقي',
       );
+      final fakeAuth = FakeReauthAuthRepository(
+        user: testUser,
+        reauthStatus: GoogleReauthStatus.success,
+      );
+
+      final container = ProviderContainer(
+        overrides: [
+          securityRepositoryProvider.overrideWithValue(fakeRepo),
+          authRepositoryProvider.overrideWithValue(fakeAuth),
+          currentUserProvider.overrideWithValue(testUser),
+        ],
+      );
+      addTearDown(container.dispose);
 
       await tester.pumpWidget(
-        buildTestApp(
-          overrides: [
-            securityRepositoryProvider.overrideWithValue(fakeRepo),
-            currentUserProvider.overrideWithValue(testUser),
-          ],
-          child: const AppLockScreen(),
+        UncontrolledProviderScope(
+          container: container,
+          child: const MaterialApp(
+            locale: Locale('ar'),
+            localizationsDelegates: [
+              AppLocalizations.delegate,
+              GlobalMaterialLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+            ],
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: AppLockScreen(),
+          ),
         ),
       );
       await tester.pumpAndSettle();
 
-      // Find forgot passcode button
       final forgotBtn = find.text('نسيت رمز المرور؟');
       expect(forgotBtn, findsOneWidget);
-
-      // Scroll into view if needed and tap
       await tester.ensureVisible(forgotBtn);
       await tester.pumpAndSettle();
       await tester.tap(forgotBtn);
       await tester.pumpAndSettle();
 
-      // Verify confirmation dialog displays with user's registered email
-      expect(find.text('استعادة رمز المرور'), findsOneWidget);
-      expect(find.text('baqy.user@gmail.com'), findsOneWidget);
-      expect(find.text('إرسال رمز جديد'), findsOneWidget);
+      expect(find.text('إعادة تعيين رمز المرور'), findsOneWidget);
+      expect(find.text('التحقق عبر جوجل'), findsOneWidget);
 
-      // Confirm sending new PIN
-      await tester.tap(find.text('إرسال رمز جديد'));
+      await tester.tap(find.text('التحقق عبر جوجل'));
       await tester.pumpAndSettle();
 
-      // Verify success dialog appears
-      expect(find.text('تم إرسال رمز المرور'), findsOneWidget);
-      expect(fakeRepo.lastSentEmail, equals('baqy.user@gmail.com'));
-      expect(fakeRepo.lastSentPin, equals('8888'));
+      expect(fakeAuth.reauthCallCount, equals(1));
+      expect(find.byType(ResetPinScreen), findsOneWidget);
+      expect(find.text('أدخل رمز المرور الجديد'), findsOneWidget);
 
-      // Dismiss dialog
-      await tester.tap(find.text('حسناً'));
+      // Enter new PIN 8888
+      for (int i = 0; i < 4; i++) {
+        await tester.tap(find.text('8'));
+        await tester.pump();
+      }
       await tester.pumpAndSettle();
 
-      // Now enter the new PIN '8888' on the keypad
-      await tester.tap(find.text('8'));
-      await tester.pump();
-      await tester.tap(find.text('8'));
-      await tester.pump();
-      await tester.tap(find.text('8'));
-      await tester.pump();
-      await tester.tap(find.text('8'));
+      // Confirm new PIN 8888
+      expect(find.text('تأكيد رمز المرور الجديد'), findsOneWidget);
+      for (int i = 0; i < 4; i++) {
+        await tester.tap(find.text('8'));
+        await tester.pump();
+      }
       await tester.pumpAndSettle();
 
-      // No error message, unlocked successfully
-      expect(find.textContaining('رمز المرور غير صحيح'), findsNothing);
+      expect(fakeRepo.savedPin, equals('8888'));
+      expect(fakeRepo.settings.failedAttempts, equals(0));
+      expect(container.read(isAppLockedProvider), isFalse);
+      expect(await fakeRepo.verifyPin('1234'), isFalse);
+      expect(await fakeRepo.verifyPin('8888'), isTrue);
+    });
+
+    testWidgets('cancelled Google re-auth leaves PIN, attempts, and lock state unchanged', (tester) async {
+      final fakeRepo = FakeSecurityRepository(
+        initialSettings: const SecuritySettings(
+          isAppLockEnabled: true,
+          hasPinSet: true,
+          failedAttempts: 2,
+        ),
+      );
+      const testUser = AuthUser(
+        uid: 'user_123',
+        email: 'baqy.user@gmail.com',
+        displayName: 'مستخدم باقي',
+      );
+      final fakeAuth = FakeReauthAuthRepository(
+        user: testUser,
+        reauthStatus: GoogleReauthStatus.cancelled,
+      );
+
+      final container = ProviderContainer(
+        overrides: [
+          securityRepositoryProvider.overrideWithValue(fakeRepo),
+          authRepositoryProvider.overrideWithValue(fakeAuth),
+          currentUserProvider.overrideWithValue(testUser),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const MaterialApp(
+            locale: Locale('ar'),
+            localizationsDelegates: [
+              AppLocalizations.delegate,
+              GlobalMaterialLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+            ],
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: AppLockScreen(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.ensureVisible(find.text('نسيت رمز المرور؟'));
+      await tester.tap(find.text('نسيت رمز المرور؟'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('التحقق عبر جوجل'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('تم إلغاء التحقق. لم يتم تغيير رمز المرور.'), findsOneWidget);
+      expect(find.byType(ResetPinScreen), findsNothing);
+      expect(fakeRepo.savedPin, equals('1234'));
+      expect(fakeRepo.settings.failedAttempts, equals(2));
+      expect(container.read(isAppLockedProvider), isTrue);
+    });
+
+    testWidgets('failed or mismatched Google re-auth leaves everything unchanged', (tester) async {
+      final fakeRepo = FakeSecurityRepository(
+        initialSettings: const SecuritySettings(
+          isAppLockEnabled: true,
+          hasPinSet: true,
+          failedAttempts: 4,
+        ),
+      );
+      const testUser = AuthUser(
+        uid: 'user_123',
+        email: 'baqy.user@gmail.com',
+        displayName: 'مستخدم باقي',
+      );
+      final fakeAuth = FakeReauthAuthRepository(
+        user: testUser,
+        reauthStatus: GoogleReauthStatus.accountMismatch,
+      );
+
+      final container = ProviderContainer(
+        overrides: [
+          securityRepositoryProvider.overrideWithValue(fakeRepo),
+          authRepositoryProvider.overrideWithValue(fakeAuth),
+          currentUserProvider.overrideWithValue(testUser),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const MaterialApp(
+            locale: Locale('ar'),
+            localizationsDelegates: [
+              AppLocalizations.delegate,
+              GlobalMaterialLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+            ],
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: AppLockScreen(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.ensureVisible(find.text('نسيت رمز المرور؟'));
+      await tester.tap(find.text('نسيت رمز المرور؟'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('التحقق عبر جوجل'));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text('الحساب المختار مختلف عن الحساب المسجل حالياً. يُرجى اختيار نفس حساب جوجل.'),
+        findsOneWidget,
+      );
+      expect(fakeRepo.savedPin, equals('1234'));
+      expect(fakeRepo.settings.failedAttempts, equals(4));
+      expect(container.read(isAppLockedProvider), isTrue);
+    });
+
+    testWidgets('when nobody is signed in, shows clear Arabic message, offers sign-in, and never unlocks', (tester) async {
+      final fakeRepo = FakeSecurityRepository();
+      final fakeAuth = FakeReauthAuthRepository(user: null);
+
+      final container = ProviderContainer(
+        overrides: [
+          securityRepositoryProvider.overrideWithValue(fakeRepo),
+          authRepositoryProvider.overrideWithValue(fakeAuth),
+          currentUserProvider.overrideWithValue(null),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const MaterialApp(
+            locale: Locale('ar'),
+            localizationsDelegates: [
+              AppLocalizations.delegate,
+              GlobalMaterialLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+            ],
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: AppLockScreen(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.ensureVisible(find.text('نسيت رمز المرور؟'));
+      await tester.tap(find.text('نسيت رمز المرور؟'));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text('لا يمكن إعادة تعيين رمز المرور بدون تسجيل الدخول بحساب جوجل المرتبط بالتطبيق.'),
+        findsOneWidget,
+      );
+      expect(find.text('تسجيل الدخول'), findsOneWidget);
+      expect(fakeRepo.savedPin, equals('1234'));
+      expect(container.read(isAppLockedProvider), isTrue);
     });
 
     testWidgets('Keypad is ordered in natural layout (1 left of 3 in row)', (tester) async {

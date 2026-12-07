@@ -1921,6 +1921,114 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'تمام، فهمت'**
   String get okGotIt;
+
+  /// No description provided for @forgotPinButton.
+  ///
+  /// In ar, this message translates to:
+  /// **'نسيت رمز المرور؟'**
+  String get forgotPinButton;
+
+  /// No description provided for @forgotPinVerifying.
+  ///
+  /// In ar, this message translates to:
+  /// **'جاري التحقق...'**
+  String get forgotPinVerifying;
+
+  /// No description provided for @forgotPinTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'إعادة تعيين رمز المرور'**
+  String get forgotPinTitle;
+
+  /// No description provided for @forgotPinConfirmMessage.
+  ///
+  /// In ar, this message translates to:
+  /// **'لتعيين رمز مرور جديد، يلزم التحقق من هويتك عبر نفس حساب جوجل المسجل حالياً على الجهاز:'**
+  String get forgotPinConfirmMessage;
+
+  /// No description provided for @forgotPinConfirmNote.
+  ///
+  /// In ar, this message translates to:
+  /// **'بعد التحقق بنجاح ستتمكن من اختيار رمز مرور جديد على جهازك مباشرة.'**
+  String get forgotPinConfirmNote;
+
+  /// No description provided for @forgotPinVerifyAction.
+  ///
+  /// In ar, this message translates to:
+  /// **'التحقق عبر جوجل'**
+  String get forgotPinVerifyAction;
+
+  /// No description provided for @forgotPinNotSignedInMessage.
+  ///
+  /// In ar, this message translates to:
+  /// **'لا يمكن إعادة تعيين رمز المرور بدون تسجيل الدخول بحساب جوجل المرتبط بالتطبيق.'**
+  String get forgotPinNotSignedInMessage;
+
+  /// No description provided for @forgotPinSignInAction.
+  ///
+  /// In ar, this message translates to:
+  /// **'تسجيل الدخول'**
+  String get forgotPinSignInAction;
+
+  /// No description provided for @forgotPinCancelledError.
+  ///
+  /// In ar, this message translates to:
+  /// **'تم إلغاء التحقق. لم يتم تغيير رمز المرور.'**
+  String get forgotPinCancelledError;
+
+  /// No description provided for @forgotPinAccountMismatchError.
+  ///
+  /// In ar, this message translates to:
+  /// **'الحساب المختار مختلف عن الحساب المسجل حالياً. يُرجى اختيار نفس حساب جوجل.'**
+  String get forgotPinAccountMismatchError;
+
+  /// No description provided for @forgotPinFailedError.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذر التحقق من حساب جوجل. يُرجى التحقق من الإنترنت والمحاولة مرة أخرى.'**
+  String get forgotPinFailedError;
+
+  /// No description provided for @forgotPinErrorTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذر التحقق من الحساب'**
+  String get forgotPinErrorTitle;
+
+  /// No description provided for @resetPinEnterNewTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'أدخل رمز المرور الجديد'**
+  String get resetPinEnterNewTitle;
+
+  /// No description provided for @resetPinConfirmNewTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'تأكيد رمز المرور الجديد'**
+  String get resetPinConfirmNewTitle;
+
+  /// No description provided for @resetPinEnterNewSubtitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'اختر رمزاً مكوّناً من 4 أرقام لفتح التطبيق'**
+  String get resetPinEnterNewSubtitle;
+
+  /// No description provided for @resetPinConfirmNewSubtitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'أعد كتابة الرمز نفسه للتأكيد'**
+  String get resetPinConfirmNewSubtitle;
+
+  /// No description provided for @resetPinMismatchError.
+  ///
+  /// In ar, this message translates to:
+  /// **'الرمز غير متطابق، حاول مرة أخرى'**
+  String get resetPinMismatchError;
+
+  /// No description provided for @forgotPinOk.
+  ///
+  /// In ar, this message translates to:
+  /// **'حسناً'**
+  String get forgotPinOk;
 }
 
 class _AppLocalizationsDelegate

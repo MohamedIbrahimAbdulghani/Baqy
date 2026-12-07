@@ -661,5 +661,23 @@
       }
     }
   },
-  "okGotIt": "Got it"
+  "okGotIt": "Got it",
+  "forgotPinButton": "Forgot PIN?",
+  "forgotPinVerifying": "Verifying...",
+  "forgotPinTitle": "Reset PIN",
+  "forgotPinConfirmMessage": "To set a new PIN, please verify your identity with the same Google account currently signed in:",
+  "forgotPinConfirmNote": "Once verified, you can choose a new PIN directly on your device.",
+  "forgotPinVerifyAction": "Verify with Google",
+  "forgotPinNotSignedInMessage": "You cannot reset your PIN without signing in with the Google account linked to the app.",
+  "forgotPinSignInAction": "Sign In",
+  "forgotPinCancelledError": "Verification was cancelled. Your PIN was not changed.",
+  "forgotPinAccountMismatchError": "The selected Google account does not match the currently signed-in account.",
+  "forgotPinFailedError": "Could not verify your Google account. Please check your internet connection and try again.",
+  "forgotPinErrorTitle": "Verification Failed",
+  "resetPinEnterNewTitle": "Enter New PIN",
+  "resetPinConfirmNewTitle": "Confirm New PIN",
+  "resetPinEnterNewSubtitle": "Choose a 4-digit PIN to unlock the app",
+  "resetPinConfirmNewSubtitle": "Re-enter the same PIN to confirm",
+  "resetPinMismatchError": "PINs do not match, try again",
+  "forgotPinOk": "OK"
 }

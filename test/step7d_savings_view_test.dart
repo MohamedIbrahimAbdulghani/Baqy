@@ -925,9 +925,6 @@ class _ConfigurableFailingGeminiParser extends GeminiExpenseParser {
   _ConfigurableFailingGeminiParser(this.errorType);
 
   @override
-  String? get apiKey => 'test-key';
-
-  @override
   Future<AudioParseResult?> parseAudio(
     File audioFile, {
     List<CategoryItem> categories = const [],
