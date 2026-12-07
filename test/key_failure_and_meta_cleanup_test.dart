@@ -14,6 +14,7 @@ import 'package:drift/native.dart';
 import 'package:baqy/core/routing/app_router.dart';
 import 'package:baqy/core/utils/account_hash_helper.dart';
 import 'package:baqy/features/auth/domain/models/account_status.dart';
+import 'package:baqy/features/auth/domain/models/auth_delete_status.dart';
 import 'package:baqy/features/auth/domain/models/auth_user.dart';
 import 'package:baqy/features/auth/domain/models/google_reauth_status.dart';
 import 'package:baqy/features/auth/domain/repositories/auth_repository.dart';
@@ -101,6 +102,10 @@ class FakeAuthRepository implements AuthRepository {
       GoogleReauthStatus.success;
 
   @override
+  Future<AuthDeleteStatus> deleteCurrentAccount() async =>
+      AuthDeleteStatus.success;
+
+  @override
   Future<void> signOut() async {}
 }
 
@@ -156,6 +161,9 @@ class FakeTrackingRemoteDataSource implements BackupRemoteDataSource {
       storedChunks[i] = chunks[i];
     }
   }
+
+  @override
+  Future<void> deleteBackupStrict(String uid) => deleteBackup(uid);
 
   @override
   Future<void> deleteBackup(String uid) async {

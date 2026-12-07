@@ -679,5 +679,19 @@
   "resetPinEnterNewSubtitle": "اختر رمزاً مكوّناً من 4 أرقام لفتح التطبيق",
   "resetPinConfirmNewSubtitle": "أعد كتابة الرمز نفسه للتأكيد",
   "resetPinMismatchError": "الرمز غير متطابق، حاول مرة أخرى",
-  "forgotPinOk": "حسناً"
+  "forgotPinOk": "حسناً",
+  "deleteAccountTitle": "حذف الحساب وكل بياناتي",
+  "deleteAccountSubtitle": "مسح الحساب والنسخة الاحتياطية وكل البيانات نهائياً",
+  "deleteAccountDialogTitle": "حذف الحساب نهائياً؟",
+  "deleteAccountDialogBody": "لما تحذف حسابك، هيتم مسح الحاجات دي نهائياً:\n• النسخة الاحتياطية على السحابة\n• ربط حساب جوجل بالتطبيق\n• كل البيانات على الموبايل (المصاريف، الدخل، الديون، الأهداف، الجمعية، الاشتراكات، الإعدادات، ورمز المرور PIN)\n\nالإجراء ده نهائي ومش هينفع ترجع فيه.",
+  "deleteAccountTypeHint": "اكتب كلمة \"حذف\" للتأكيد",
+  "deleteAccountConfirmButton": "حذف الحساب نهائياً",
+  "deleteAccountProgress": "جاري حذف الحساب وكل البيانات...",
+  "deleteAccountOfflineError": "محتاج إنترنت علشان تحذف الحساب",
+  "deleteAccountReauthCancelled": "تم إلغاء التحقق. لم يتم حذف الحساب.",
+  "deleteAccountReauthMismatch": "الحساب المختار مختلف عن الحساب المسجل حالياً. يُرجى اختيار نفس حساب جوجل.",
+  "deleteAccountReauthFailed": "تعذر التحقق من حساب جوجل. لم يتم حذف الحساب.",
+  "deleteAccountBackupFailed": "تعذر حذف النسخة الاحتياطية من السحابة. تقدر تحاول تاني.",
+  "deleteAccountAuthFailed": "تعذر حذف الحساب. تأكد من الإنترنت وحاول تاني.",
+  "deleteAccountSuccess": "تم حذف حسابك وكل بياناتك بنجاح"
 }

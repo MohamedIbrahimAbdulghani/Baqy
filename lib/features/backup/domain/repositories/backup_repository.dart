@@ -43,6 +43,9 @@ abstract class BackupRepository {
   /// Deletes cloud backup documents from Firestore.
   Future<void> deleteCloudBackup(String uid);
 
+  /// Strictly deletes cloud backup documents from Firestore, throwing on failure.
+  Future<void> deleteCloudBackupStrict(String uid);
+
   /// One-time cleanup: Deletes ONLY non-agreed legacy fields (e.g. 'userInfo',
   /// 'financialSummary', 'transactions') from the existing meta document using
   /// FieldValue.delete(), never touching the 5 agreed fields or chunks.

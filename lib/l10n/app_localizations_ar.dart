@@ -1099,4 +1099,53 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get forgotPinOk => 'حسناً';
+
+  @override
+  String get deleteAccountTitle => 'حذف الحساب وكل بياناتي';
+
+  @override
+  String get deleteAccountSubtitle =>
+      'مسح الحساب والنسخة الاحتياطية وكل البيانات نهائياً';
+
+  @override
+  String get deleteAccountDialogTitle => 'حذف الحساب نهائياً؟';
+
+  @override
+  String get deleteAccountDialogBody =>
+      'لما تحذف حسابك، هيتم مسح الحاجات دي نهائياً:\n• النسخة الاحتياطية على السحابة\n• ربط حساب جوجل بالتطبيق\n• كل البيانات على الموبايل (المصاريف، الدخل، الديون، الأهداف، الجمعية، الاشتراكات، الإعدادات، ورمز المرور PIN)\n\nالإجراء ده نهائي ومش هينفع ترجع فيه.';
+
+  @override
+  String get deleteAccountTypeHint => 'اكتب كلمة \"حذف\" للتأكيد';
+
+  @override
+  String get deleteAccountConfirmButton => 'حذف الحساب نهائياً';
+
+  @override
+  String get deleteAccountProgress => 'جاري حذف الحساب وكل البيانات...';
+
+  @override
+  String get deleteAccountOfflineError => 'محتاج إنترنت علشان تحذف الحساب';
+
+  @override
+  String get deleteAccountReauthCancelled =>
+      'تم إلغاء التحقق. لم يتم حذف الحساب.';
+
+  @override
+  String get deleteAccountReauthMismatch =>
+      'الحساب المختار مختلف عن الحساب المسجل حالياً. يُرجى اختيار نفس حساب جوجل.';
+
+  @override
+  String get deleteAccountReauthFailed =>
+      'تعذر التحقق من حساب جوجل. لم يتم حذف الحساب.';
+
+  @override
+  String get deleteAccountBackupFailed =>
+      'تعذر حذف النسخة الاحتياطية من السحابة. تقدر تحاول تاني.';
+
+  @override
+  String get deleteAccountAuthFailed =>
+      'تعذر حذف الحساب. تأكد من الإنترنت وحاول تاني.';
+
+  @override
+  String get deleteAccountSuccess => 'تم حذف حسابك وكل بياناتك بنجاح';
 }

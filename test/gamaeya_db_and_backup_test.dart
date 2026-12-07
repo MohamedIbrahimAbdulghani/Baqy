@@ -38,6 +38,9 @@ class _InMemoryBackupRemoteDataSource implements BackupRemoteDataSource {
   Stream<BackupMeta?> watchMeta(String uid) => Stream.value(storedMeta);
 
   @override
+  Future<void> deleteBackupStrict(String uid) => deleteBackup(uid);
+
+  @override
   Future<void> deleteBackup(String uid) async {
     storedMeta = null;
     storedChunks.clear();

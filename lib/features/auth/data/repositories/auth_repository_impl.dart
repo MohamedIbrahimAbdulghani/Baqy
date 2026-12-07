@@ -4,6 +4,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import '../../domain/exceptions/auth_exceptions.dart';
 import '../../domain/models/account_status.dart';
+import '../../domain/models/auth_delete_status.dart';
 import '../../domain/models/auth_user.dart';
 import '../../domain/models/google_reauth_status.dart';
 import '../../domain/repositories/auth_repository.dart';
@@ -223,6 +224,25 @@ class AuthRepositoryImpl implements AuthRepository {
       return false;
     }
     return true;
+  }
+
+  @override
+  Future<AuthDeleteStatus> deleteCurrentAccount() async {
+    final user = _firebaseAuth.currentUser;
+    if (user == null) {
+      return AuthDeleteStatus.notSignedIn;
+    }
+    try {
+      await user.delete();
+      return AuthDeleteStatus.success;
+    } on FirebaseAuthException catch (e) {
+      if (e.code == 'requires-recent-login') {
+        return AuthDeleteStatus.requiresRecentLogin;
+      }
+      return AuthDeleteStatus.failed;
+    } catch (_) {
+      return AuthDeleteStatus.failed;
+    }
   }
 
   @override

@@ -21,6 +21,9 @@ abstract class BackupRemoteDataSource {
   /// Deletes backup metadata and chunks from cloud storage for [uid].
   Future<void> deleteBackup(String uid);
 
+  /// Strictly deletes backup metadata and chunks, rethrowing any error.
+  Future<void> deleteBackupStrict(String uid);
+
   /// One-time cleanup: Deletes ONLY non-agreed legacy fields (e.g. 'userInfo',
   /// 'financialSummary', 'transactions') from the existing meta document using
   /// FieldValue.delete(), never touching the 5 agreed fields or chunks.

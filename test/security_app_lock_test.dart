@@ -11,6 +11,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:baqy/core/constants/app_colors.dart';
 import 'package:baqy/core/widgets/whatsapp_icon.dart';
 import 'package:baqy/features/auth/domain/models/account_status.dart';
+import 'package:baqy/features/auth/domain/models/auth_delete_status.dart';
 import 'package:baqy/features/auth/domain/models/auth_user.dart';
 import 'package:baqy/features/auth/domain/models/google_reauth_status.dart';
 import 'package:baqy/features/auth/domain/repositories/auth_repository.dart';
@@ -210,6 +211,10 @@ class FakeReauthAuthRepository implements AuthRepository {
     reauthCallCount++;
     return reauthStatus;
   }
+
+  @override
+  Future<AuthDeleteStatus> deleteCurrentAccount() async =>
+      AuthDeleteStatus.success;
 
   @override
   Future<void> signOut() async {

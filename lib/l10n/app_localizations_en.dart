@@ -1110,4 +1110,55 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get forgotPinOk => 'OK';
+
+  @override
+  String get deleteAccountTitle => 'Delete Account and All My Data';
+
+  @override
+  String get deleteAccountSubtitle =>
+      'Permanently erase your account, cloud backup, and all local data';
+
+  @override
+  String get deleteAccountDialogTitle => 'Delete Account Permanently?';
+
+  @override
+  String get deleteAccountDialogBody =>
+      'Deleting your account will permanently erase:\n• Your cloud backup\n• Your Google sign-in link to this app\n• All data on this phone (expenses, income, debts, goals, gamaeya, subscriptions, settings, and PIN)\n\nThis action cannot be undone.';
+
+  @override
+  String get deleteAccountTypeHint => 'Type \"حذف\" to confirm';
+
+  @override
+  String get deleteAccountConfirmButton => 'Delete Account Permanently';
+
+  @override
+  String get deleteAccountProgress => 'Deleting account and all data...';
+
+  @override
+  String get deleteAccountOfflineError =>
+      'Internet connection is required to delete your account';
+
+  @override
+  String get deleteAccountReauthCancelled =>
+      'Verification was cancelled. Your account was not deleted.';
+
+  @override
+  String get deleteAccountReauthMismatch =>
+      'The selected Google account does not match the currently signed-in account.';
+
+  @override
+  String get deleteAccountReauthFailed =>
+      'Could not verify your Google account. Your account was not deleted.';
+
+  @override
+  String get deleteAccountBackupFailed =>
+      'Could not delete cloud backup. Please try again.';
+
+  @override
+  String get deleteAccountAuthFailed =>
+      'Could not delete your account. Please check your connection and try again.';
+
+  @override
+  String get deleteAccountSuccess =>
+      'Your account and all data have been deleted';
 }

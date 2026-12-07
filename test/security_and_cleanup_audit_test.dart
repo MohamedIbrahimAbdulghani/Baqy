@@ -8,6 +8,7 @@ import 'package:baqy/core/routing/app_router.dart';
 import 'package:baqy/core/services/notification_service.dart';
 import 'package:baqy/core/theme/app_theme.dart';
 import 'package:baqy/features/auth/domain/models/account_status.dart';
+import 'package:baqy/features/auth/domain/models/auth_delete_status.dart';
 import 'package:baqy/features/auth/domain/models/auth_user.dart';
 import 'package:baqy/features/auth/domain/models/google_reauth_status.dart';
 import 'package:baqy/features/auth/domain/repositories/auth_repository.dart';
@@ -52,6 +53,10 @@ class _FakeAuthRepository implements AuthRepository {
   @override
   Future<GoogleReauthStatus> reauthenticateWithGoogle() async =>
       GoogleReauthStatus.success;
+
+  @override
+  Future<AuthDeleteStatus> deleteCurrentAccount() async =>
+      AuthDeleteStatus.success;
 
   @override
   Future<void> signOut() async {
@@ -211,6 +216,9 @@ class _ControlledRestoreRemote implements BackupRemoteDataSource {
     required BackupMeta meta,
     required List<Uint8List> chunks,
   }) async {}
+
+  @override
+  Future<void> deleteBackupStrict(String uid) => deleteBackup(uid);
 
   @override
   Future<void> deleteBackup(String uid) async {

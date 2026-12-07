@@ -679,5 +679,19 @@
   "resetPinEnterNewSubtitle": "Choose a 4-digit PIN to unlock the app",
   "resetPinConfirmNewSubtitle": "Re-enter the same PIN to confirm",
   "resetPinMismatchError": "PINs do not match, try again",
-  "forgotPinOk": "OK"
+  "forgotPinOk": "OK",
+  "deleteAccountTitle": "Delete Account and All My Data",
+  "deleteAccountSubtitle": "Permanently erase your account, cloud backup, and all local data",
+  "deleteAccountDialogTitle": "Delete Account Permanently?",
+  "deleteAccountDialogBody": "Deleting your account will permanently erase:\n• Your cloud backup\n• Your Google sign-in link to this app\n• All data on this phone (expenses, income, debts, goals, gamaeya, subscriptions, settings, and PIN)\n\nThis action cannot be undone.",
+  "deleteAccountTypeHint": "Type \"حذف\" to confirm",
+  "deleteAccountConfirmButton": "Delete Account Permanently",
+  "deleteAccountProgress": "Deleting account and all data...",
+  "deleteAccountOfflineError": "Internet connection is required to delete your account",
+  "deleteAccountReauthCancelled": "Verification was cancelled. Your account was not deleted.",
+  "deleteAccountReauthMismatch": "The selected Google account does not match the currently signed-in account.",
+  "deleteAccountReauthFailed": "Could not verify your Google account. Your account was not deleted.",
+  "deleteAccountBackupFailed": "Could not delete cloud backup. Please try again.",
+  "deleteAccountAuthFailed": "Could not delete your account. Please check your connection and try again.",
+  "deleteAccountSuccess": "Your account and all data have been deleted"
 }

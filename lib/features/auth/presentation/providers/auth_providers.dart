@@ -4,11 +4,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../../../core/database/app_database.dart';
 import '../../../../core/database/connection/account_database_manager.dart';
+import '../../../../core/network/network_checker.dart';
 import '../../../../core/routing/app_router.dart';
 import '../../../../core/services/widget_recording_service.dart';
+import '../../../backup/presentation/providers/backup_providers.dart';
 import '../../data/repositories/auth_repository_impl.dart';
+import '../../data/services/local_data_wiper.dart';
 import '../../domain/models/auth_user.dart';
 import '../../domain/repositories/auth_repository.dart';
+import '../../domain/usecases/delete_account_usecase.dart';
 
 class FirebaseInitFailedNotifier extends Notifier<bool> {
   FirebaseInitFailedNotifier({this.initialFailed});
@@ -155,6 +159,36 @@ class AuthController extends AsyncNotifier<void> {
 final authControllerProvider = AsyncNotifierProvider<AuthController, void>(
   AuthController.new,
 );
+
+final localDataWiperProvider = Provider<LocalDataWiper>((ref) {
+  final dbManager = ref.watch(accountDatabaseManagerProvider);
+  return LocalDataWiper(databaseManager: dbManager);
+});
+
+final deleteAccountUseCaseProvider = Provider<DeleteAccountUseCase>((ref) {
+  final authRepo = ref.watch(authRepositoryProvider);
+  final backupRepo = ref.watch(backupRepositoryProvider);
+  final wiper = ref.watch(localDataWiperProvider);
+  return DeleteAccountUseCase(
+    authRepository: authRepo,
+    backupRepository: backupRepo,
+    isOnline: NetworkChecker.isOnline,
+    stopAutoBackupAndCloseDb: () async {
+      // Stop cloud auto-backup listener BEFORE deleting any local data
+      try {
+        ref.read(backupSyncControllerProvider)?.dispose();
+      } catch (_) {}
+      final currentDb = ref.read(activeDatabaseProvider);
+      ref.read(activeDatabaseProvider.notifier).setDatabase(null);
+      if (currentDb != null) {
+        try {
+          await currentDb.close();
+        } catch (_) {}
+      }
+    },
+    wipeLocalData: wiper.wipeAll,
+  );
+});
 
 /// Clears account-scoped sync/backup preferences and widget/shortcut settings
 /// on sign-out. Leaves global device settings (including app lock/PIN),

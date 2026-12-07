@@ -2029,6 +2029,90 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'حسناً'**
   String get forgotPinOk;
+
+  /// No description provided for @deleteAccountTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'حذف الحساب وكل بياناتي'**
+  String get deleteAccountTitle;
+
+  /// No description provided for @deleteAccountSubtitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'مسح الحساب والنسخة الاحتياطية وكل البيانات نهائياً'**
+  String get deleteAccountSubtitle;
+
+  /// No description provided for @deleteAccountDialogTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'حذف الحساب نهائياً؟'**
+  String get deleteAccountDialogTitle;
+
+  /// No description provided for @deleteAccountDialogBody.
+  ///
+  /// In ar, this message translates to:
+  /// **'لما تحذف حسابك، هيتم مسح الحاجات دي نهائياً:\n• النسخة الاحتياطية على السحابة\n• ربط حساب جوجل بالتطبيق\n• كل البيانات على الموبايل (المصاريف، الدخل، الديون، الأهداف، الجمعية، الاشتراكات، الإعدادات، ورمز المرور PIN)\n\nالإجراء ده نهائي ومش هينفع ترجع فيه.'**
+  String get deleteAccountDialogBody;
+
+  /// No description provided for @deleteAccountTypeHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'اكتب كلمة \"حذف\" للتأكيد'**
+  String get deleteAccountTypeHint;
+
+  /// No description provided for @deleteAccountConfirmButton.
+  ///
+  /// In ar, this message translates to:
+  /// **'حذف الحساب نهائياً'**
+  String get deleteAccountConfirmButton;
+
+  /// No description provided for @deleteAccountProgress.
+  ///
+  /// In ar, this message translates to:
+  /// **'جاري حذف الحساب وكل البيانات...'**
+  String get deleteAccountProgress;
+
+  /// No description provided for @deleteAccountOfflineError.
+  ///
+  /// In ar, this message translates to:
+  /// **'محتاج إنترنت علشان تحذف الحساب'**
+  String get deleteAccountOfflineError;
+
+  /// No description provided for @deleteAccountReauthCancelled.
+  ///
+  /// In ar, this message translates to:
+  /// **'تم إلغاء التحقق. لم يتم حذف الحساب.'**
+  String get deleteAccountReauthCancelled;
+
+  /// No description provided for @deleteAccountReauthMismatch.
+  ///
+  /// In ar, this message translates to:
+  /// **'الحساب المختار مختلف عن الحساب المسجل حالياً. يُرجى اختيار نفس حساب جوجل.'**
+  String get deleteAccountReauthMismatch;
+
+  /// No description provided for @deleteAccountReauthFailed.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذر التحقق من حساب جوجل. لم يتم حذف الحساب.'**
+  String get deleteAccountReauthFailed;
+
+  /// No description provided for @deleteAccountBackupFailed.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذر حذف النسخة الاحتياطية من السحابة. تقدر تحاول تاني.'**
+  String get deleteAccountBackupFailed;
+
+  /// No description provided for @deleteAccountAuthFailed.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذر حذف الحساب. تأكد من الإنترنت وحاول تاني.'**
+  String get deleteAccountAuthFailed;
+
+  /// No description provided for @deleteAccountSuccess.
+  ///
+  /// In ar, this message translates to:
+  /// **'تم حذف حسابك وكل بياناتك بنجاح'**
+  String get deleteAccountSuccess;
 }
 
 class _AppLocalizationsDelegate
