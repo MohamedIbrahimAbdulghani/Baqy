@@ -1,3 +1,4 @@
+import 'package:firebase_app_check/firebase_app_check.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -29,6 +30,18 @@ Future<void> main() async {
     firebaseInitFailed = true;
     if (kDebugMode) {
       debugPrint('[FIREBASE] Initialization failed');
+    }
+  }
+
+  if (!firebaseInitFailed) {
+    try {
+      await FirebaseAppCheck.instance.activate(
+        providerAndroid: kDebugMode
+            ? const AndroidDebugProvider()
+            : const AndroidPlayIntegrityProvider(),
+      );
+    } catch (_) {
+      // App Check failure must never crash the app
     }
   }
 

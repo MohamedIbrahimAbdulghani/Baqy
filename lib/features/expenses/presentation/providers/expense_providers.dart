@@ -1114,20 +1114,23 @@ class VoiceRecordingNotifier extends Notifier<bool> {
     }
 
     final parser = ref.read(geminiExpenseParserProvider);
-    final key = parser.apiKey;
-    if (key == null || key.isEmpty) {
-      ref.read(voiceIsAnalyzingProvider.notifier).setVal(false);
-      if (activeContext != null && activeContext.mounted) {
-        _showConfigErrorDialog(
-          context: activeContext,
-          message:
-              'مفتاح GEMINI_API_KEY غير موجود في ملف .env أو إعدادات التطبيق. يرجى إضافته لمعالجة الصوت بالذكاء الاصطناعي.',
-          onManual: () {
-            activeContext.push('/add-expense');
-          },
-        );
+    final useAiLogic = ref.read(useAiLogicProvider);
+    if (!useAiLogic) {
+      final key = parser.apiKey;
+      if (key == null || key.isEmpty) {
+        ref.read(voiceIsAnalyzingProvider.notifier).setVal(false);
+        if (activeContext != null && activeContext.mounted) {
+          _showConfigErrorDialog(
+            context: activeContext,
+            message:
+                'مفتاح GEMINI_API_KEY غير موجود في ملف .env أو إعدادات التطبيق. يرجى إضافته لمعالجة الصوت بالذكاء الاصطناعي.',
+            onManual: () {
+              activeContext.push('/add-expense');
+            },
+          );
+        }
+        return;
       }
-      return;
     }
 
     final categories = await ref.read(getCategoriesUseCaseProvider)();
@@ -1701,8 +1704,12 @@ class VoiceRecordingNotifier extends Notifier<bool> {
   }
 }
 
+final useAiLogicProvider = Provider<bool>((ref) {
+  return GeminiExpenseParser.useAiLogicFlag;
+});
+
 final geminiExpenseParserProvider = Provider<GeminiExpenseParser>((ref) {
-  return GeminiExpenseParser();
+  return GeminiExpenseParser(useAiLogic: ref.watch(useAiLogicProvider));
 });
 
 final skipVoiceReviewProvider = Provider<bool>((ref) => false);

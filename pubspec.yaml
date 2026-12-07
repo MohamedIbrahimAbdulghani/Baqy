@@ -38,6 +38,8 @@ dependencies:
   pdf: ^3.13.1
   excel_community: ^2.6.2
   share_plus: ^13.3.1
+  firebase_ai: ^5.2.0
+  firebase_app_check: ^0.5.2
 
 dependency_overrides:
   dbus: ^0.8.0
