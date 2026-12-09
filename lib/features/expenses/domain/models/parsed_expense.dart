@@ -1,3 +1,66 @@
+import '../../../../core/utils/category_matcher.dart';
+
+enum ParsedOperationKind {
+  expense,
+  income,
+  gamaeyaInstallment,
+  debt,
+  goal,
+  subscription,
+  expectedIncome,
+  other;
+
+  static ParsedOperationKind fromApiString(String? raw) {
+    switch (raw?.trim().toLowerCase()) {
+      case 'expense':
+        return ParsedOperationKind.expense;
+      case 'income':
+        return ParsedOperationKind.income;
+      case 'gamaeya_installment':
+        return ParsedOperationKind.gamaeyaInstallment;
+      case 'debt':
+        return ParsedOperationKind.debt;
+      case 'goal':
+        return ParsedOperationKind.goal;
+      case 'subscription':
+        return ParsedOperationKind.subscription;
+      case 'expected_income':
+        return ParsedOperationKind.expectedIncome;
+      case 'other':
+        return ParsedOperationKind.other;
+      default:
+        // Missing or invalid kind falls back to expense to preserve existing behavior.
+        return ParsedOperationKind.expense;
+    }
+  }
+
+  String toApiString() {
+    switch (this) {
+      case ParsedOperationKind.expense:
+        return 'expense';
+      case ParsedOperationKind.income:
+        return 'income';
+      case ParsedOperationKind.gamaeyaInstallment:
+        return 'gamaeya_installment';
+      case ParsedOperationKind.debt:
+        return 'debt';
+      case ParsedOperationKind.goal:
+        return 'goal';
+      case ParsedOperationKind.subscription:
+        return 'subscription';
+      case ParsedOperationKind.expectedIncome:
+        return 'expected_income';
+      case ParsedOperationKind.other:
+        return 'other';
+    }
+  }
+
+  bool get isSupported =>
+      this == ParsedOperationKind.expense ||
+      this == ParsedOperationKind.income ||
+      this == ParsedOperationKind.gamaeyaInstallment;
+}
+
 class ParsedExpenseCategoryProposal {
   final String name;
   final String icon;
@@ -41,6 +104,8 @@ class ParsedExpense {
   final bool isAmountCleared;
   final bool isCategoryUnresolved;
   final bool needsReviewFlag;
+  final ParsedOperationKind kind;
+  final String? gamaeyaName;
 
   const ParsedExpense({
     required this.amount,
@@ -57,7 +122,21 @@ class ParsedExpense {
     this.isAmountCleared = false,
     this.isCategoryUnresolved = false,
     this.needsReviewFlag = false,
+    this.kind = ParsedOperationKind.expense,
+    this.gamaeyaName,
   });
+
+  /// Resolves the effective operation kind.
+  /// Any expense categorized as "جمعيات" is routed through gamaeya_installment
+  /// so it can never be saved unlinked.
+  ParsedOperationKind get effectiveKind {
+    if (kind == ParsedOperationKind.expense &&
+        CategoryMatcher.normalize(category) ==
+            CategoryMatcher.normalize('جمعيات')) {
+      return ParsedOperationKind.gamaeyaInstallment;
+    }
+    return kind;
+  }
 
   bool get needsReview =>
       isAmountCleared ||
@@ -88,6 +167,8 @@ class ParsedExpense {
     bool? isAmountCleared,
     bool? isCategoryUnresolved,
     bool? needsReviewFlag,
+    ParsedOperationKind? kind,
+    String? gamaeyaName,
   }) {
     return ParsedExpense(
       amount: clearAmount ? null : (amount ?? this.amount),
@@ -105,6 +186,8 @@ class ParsedExpense {
       isAmountCleared: isAmountCleared ?? this.isAmountCleared,
       isCategoryUnresolved: isCategoryUnresolved ?? this.isCategoryUnresolved,
       needsReviewFlag: needsReviewFlag ?? this.needsReviewFlag,
+      kind: kind ?? this.kind,
+      gamaeyaName: gamaeyaName ?? this.gamaeyaName,
     );
   }
 
@@ -112,6 +195,9 @@ class ParsedExpense {
         'amount': amount,
         'description': description,
         'category': category,
+        'kind': kind.toApiString(),
+        if (gamaeyaName != null && gamaeyaName!.isNotEmpty)
+          'gamaeyaName': gamaeyaName,
         if (note != null) 'note': note,
         if (sourceText != null) 'source_text': sourceText,
         'confidence': confidence,
@@ -141,6 +227,9 @@ class ParsedExpense {
           json['new_category'] as Map<String, dynamic>);
     }
 
+    final rawGamaeyaName =
+        (json['gamaeyaName'] ?? json['gamaeya_name'])?.toString().trim();
+
     return ParsedExpense(
       amount: amountVal,
       description: json['description'] as String? ?? '',
@@ -156,6 +245,10 @@ class ParsedExpense {
       isAmountCleared: json['is_amount_cleared'] as bool? ?? false,
       isCategoryUnresolved: json['is_category_unresolved'] as bool? ?? false,
       needsReviewFlag: json['needs_review'] as bool? ?? false,
+      kind: ParsedOperationKind.fromApiString(json['kind'] as String?),
+      gamaeyaName: (rawGamaeyaName != null && rawGamaeyaName.isNotEmpty)
+          ? rawGamaeyaName
+          : null,
     );
   }
 
@@ -180,7 +273,9 @@ class ParsedExpense {
           quantityText == other.quantityText &&
           isAmountCleared == other.isAmountCleared &&
           isCategoryUnresolved == other.isCategoryUnresolved &&
-          needsReviewFlag == other.needsReviewFlag;
+          needsReviewFlag == other.needsReviewFlag &&
+          kind == other.kind &&
+          gamaeyaName == other.gamaeyaName;
 
   @override
   int get hashCode => Object.hash(
@@ -197,5 +292,7 @@ class ParsedExpense {
         isAmountCleared,
         isCategoryUnresolved,
         needsReviewFlag,
+        kind,
+        gamaeyaName,
       );
 }

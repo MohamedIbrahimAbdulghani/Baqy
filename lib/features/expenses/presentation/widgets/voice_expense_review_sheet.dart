@@ -16,6 +16,13 @@ import '../../domain/models/category_item.dart';
 import '../../domain/models/parsed_expense.dart';
 import '../providers/expense_providers.dart';
 
+/// Thrown by [VoiceExpenseReviewSheet.onSave] when saving was aborted
+/// (e.g., user cancelled the gamaeya chooser or a gamaeya validation refused).
+class VoiceReviewSaveAbortedException implements Exception {
+  final String? message;
+  const VoiceReviewSaveAbortedException([this.message]);
+}
+
 /// Modal sheet to review, edit, merge, and confirm extracted voice expenses before saving.
 class VoiceExpenseReviewSheet extends ConsumerStatefulWidget {
   final List<ParsedExpense> initialExpenses;
@@ -70,6 +77,8 @@ class _EditableItem {
   bool isAmountCleared;
   bool isCategoryUnresolved;
   bool needsReviewFlag;
+  ParsedOperationKind kind;
+  String? gamaeyaName;
   String? errorMessage;
   final String originalCategory;
 
@@ -86,6 +95,8 @@ class _EditableItem {
     this.isAmountCleared = false,
     this.isCategoryUnresolved = false,
     this.needsReviewFlag = false,
+    this.kind = ParsedOperationKind.expense,
+    this.gamaeyaName,
   })  : originalCategory = category,
         descriptionController = TextEditingController(text: description),
         amountController =
@@ -122,25 +133,31 @@ class _VoiceExpenseReviewSheetState
 
     final availableNames = _availableCategories.map((c) => c.name).toList();
     _items = widget.initialExpenses.map((e) {
-      final resolvedCategory = e.isNewCategory
-          ? e.category
-          : CategoryMatcher.matchName(
-              categoryName: e.category,
-              availableNames: availableNames,
-            );
+      final isGamaeya =
+          e.effectiveKind == ParsedOperationKind.gamaeyaInstallment;
+      final resolvedCategory = isGamaeya
+          ? 'جمعيات'
+          : (e.isNewCategory
+              ? e.category
+              : CategoryMatcher.matchName(
+                  categoryName: e.category,
+                  availableNames: availableNames,
+                ));
       return _EditableItem(
         description: e.description,
         amount: e.amount,
         category: resolvedCategory,
-        isNewCategory: e.isNewCategory,
-        newCategoryProposal: e.newCategoryProposal,
+        isNewCategory: isGamaeya ? false : e.isNewCategory,
+        newCategoryProposal: isGamaeya ? null : e.newCategoryProposal,
         foreignAmount: e.foreignAmount,
         foreignCurrency: e.foreignCurrency,
         quantityText: e.quantityText,
         confidence: e.confidence,
         isAmountCleared: e.isAmountCleared,
-        isCategoryUnresolved: e.isCategoryUnresolved,
+        isCategoryUnresolved: isGamaeya ? false : e.isCategoryUnresolved,
         needsReviewFlag: e.needsReviewFlag,
+        kind: e.effectiveKind,
+        gamaeyaName: e.gamaeyaName,
       );
     }).toList();
 
@@ -363,6 +380,8 @@ class _VoiceExpenseReviewSheetState
             foreignCurrency: item.foreignCurrency,
             quantityText: item.quantityText,
             confidence: 1.0,
+            kind: item.kind,
+            gamaeyaName: item.gamaeyaName,
           ),
         );
       }
@@ -374,7 +393,10 @@ class _VoiceExpenseReviewSheetState
 
     final totalRequestedPiastres = verified.fold<int>(
       0,
-      (sum, exp) => sum + exp.amountInPiastres,
+      (sum, exp) =>
+          exp.effectiveKind == ParsedOperationKind.income
+              ? sum
+              : sum + exp.amountInPiastres,
     );
     final nowCairo = CairoTimeHelper.toCairo(DateTime.now());
     final currentYm = ArabicDateHelper.formatYearMonthKey(
@@ -437,6 +459,13 @@ class _VoiceExpenseReviewSheetState
       await widget.onSave(verified);
       if (mounted) {
         Navigator.of(context).pop();
+      }
+    } on VoiceReviewSaveAbortedException catch (e) {
+      if (mounted) {
+        setState(() {
+          _isSaving = false;
+          _saveError = e.message;
+        });
       }
     } catch (_) {
       if (mounted) {

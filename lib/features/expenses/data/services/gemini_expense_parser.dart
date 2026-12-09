@@ -218,6 +218,26 @@ class GeminiExpenseParser {
               'type': 'BOOLEAN',
               'description': 'هل تحتاج العملية مراجعة',
             },
+            'kind': {
+              'type': 'STRING',
+              'enum': [
+                'expense',
+                'income',
+                'gamaeya_installment',
+                'debt',
+                'goal',
+                'subscription',
+                'expected_income',
+                'other',
+              ],
+              'description': 'نوع العملية',
+            },
+            'gamaeyaName': {
+              'type': 'STRING',
+              'nullable': true,
+              'description':
+                  'اسم الجمعية المذكور في حالة gamaeya_installment فقط، أو نص فارغ لو لم يُذكر',
+            },
           },
           'required': [
             'description',
@@ -1337,6 +1357,29 @@ $keysList
       }
 
       // 3. Category matching with categories table
+      if (op.effectiveKind == ParsedOperationKind.gamaeyaInstallment) {
+        op = op.copyWith(
+          category: 'جمعيات',
+          isNewCategory: false,
+          clearProposal: true,
+          isCategoryUnresolved: false,
+        );
+      } else if (op.effectiveKind == ParsedOperationKind.income) {
+        final currentCatName = op.category.trim();
+        final matchedItem = CategoryMatcher.matchItem(
+          categoryName: currentCatName,
+          categories: categories,
+        );
+        op = op.copyWith(
+          category: matchedItem.name,
+          isNewCategory: false,
+          clearProposal: true,
+          isCategoryUnresolved: false,
+        );
+      } else if (!op.effectiveKind.isSupported) {
+        // Unsupported kinds (debt, goal, subscription, expected_income, other)
+        // are never saved; keep them as-is.
+      } else {
       final currentCatName = op.category.trim();
       final matchedItem = CategoryMatcher.matchItem(
         categoryName: currentCatName,
@@ -1407,12 +1450,13 @@ $keysList
               '[AUDIO_DEBUG] [VERIFICATION] Operation #$i category unresolved. Keeping name and marking needs_review without falling to default.',
             );
           }
-          op = op.copyWith(
+            op = op.copyWith(
             confidence: 0.5, // marks needsReview = true
             isCategoryUnresolved: true,
             needsReviewFlag: true,
           );
         }
+      }
       }
 
       verified.add(op);

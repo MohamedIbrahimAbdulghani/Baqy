@@ -14,7 +14,6 @@ import '../../../../core/services/notification_service.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/arabic_date_helper.dart';
 import '../../../../core/utils/cairo_time_helper.dart';
-import '../../../../core/utils/category_matcher.dart';
 import '../../../../core/utils/goal_icon_helper.dart';
 import '../../../../core/widgets/insufficient_balance_dialog.dart';
 import '../../../../l10n/app_localizations.dart';
@@ -30,10 +29,13 @@ import '../../domain/models/month_remaining.dart';
 import '../../domain/models/parsed_expense.dart';
 import '../../domain/models/transaction_item.dart';
 import '../../domain/repositories/expense_repository.dart';
+import '../widgets/gamaeya_chooser_bottom_sheet.dart';
 import '../widgets/voice_expense_review_sheet.dart';
+import '../../domain/usecases/process_voice_operations_usecase.dart';
 import '../../../goals/data/repositories/goal_repository_impl.dart';
 import '../../../goals/domain/parser/egyptian_goal_parser.dart';
 import '../../../goals/presentation/providers/goal_providers.dart';
+import '../../../gamaeya/domain/models/gamaeya_item.dart';
 import '../../../gamaeya/presentation/providers/gamaeya_providers.dart';
 import '../../domain/usecases/add_category_usecase.dart';
 import '../../domain/usecases/add_expense_usecase.dart';
@@ -192,6 +194,17 @@ final addExpenseUseCaseProvider = Provider<AddExpenseUseCase>((ref) {
   final repo = ref.watch(expenseRepositoryProvider);
   final gamaeyaRepo = ref.watch(gamaeyaRepositoryProvider);
   return AddExpenseUseCase(repo, gamaeyaRepo);
+});
+
+final processVoiceOperationsUseCaseProvider =
+    Provider<ProcessVoiceOperationsUseCase>((ref) {
+  return ProcessVoiceOperationsUseCase(
+    expenseRepository: ref.watch(expenseRepositoryProvider),
+    addExpenseUseCase: ref.watch(addExpenseUseCaseProvider),
+    addCategoryUseCase: ref.watch(addCategoryUseCaseProvider),
+    gamaeyaRepository: ref.watch(gamaeyaRepositoryProvider),
+    clock: ref.watch(gamaeyaClockProvider),
+  );
 });
 
 final updateTransactionUseCaseProvider = Provider<UpdateTransactionUseCase>((
@@ -1192,13 +1205,70 @@ class VoiceRecordingNotifier extends Notifier<bool> {
       return;
     }
 
-    // Determine whether every parsed operation is completely clear and safe for auto-save.
-    final bool isClear = result.operations.every((op) =>
+    // Separate supported vs unsupported operations per restricted voice rules.
+    final unsupportedOps =
+        result.operations.where((op) => !op.effectiveKind.isSupported).toList();
+    final supportedOps =
+        result.operations.where((op) => op.effectiveKind.isSupported).toList();
+
+    final unsupportedMessages = <String>[];
+    for (final op in unsupportedOps) {
+      final msg =
+          ProcessVoiceOperationsUseCase.unsupportedMessageForKind(op.effectiveKind);
+      if (msg != null && !unsupportedMessages.contains(msg)) {
+        unsupportedMessages.add(msg);
+      }
+    }
+
+    if (supportedOps.isEmpty) {
+      await _deleteAudioAfterSuccess(audioPath);
+      final combinedMsg = unsupportedMessages.join('\n');
+      if (combinedMsg.isNotEmpty) {
+        if (activeContext != null && activeContext.mounted) {
+          _showVoiceFeedbackSnackBar(
+            context: activeContext,
+            message: combinedMsg,
+          );
+        }
+        if ((isFromShortcut && !showAnalyzingOverlay) ||
+            activeContext == null ||
+            !activeContext.mounted) {
+          try {
+            await NotificationService.instance.showExpenseNotSavedNotification(
+              title: 'باقي',
+              body: combinedMsg,
+            );
+          } catch (_) {}
+        }
+      }
+      return;
+    }
+
+    if (unsupportedMessages.isNotEmpty) {
+      final combinedMsg = unsupportedMessages.join('\n');
+      if (activeContext != null && activeContext.mounted) {
+        _showVoiceFeedbackSnackBar(
+          context: activeContext,
+          message: combinedMsg,
+        );
+      } else {
+        try {
+          await NotificationService.instance.showExpenseNotSavedNotification(
+            title: 'باقي',
+            body: combinedMsg,
+          );
+        } catch (_) {}
+      }
+    }
+
+    // Determine whether every supported operation is completely clear and safe for auto-save.
+    final bool isClear = supportedOps.every((op) =>
         op.amount != null &&
         op.amount! > 0 &&
         op.description.trim().isNotEmpty &&
-        op.category.trim().isNotEmpty &&
-        !op.isCategoryUnresolved &&
+        (op.effectiveKind == ParsedOperationKind.income ||
+            op.effectiveKind == ParsedOperationKind.gamaeyaInstallment ||
+            (op.category.trim().isNotEmpty && !op.isCategoryUnresolved)) &&
         !op.needsReview);
 
     final skipReview = ref.read(skipVoiceReviewProvider);
@@ -1208,7 +1278,7 @@ class VoiceRecordingNotifier extends Notifier<bool> {
       final safeCtx =
           (activeContext != null && activeContext.mounted) ? activeContext : null;
       final hasBalance = await _checkVoiceBalanceOrNotify(
-        expenses: result.operations,
+        expenses: supportedOps,
         // ignore: use_build_context_synchronously
         context: safeCtx,
       );
@@ -1216,43 +1286,70 @@ class VoiceRecordingNotifier extends Notifier<bool> {
         await _deleteAudioAfterSuccess(audioPath);
         return;
       }
-      // Shortcut / widget auto-save: persist through repository, delete audio, show undo snackbar
-      final insertedIds = await _saveExpenses(
-        expenses: result.operations,
+      // Shortcut / widget auto-save: persist through shared use case, delete audio, show feedback
+      final saveResult = await _saveVoiceOperations(
+        operations: supportedOps,
         categories: categories,
+        chooseGamaeya: (showAnalyzingOverlay && safeCtx != null)
+            ? (active) => GamaeyaChooserBottomSheet.show(
+                  context: safeCtx,
+                  activeGamaeyas: active,
+                )
+            : null,
       );
       await _deleteAudioAfterSuccess(audioPath);
 
-      // Notification text for background confirmation
-      String notifBody;
-      if (result.operations.length == 1) {
-        final exp = result.operations.first;
-        notifBody = 'تم تسجيل ${exp.amount} جنيه في ${exp.category}';
-      } else {
-        final total = result.operations.fold<int>(0, (sum, e) => sum + (e.amount ?? 0));
-        notifBody = 'تم تسجيل ${result.operations.length} مصاريف بقيمة $total جنيه';
+      if (saveResult.messages.isNotEmpty) {
+        final msg = saveResult.messages.join('\n');
+        if (safeCtx != null && safeCtx.mounted) {
+          _showVoiceFeedbackSnackBar(context: safeCtx, message: msg);
+        }
+        if (!showAnalyzingOverlay ||
+            safeCtx == null ||
+            !safeCtx.mounted ||
+            saveResult.hasAmbiguousGamaeyaWithoutUi) {
+          try {
+            await NotificationService.instance.showExpenseNotSavedNotification(
+              title: 'باقي',
+              body: msg,
+            );
+          } catch (_) {}
+        }
       }
 
-      try {
-        await NotificationService.instance.showExpenseRecordedNotification(
-          title: 'باقي',
-          body: notifBody,
-        );
-      } catch (_) {}
+      if (saveResult.savedOperations.isNotEmpty) {
+        String notifBody;
+        if (saveResult.savedOperations.length == 1) {
+          final exp = saveResult.savedOperations.first;
+          notifBody = 'تم تسجيل ${exp.amount} جنيه في ${exp.category}';
+        } else {
+          final total = saveResult.savedOperations
+              .fold<int>(0, (sum, e) => sum + (e.amount ?? 0));
+          notifBody =
+              'تم تسجيل ${saveResult.savedOperations.length} عمليات بقيمة $total جنيه';
+        }
 
-      if (activeContext != null && activeContext.mounted) {
-        _showShortcutUndoSnackBar(
-          context: activeContext,
-          expenses: result.operations,
-          insertedIds: insertedIds,
-        );
+        try {
+          await NotificationService.instance.showExpenseRecordedNotification(
+            title: 'باقي',
+            body: notifBody,
+          );
+        } catch (_) {}
+
+        if (activeContext != null && activeContext.mounted) {
+          _showShortcutUndoSnackBar(
+            context: activeContext,
+            expenses: saveResult.savedOperations,
+            insertedIds: saveResult.insertedTransactionIds,
+          );
+        }
       }
     } else if (isClear &&
         (skipReview || activeContext == null || !activeContext.mounted)) {
       final safeCtx =
           (activeContext != null && activeContext.mounted) ? activeContext : null;
       final hasBalance = await _checkVoiceBalanceOrNotify(
-        expenses: result.operations,
+        expenses: supportedOps,
         // ignore: use_build_context_synchronously
         context: safeCtx,
       );
@@ -1260,21 +1357,66 @@ class VoiceRecordingNotifier extends Notifier<bool> {
         await _deleteAudioAfterSuccess(audioPath);
         return;
       }
-      await _saveExpenses(expenses: result.operations, categories: categories);
+      final saveResult = await _saveVoiceOperations(
+        operations: supportedOps,
+        categories: categories,
+        chooseGamaeya: (safeCtx != null && safeCtx.mounted)
+            ? (active) => GamaeyaChooserBottomSheet.show(
+                  context: safeCtx,
+                  activeGamaeyas: active,
+                )
+            : null,
+      );
       await _deleteAudioAfterSuccess(audioPath);
+
+      if (saveResult.messages.isNotEmpty) {
+        final msg = saveResult.messages.join('\n');
+        if (safeCtx != null && safeCtx.mounted) {
+          _showVoiceFeedbackSnackBar(context: safeCtx, message: msg);
+        } else {
+          try {
+            await NotificationService.instance.showExpenseNotSavedNotification(
+              title: 'باقي',
+              body: msg,
+            );
+          } catch (_) {}
+        }
+      }
     } else if (activeContext != null && activeContext.mounted) {
       // Any operation needing review or normal microphone flow: ALWAYS show review sheet
       await VoiceExpenseReviewSheet.show(
         context: activeContext,
-        initialExpenses: result.operations,
+        initialExpenses: supportedOps,
         categories: categories,
         transcript: result.transcript,
         onSave: (reviewedExpenses) async {
-          await _saveExpenses(
-            expenses: reviewedExpenses,
+          final saveResult = await _saveVoiceOperations(
+            operations: reviewedExpenses,
             categories: categories,
+            chooseGamaeya: (active) => activeContext.mounted
+                ? GamaeyaChooserBottomSheet.show(
+                    context: activeContext,
+                    activeGamaeyas: active,
+                  )
+                : Future.value(null),
           );
+          if (saveResult.insertedTransactionIds.isEmpty) {
+            if (saveResult.hasCancelledChooser && saveResult.messages.isEmpty) {
+              throw const VoiceReviewSaveAbortedException();
+            }
+            if (saveResult.messages.isNotEmpty) {
+              throw VoiceReviewSaveAbortedException(
+                saveResult.messages.join('\n'),
+              );
+            }
+          }
           await _deleteAudioAfterSuccess(audioPath);
+          if (saveResult.messages.isNotEmpty && activeContext.mounted) {
+            _showVoiceFeedbackSnackBar(
+              context: activeContext,
+              message: saveResult.messages.join('\n'),
+            );
+          }
         },
       );
     }
@@ -1481,7 +1623,17 @@ class VoiceRecordingNotifier extends Notifier<bool> {
   }) async {
     final totalRequestedPiastres = expenses.fold<int>(
       0,
-      (sum, exp) => sum + ((exp.amount != null && exp.amount! > 0) ? exp.amountInPiastres : 0),
+      (sum, exp) {
+        final kind = exp.effectiveKind;
+        if (kind != ParsedOperationKind.expense &&
+            kind != ParsedOperationKind.gamaeyaInstallment) {
+          return sum;
+        }
+        return sum +
+            ((exp.amount != null && exp.amount! > 0)
+                ? exp.amountInPiastres
+                : 0);
+      },
     );
     if (totalRequestedPiastres <= 0) return true;
 
@@ -1513,91 +1665,44 @@ class VoiceRecordingNotifier extends Notifier<bool> {
     return false;
   }
 
-  Future<List<int>> _saveExpenses({
-    required List<ParsedExpense> expenses,
+  Future<VoiceOperationsResult> _saveVoiceOperations({
+    required List<ParsedExpense> operations,
     required List<CategoryItem> categories,
+    Future<GamaeyaItem?> Function(List<GamaeyaItem> activeGamaeyas)?
+        chooseGamaeya,
   }) async {
-    final addExpense = ref.read(addExpenseUseCaseProvider);
-    final addCategory = ref.read(addCategoryUseCaseProvider);
+    final processor = ref.read(processVoiceOperationsUseCaseProvider);
     final now = DateTime.now().toUtc();
-    final List<int> insertedIds = [];
 
     // Clear committed accumulator after save
     _committedText = '';
     _currentPartialText = '';
 
-    var currentCategories = List<CategoryItem>.from(categories);
+    final result = await processor(
+      operations: operations,
+      categories: categories,
+      chooseGamaeya: chooseGamaeya,
+    );
 
-    for (final exp in expenses) {
-      if (exp.amount == null || exp.amount! <= 0) continue;
-
-      // Handle category matching with normalization and canonical synonyms
-      CategoryItem matchedCategory = CategoryMatcher.matchItem(
-        categoryName: exp.category,
-        categories: currentCategories,
-      );
-
-      if (exp.isNewCategory) {
-        final propName = exp.newCategoryProposal?.name ?? exp.category;
-        final propIcon = exp.newCategoryProposal?.icon ?? 'label';
-        final propColor = exp.newCategoryProposal?.color ?? '#2ECC71';
-
-        final existingCat = currentCategories
-            .where(
-              (c) =>
-                  CategoryMatcher.normalize(c.name) ==
-                  CategoryMatcher.normalize(propName),
-            )
-            .firstOrNull;
-
-        if (existingCat != null) {
-          matchedCategory = existingCat;
-        } else {
-          try {
-            final newId = await addCategory(
-              name: propName,
-              icon: propIcon,
-              color: propColor,
-              createdByAi: true,
-            );
-            matchedCategory = CategoryItem(
-              id: newId,
-              name: propName,
-              icon: propIcon,
-              color: propColor,
-              createdByAi: true,
-            );
-            currentCategories.add(matchedCategory);
-          } catch (_) {}
-        }
+    if (result.insertedTransactionIds.isNotEmpty) {
+      // Refresh Home data
+      ref.invalidate(recentTransactionsProvider);
+      ref.invalidate(currentMonthRemainingProvider);
+      ref.invalidate(yearsWithDataProvider);
+      ref.invalidate(monthsWithDataProvider(now.year));
+      final currentYm = ArabicDateHelper.formatYearMonthKey(now.year, now.month);
+      ref.invalidate(monthCategoryTotalsProvider(currentYm));
+      ref.invalidate(categoriesProvider);
+      if (result.hasGamaeyaInstallmentSaved) {
+        ref.invalidate(gamaeyasStreamProvider);
       }
-
-      final id = await addExpense(
-        amountInPiastres: exp.amountInPiastres,
-        description: exp.description,
-        categoryId: matchedCategory.id,
-        source: 'voice',
-        note: exp.note,
-        foreignAmount: exp.foreignAmount,
-        foreignCurrency: exp.foreignCurrency,
-        createdAt: now,
-      );
-      insertedIds.add(id);
     }
 
-    // Refresh Home data
-    ref.invalidate(recentTransactionsProvider);
-    ref.invalidate(currentMonthRemainingProvider);
-    ref.invalidate(yearsWithDataProvider);
-    ref.invalidate(monthsWithDataProvider(now.year));
-    final currentYm = ArabicDateHelper.formatYearMonthKey(now.year, now.month);
-    ref.invalidate(monthCategoryTotalsProvider(currentYm));
-    ref.invalidate(categoriesProvider);
-
     VoiceTimingTracker.logRaw('SAVE_DONE: ${VoiceTimingTracker.elapsedMs}ms');
-    VoiceTimingTracker.logRaw('TOTAL (REC_STOP -> SAVE_DONE): ${VoiceTimingTracker.elapsedMs}ms');
+    VoiceTimingTracker.logRaw(
+        'TOTAL (REC_STOP -> SAVE_DONE): ${VoiceTimingTracker.elapsedMs}ms');
 
-    return insertedIds;
+    return result;
   }
 
   void _showShortcutUndoSnackBar({
