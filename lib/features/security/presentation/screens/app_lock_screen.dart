@@ -3,14 +3,18 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/routing/app_router.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/baqy_logo.dart';
+import '../../../../l10n/app_localizations.dart';
+import '../../../auth/domain/models/google_reauth_status.dart';
 import '../../../auth/presentation/providers/auth_providers.dart';
 import '../../domain/models/security_settings.dart';
 import '../providers/security_providers.dart';
 import '../widgets/pin_keypad.dart';
+import 'reset_pin_screen.dart';
 
-enum _ForgotPasscodeDialog { none, confirm, success, noEmail, error }
+enum _ForgotPasscodeDialog { none, confirm, notSignedIn, error }
 
 class AppLockScreen extends ConsumerStatefulWidget {
   const AppLockScreen({super.key});
@@ -54,7 +58,7 @@ class _AppLockScreenState extends ConsumerState<AppLockScreen>
     final repo = ref.read(securityRepositoryProvider);
     // Crucial: Ignore temporary lifecycle transitions (e.g. inactive -> resumed)
     // caused by the native OS biometric prompt dialog itself!
-    if (repo.isBiometricPromptActive || _isBiometricRunning) {
+    if (repo.isBiometricPromptActive || _isBiometricRunning || _isResetting) {
       return;
     }
 
@@ -236,21 +240,18 @@ class _AppLockScreenState extends ConsumerState<AppLockScreen>
   void _onForgotPasswordTap() {
     if (_isResetting) return;
 
-    String? email;
-    try {
-      final user = ref.read(currentUserProvider);
-      email = user?.email?.trim();
-    } catch (_) {}
+    final user = ref.read(currentUserProvider);
+    final email = user?.email?.trim();
 
-    if (email == null || email.isEmpty) {
+    if (user == null) {
       setState(() {
-        _activeDialog = _ForgotPasscodeDialog.noEmail;
+        _activeDialog = _ForgotPasscodeDialog.notSignedIn;
       });
       return;
     }
 
     setState(() {
-      _dialogEmail = email;
+      _dialogEmail = (email != null && email.isNotEmpty) ? email : null;
       _activeDialog = _ForgotPasscodeDialog.confirm;
     });
   }
@@ -261,42 +262,85 @@ class _AppLockScreenState extends ConsumerState<AppLockScreen>
     });
   }
 
-  Future<void> _handleConfirmReset(String email) async {
+  void _goToSignIn() {
+    _dismissDialog();
+    ref.read(activeUserIdProvider.notifier).setUserId(null);
+    appRouter.go('/sign-in');
+  }
+
+  Future<void> _handleConfirmReauth() async {
+    final l10n = AppLocalizations.of(context);
     setState(() {
       _isResetting = true;
     });
 
     try {
-      String? displayName;
-      try {
-        displayName = ref.read(currentUserProvider)?.displayName;
-      } catch (_) {}
-
-      await ref
+      final status = await ref
           .read(securitySettingsProvider.notifier)
-          .resetPasscodeAndSendEmail(email: email, userName: displayName);
+          .reauthenticateForPinReset();
 
-      _countdownTimer?.cancel();
+      if (!mounted) return;
+
+      switch (status) {
+        case GoogleReauthStatus.success:
+          setState(() {
+            _isResetting = false;
+            _activeDialog = _ForgotPasscodeDialog.none;
+          });
+          final didReset = await Navigator.of(context).push<bool>(
+            MaterialPageRoute<bool>(
+              builder: (_) => const ResetPinScreen(),
+            ),
+          );
+          if (!mounted) return;
+          if (didReset == true) {
+            _countdownTimer?.cancel();
+            setState(() {
+              _secondsRemaining = 0;
+              _enteredDigits = '';
+              _hasError = false;
+              _errorMessage = '';
+            });
+            ref.read(isAppLockedProvider.notifier).unlock();
+          }
+          break;
+        case GoogleReauthStatus.notSignedIn:
+          setState(() {
+            _isResetting = false;
+            _activeDialog = _ForgotPasscodeDialog.notSignedIn;
+          });
+          break;
+        case GoogleReauthStatus.cancelled:
+          setState(() {
+            _isResetting = false;
+            _resetErrorMessage = l10n?.forgotPinCancelledError ??
+                'تم إلغاء التحقق. لم يتم تغيير رمز المرور.';
+            _activeDialog = _ForgotPasscodeDialog.error;
+          });
+          break;
+        case GoogleReauthStatus.accountMismatch:
+          setState(() {
+            _isResetting = false;
+            _resetErrorMessage = l10n?.forgotPinAccountMismatchError ??
+                'الحساب المختار مختلف عن الحساب المسجل حالياً. يُرجى اختيار نفس حساب جوجل.';
+            _activeDialog = _ForgotPasscodeDialog.error;
+          });
+          break;
+        case GoogleReauthStatus.failed:
+          setState(() {
+            _isResetting = false;
+            _resetErrorMessage = l10n?.forgotPinFailedError ??
+                'تعذر التحقق من حساب جوجل. يُرجى التحقق من الإنترنت والمحاولة مرة أخرى.';
+            _activeDialog = _ForgotPasscodeDialog.error;
+          });
+          break;
+      }
+    } catch (_) {
       if (!mounted) return;
       setState(() {
         _isResetting = false;
-        _secondsRemaining = 0;
-        _enteredDigits = '';
-        _hasError = false;
-        _errorMessage = '';
-        _activeDialog = _ForgotPasscodeDialog.success;
-      });
-    } catch (e) {
-      if (!mounted) return;
-      final cleanMessage = e
-          .toString()
-          .replaceFirst('Exception: ', '')
-          .trim();
-      setState(() {
-        _isResetting = false;
-        _resetErrorMessage = cleanMessage.isNotEmpty
-            ? cleanMessage
-            : 'تعذر إرسال رمز المرور إلى بريدك الإلكتروني حالياً. يُرجى التحقق من اتصال الإنترنت والمحاولة مرة أخرى لاحقاً.';
+        _resetErrorMessage = l10n?.forgotPinFailedError ??
+            'تعذر التحقق من حساب جوجل. يُرجى التحقق من الإنترنت والمحاولة مرة أخرى.';
         _activeDialog = _ForgotPasscodeDialog.error;
       });
     }
@@ -466,8 +510,10 @@ class _AppLockScreenState extends ConsumerState<AppLockScreen>
                               ),
                         label: Text(
                           _isResetting
-                              ? 'جارٍ إرسال رمز جديد...'
-                              : 'نسيت رمز المرور؟',
+                              ? (AppLocalizations.of(context)?.forgotPinVerifying ??
+                                  'جاري التحقق...')
+                              : (AppLocalizations.of(context)?.forgotPinButton ??
+                                  'نسيت رمز المرور؟'),
                           style: TextStyle(
                             fontFamily: AppTheme.fontFamily,
                             fontSize: 14,
@@ -522,6 +568,7 @@ class _AppLockScreenState extends ConsumerState<AppLockScreen>
   }
 
   Widget _buildDialogContent(String email) {
+    final l10n = AppLocalizations.of(context);
     switch (_activeDialog) {
       case _ForgotPasscodeDialog.confirm:
         return Column(
@@ -537,16 +584,16 @@ class _AppLockScreenState extends ConsumerState<AppLockScreen>
                     shape: BoxShape.circle,
                   ),
                   child: Icon(
-                    Icons.mark_email_read_outlined,
+                    Icons.verified_user_outlined,
                     color: AppColors.darkGreen,
                     size: 26,
                   ),
                 ),
                 const SizedBox(width: 12),
-                const Expanded(
+                Expanded(
                   child: Text(
-                    'استعادة رمز المرور',
-                    style: TextStyle(
+                    l10n?.forgotPinTitle ?? 'إعادة تعيين رمز المرور',
+                    style: const TextStyle(
                       fontFamily: AppTheme.fontFamily,
                       fontSize: 18,
                       fontWeight: FontWeight.w700,
@@ -557,7 +604,8 @@ class _AppLockScreenState extends ConsumerState<AppLockScreen>
             ),
             const SizedBox(height: 16),
             Text(
-              'هل نسيت رمز المرور؟ سيتم إنشاء رمز مرور جديد وإرساله تلقائياً إلى بريدك الإلكتروني المسجل:',
+              l10n?.forgotPinConfirmMessage ??
+                  'لتعيين رمز مرور جديد، يلزم التحقق من هويتك عبر نفس حساب جوجل المسجل حالياً على الجهاز:',
               style: TextStyle(
                 fontFamily: AppTheme.fontFamily,
                 fontSize: 13.5,
@@ -565,31 +613,37 @@ class _AppLockScreenState extends ConsumerState<AppLockScreen>
                 color: AppColors.text,
               ),
             ),
-            const SizedBox(height: 12),
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-              decoration: BoxDecoration(
-                color: AppColors.subtleButton,
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(
-                  color: AppColors.darkGreen.withValues(alpha: 0.2),
+            if (email.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 10,
+                ),
+                decoration: BoxDecoration(
+                  color: AppColors.subtleButton,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(
+                    color: AppColors.darkGreen.withValues(alpha: 0.2),
+                  ),
+                ),
+                child: Text(
+                  email,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontFamily: AppTheme.fontFamily,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.darkGreen,
+                  ),
                 ),
               ),
-              child: Text(
-                email,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontFamily: AppTheme.fontFamily,
-                  fontSize: 14,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.darkGreen,
-                ),
-              ),
-            ),
+            ],
             const SizedBox(height: 12),
             Text(
-              'ستتمكن من استخدام الرمز الجديد فوراً لفتح التطبيق، ويمكنك تغييره لاحقاً من صفحة الإعدادات.',
+              l10n?.forgotPinConfirmNote ??
+                  'بعد التحقق بنجاح ستتمكن من اختيار رمز مرور جديد على جهازك مباشرة.',
               style: TextStyle(
                 fontFamily: AppTheme.fontFamily,
                 fontSize: 12,
@@ -612,7 +666,7 @@ class _AppLockScreenState extends ConsumerState<AppLockScreen>
                       padding: const EdgeInsets.symmetric(vertical: 10),
                     ),
                     child: Text(
-                      'إلغاء',
+                      l10n?.cancel ?? 'إلغاء',
                       style: TextStyle(
                         fontFamily: AppTheme.fontFamily,
                         fontWeight: FontWeight.w600,
@@ -624,9 +678,7 @@ class _AppLockScreenState extends ConsumerState<AppLockScreen>
                 const SizedBox(width: 10),
                 Expanded(
                   child: ElevatedButton(
-                    onPressed: _isResetting
-                        ? null
-                        : () => _handleConfirmReset(email),
+                    onPressed: _isResetting ? null : _handleConfirmReauth,
                     style: ElevatedButton.styleFrom(
                       backgroundColor: AppColors.darkGreen,
                       foregroundColor: Colors.white,
@@ -644,9 +696,9 @@ class _AppLockScreenState extends ConsumerState<AppLockScreen>
                               color: Colors.white,
                             ),
                           )
-                        : const Text(
-                            'إرسال رمز جديد',
-                            style: TextStyle(
+                        : Text(
+                            l10n?.forgotPinVerifyAction ?? 'التحقق عبر جوجل',
+                            style: const TextStyle(
                               fontFamily: AppTheme.fontFamily,
                               fontWeight: FontWeight.w700,
                             ),
@@ -658,108 +710,75 @@ class _AppLockScreenState extends ConsumerState<AppLockScreen>
           ],
         );
 
-      case _ForgotPasscodeDialog.success:
+      case _ForgotPasscodeDialog.notSignedIn:
         return Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              children: [
-                Icon(
-                  Icons.check_circle_rounded,
-                  color: AppColors.darkGreen,
-                  size: 28,
-                ),
-                const SizedBox(width: 10),
-                const Expanded(
-                  child: Text(
-                    'تم إرسال رمز المرور',
-                    style: TextStyle(
-                      fontFamily: AppTheme.fontFamily,
-                      fontSize: 18,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 14),
             Text(
-              'تم إنشاء رمز مرور جديد وإرساله بنجاح إلى بريدك الإلكتروني المسجل:\n$email\n\nيُرجى التحقق من صندوق الوارد (أو مجلد الرسائل غير المرغوب فيها Spam) لمعرفة رمز المرور الجديد واستخدامه لفتح التطبيق.',
+              l10n?.forgotPinTitle ?? 'إعادة تعيين رمز المرور',
               style: const TextStyle(
-                fontFamily: AppTheme.fontFamily,
-                fontSize: 13.5,
-                height: 1.5,
-              ),
-            ),
-            const SizedBox(height: 20),
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton(
-                onPressed: _dismissDialog,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.darkGreen,
-                  foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                ),
-                child: const Text(
-                  'حسناً',
-                  style: TextStyle(
-                    fontFamily: AppTheme.fontFamily,
-                    fontWeight: FontWeight.w700,
-                    fontSize: 14,
-                  ),
-                ),
-              ),
-            ),
-          ],
-        );
-
-      case _ForgotPasscodeDialog.noEmail:
-        return Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'استعادة رمز المرور',
-              style: TextStyle(
                 fontFamily: AppTheme.fontFamily,
                 fontSize: 18,
                 fontWeight: FontWeight.w700,
               ),
             ),
             const SizedBox(height: 12),
-            const Text(
-              'تعذر العثور على بريد إلكتروني مرتبط بحسابك. يُرجى تسجيل الدخول مجدداً.',
-              style: TextStyle(
+            Text(
+              l10n?.forgotPinNotSignedInMessage ??
+                  'لا يمكن إعادة تعيين رمز المرور بدون تسجيل الدخول بحساب جوجل المرتبط بالتطبيق.',
+              style: const TextStyle(
                 fontFamily: AppTheme.fontFamily,
                 fontSize: 13.5,
                 height: 1.5,
               ),
             ),
-            const SizedBox(height: 16),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: ElevatedButton(
-                onPressed: _dismissDialog,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.darkGreen,
-                  foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10),
+            const SizedBox(height: 18),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: _dismissDialog,
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: AppColors.secondaryText,
+                      side: BorderSide(color: AppColors.dividers),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                    ),
+                    child: Text(
+                      l10n?.cancel ?? 'إلغاء',
+                      style: TextStyle(
+                        fontFamily: AppTheme.fontFamily,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.secondaryText,
+                      ),
+                    ),
                   ),
                 ),
-                child: const Text(
-                  'حسناً',
-                  style: TextStyle(
-                    fontFamily: AppTheme.fontFamily,
-                    fontWeight: FontWeight.w700,
+                const SizedBox(width: 10),
+                Expanded(
+                  child: ElevatedButton(
+                    onPressed: _goToSignIn,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.darkGreen,
+                      foregroundColor: Colors.white,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                    ),
+                    child: Text(
+                      l10n?.forgotPinSignInAction ?? 'تسجيل الدخول',
+                      style: const TextStyle(
+                        fontFamily: AppTheme.fontFamily,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
                   ),
                 ),
-              ),
+              ],
             ),
           ],
         );
@@ -777,10 +796,10 @@ class _AppLockScreenState extends ConsumerState<AppLockScreen>
                   size: 28,
                 ),
                 const SizedBox(width: 10),
-                const Expanded(
+                Expanded(
                   child: Text(
-                    'تعذر إرسال رمز المرور',
-                    style: TextStyle(
+                    l10n?.forgotPinErrorTitle ?? 'تعذر التحقق من الحساب',
+                    style: const TextStyle(
                       fontFamily: AppTheme.fontFamily,
                       fontSize: 18,
                       fontWeight: FontWeight.w700,
@@ -792,7 +811,8 @@ class _AppLockScreenState extends ConsumerState<AppLockScreen>
             const SizedBox(height: 12),
             Text(
               _resetErrorMessage ??
-                  'تعذر إرسال رمز المرور إلى بريدك الإلكتروني حالياً. يُرجى التحقق من اتصال الإنترنت والمحاولة مرة أخرى لاحقاً.',
+                  (l10n?.forgotPinFailedError ??
+                      'تعذر التحقق من حساب جوجل. يُرجى التحقق من الإنترنت والمحاولة مرة أخرى.'),
               style: const TextStyle(
                 fontFamily: AppTheme.fontFamily,
                 fontSize: 13.5,
@@ -812,9 +832,9 @@ class _AppLockScreenState extends ConsumerState<AppLockScreen>
                   ),
                   padding: const EdgeInsets.symmetric(vertical: 11),
                 ),
-                child: const Text(
-                  'حسناً',
-                  style: TextStyle(
+                child: Text(
+                  l10n?.forgotPinOk ?? 'حسناً',
+                  style: const TextStyle(
                     fontFamily: AppTheme.fontFamily,
                     fontWeight: FontWeight.w700,
                     fontSize: 14,

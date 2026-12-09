@@ -8,7 +8,9 @@ import 'package:baqy/core/database/app_database.dart';
 import 'package:baqy/core/database/connection/account_database_manager.dart';
 import 'package:baqy/features/auth/domain/exceptions/auth_exceptions.dart';
 import 'package:baqy/features/auth/domain/models/account_status.dart';
+import 'package:baqy/features/auth/domain/models/auth_delete_status.dart';
 import 'package:baqy/features/auth/domain/models/auth_user.dart';
+import 'package:baqy/features/auth/domain/models/google_reauth_status.dart';
 import 'package:baqy/features/auth/domain/repositories/auth_repository.dart';
 import 'package:baqy/features/auth/presentation/providers/auth_providers.dart';
 import 'package:baqy/features/auth/presentation/screens/sign_in_screen.dart';
@@ -77,6 +79,14 @@ class FakeAuthRepository implements AuthRepository {
     userToReturn = null;
     _controller.add(null);
   }
+
+  @override
+  Future<GoogleReauthStatus> reauthenticateWithGoogle() async =>
+      GoogleReauthStatus.success;
+
+  @override
+  Future<AuthDeleteStatus> deleteCurrentAccount() async =>
+      AuthDeleteStatus.success;
 
   @override
   Future<AccountStatus> checkAccountStatus() async {

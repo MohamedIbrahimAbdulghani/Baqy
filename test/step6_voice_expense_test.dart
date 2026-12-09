@@ -91,9 +91,6 @@ class FakeGeminiExpenseParser extends Fake implements GeminiExpenseParser {
   File? lastAudioFile;
 
   @override
-  String? get apiKey => 'fake_api_key';
-
-  @override
   Future<AudioParseResult?> parseAudio(
     File audioFile, {
     List<CategoryItem> categories = const [],

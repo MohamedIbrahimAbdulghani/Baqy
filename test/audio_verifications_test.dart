@@ -1,11 +1,32 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 import 'package:baqy/features/expenses/data/services/gemini_expense_parser.dart';
 import 'package:baqy/features/expenses/domain/models/category_item.dart';
 import 'package:baqy/features/expenses/domain/models/parsed_expense.dart';
+import 'package:firebase_ai/firebase_ai.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:http/http.dart' as http;
-import 'package:http/testing.dart';
+
+class _FakeVerificationsTransport implements GeminiAudioTransport {
+  _FakeVerificationsTransport(this.responseJson);
+  final String responseJson;
+
+  @override
+  Future<String> sendAudio({
+    required String model,
+    required String systemPrompt,
+    required Uint8List audioBytes,
+    required String userText,
+    required Schema responseSchema,
+    required Duration timeout,
+    bool includeThinking = true,
+  }) async {
+    expect(audioBytes.length, 500);
+    expect(userText, 'حلّل التسجيل ده.');
+    expect(responseSchema, GeminiExpenseParser.audioAiLogicSchema);
+    return responseJson;
+  }
+}
 
 void main() {
   group('Section 3 Verifications & Audio Parser Tests', () {
@@ -331,7 +352,7 @@ void main() {
       expect(verified[0].foreignCurrency, 'USD');
     });
 
-    test('8. parseAudio with mock client sends audio/mp4 inline_data and returns verified result', () async {
+    test('8. parseAudio with AI Logic transport sends audio bytes and returns verified result', () async {
       final mockRawResponse = jsonEncode({
         'transcript': 'ركبت مواصلات ب 70 جنيه وانا رايح المحكمة، وانا راجع ركبت ب 50، وجبت فطار ب 60، وجبت بتنجان مخلل ب 10، وجبت لبس ب 3000',
         'operations': [
@@ -383,32 +404,9 @@ void main() {
         ]
       });
 
-      final mockHttp = MockClient((request) async {
-        expect(request.url.path, contains(':generateContent'));
-        final body = jsonDecode(request.body) as Map<String, dynamic>;
-        final contents = body['contents'] as List<dynamic>;
-        final parts = contents.first['parts'] as List<dynamic>;
-        expect(parts[0]['inline_data']['mime_type'], 'audio/mp4');
-        expect(parts[1]['text'], 'حلّل التسجيل ده.');
-
-        return http.Response(
-          jsonEncode({
-            'candidates': [
-              {
-                'content': {
-                  'parts': [
-                    {'text': mockRawResponse}
-                  ]
-                }
-              }
-            ]
-          }),
-          200,
-          headers: {'content-type': 'application/json; charset=utf-8'},
-        );
-      });
-
-      final parser = GeminiExpenseParser(client: mockHttp, apiKey: 'test_key');
+      final parser = GeminiExpenseParser(
+        audioTransport: _FakeVerificationsTransport(mockRawResponse),
+      );
 
       // Create a dummy audio file
       final tempFile = File('${Directory.systemTemp.path}/test_voice.m4a');

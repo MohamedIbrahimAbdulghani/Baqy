@@ -31,6 +31,7 @@ import '../../../reminders/presentation/providers/reminder_providers.dart';
 import '../../../security/presentation/providers/security_providers.dart';
 import '../../../security/presentation/widgets/pin_setup_sheet.dart';
 import '../../../shell/presentation/providers/tab_provider.dart';
+import '../widgets/delete_account_dialog.dart';
 
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
@@ -1189,6 +1190,87 @@ class SettingsScreen extends ConsumerWidget {
                           color: Color(0xFFD9534F),
                         ),
                       ),
+                    ),
+                  ),
+                ),
+              ),
+
+              const SizedBox(height: 24),
+              Divider(color: AppColors.dividers, height: 1),
+              const SizedBox(height: 24),
+
+              // 6. Delete Account Card (clearly separated red danger item)
+              Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  onTap: () => DeleteAccountDialog.show(context),
+                  borderRadius: BorderRadius.circular(16.0),
+                  child: Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16.0,
+                      vertical: 16.0,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.card,
+                      borderRadius: BorderRadius.circular(16.0),
+                      border: Border.all(
+                        color: const Color(0xFFD9534F).withValues(alpha: 0.35),
+                        width: 1.0,
+                      ),
+                      boxShadow: AppDimensions.cardShadow,
+                    ),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 44.0,
+                          height: 44.0,
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFD9534F).withValues(alpha: 0.12),
+                            borderRadius: BorderRadius.circular(12.0),
+                          ),
+                          child: const Icon(
+                            Icons.delete_forever_rounded,
+                            color: Color(0xFFD9534F),
+                            size: 24.0,
+                          ),
+                        ),
+                        const SizedBox(width: 14.0),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                l10n?.deleteAccountTitle ??
+                                    'حذف الحساب وكل بياناتي',
+                                style: const TextStyle(
+                                  fontFamily: AppTheme.fontFamily,
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w700,
+                                  color: Color(0xFFD9534F),
+                                ),
+                              ),
+                              const SizedBox(height: 3.0),
+                              Text(
+                                l10n?.deleteAccountSubtitle ??
+                                    'مسح الحساب والنسخة الاحتياطية وكل البيانات نهائياً',
+                                style: TextStyle(
+                                  fontFamily: AppTheme.fontFamily,
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w400,
+                                  color: AppColors.secondaryText,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 8.0),
+                        Icon(
+                          Icons.chevron_left_rounded,
+                          color: const Color(0xFFD9534F).withValues(alpha: 0.7),
+                          size: 24.0,
+                        ),
+                      ],
                     ),
                   ),
                 ),

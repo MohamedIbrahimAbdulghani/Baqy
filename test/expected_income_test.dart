@@ -107,6 +107,9 @@ class _FakeBackupRemoteDataSource implements BackupRemoteDataSource {
   Stream<BackupMeta?> watchMeta(String uid) => _metaController.stream;
 
   @override
+  Future<void> deleteBackupStrict(String uid) => deleteBackup(uid);
+
+  @override
   Future<void> deleteBackup(String uid) async {
     storedMeta = null;
     storedChunks.clear();

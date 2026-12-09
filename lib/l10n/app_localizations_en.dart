@@ -1049,4 +1049,116 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get okGotIt => 'Got it';
+
+  @override
+  String get forgotPinButton => 'Forgot PIN?';
+
+  @override
+  String get forgotPinVerifying => 'Verifying...';
+
+  @override
+  String get forgotPinTitle => 'Reset PIN';
+
+  @override
+  String get forgotPinConfirmMessage =>
+      'To set a new PIN, please verify your identity with the same Google account currently signed in:';
+
+  @override
+  String get forgotPinConfirmNote =>
+      'Once verified, you can choose a new PIN directly on your device.';
+
+  @override
+  String get forgotPinVerifyAction => 'Verify with Google';
+
+  @override
+  String get forgotPinNotSignedInMessage =>
+      'You cannot reset your PIN without signing in with the Google account linked to the app.';
+
+  @override
+  String get forgotPinSignInAction => 'Sign In';
+
+  @override
+  String get forgotPinCancelledError =>
+      'Verification was cancelled. Your PIN was not changed.';
+
+  @override
+  String get forgotPinAccountMismatchError =>
+      'The selected Google account does not match the currently signed-in account.';
+
+  @override
+  String get forgotPinFailedError =>
+      'Could not verify your Google account. Please check your internet connection and try again.';
+
+  @override
+  String get forgotPinErrorTitle => 'Verification Failed';
+
+  @override
+  String get resetPinEnterNewTitle => 'Enter New PIN';
+
+  @override
+  String get resetPinConfirmNewTitle => 'Confirm New PIN';
+
+  @override
+  String get resetPinEnterNewSubtitle =>
+      'Choose a 4-digit PIN to unlock the app';
+
+  @override
+  String get resetPinConfirmNewSubtitle => 'Re-enter the same PIN to confirm';
+
+  @override
+  String get resetPinMismatchError => 'PINs do not match, try again';
+
+  @override
+  String get forgotPinOk => 'OK';
+
+  @override
+  String get deleteAccountTitle => 'Delete Account and All My Data';
+
+  @override
+  String get deleteAccountSubtitle =>
+      'Permanently erase your account, cloud backup, and all local data';
+
+  @override
+  String get deleteAccountDialogTitle => 'Delete Account Permanently?';
+
+  @override
+  String get deleteAccountDialogBody =>
+      'Deleting your account will permanently erase:\n• Your cloud backup\n• Your Google sign-in link to this app\n• All data on this phone (expenses, income, debts, goals, gamaeya, subscriptions, settings, and PIN)\n\nThis action cannot be undone.';
+
+  @override
+  String get deleteAccountTypeHint => 'Type \"حذف\" to confirm';
+
+  @override
+  String get deleteAccountConfirmButton => 'Delete Account Permanently';
+
+  @override
+  String get deleteAccountProgress => 'Deleting account and all data...';
+
+  @override
+  String get deleteAccountOfflineError =>
+      'Internet connection is required to delete your account';
+
+  @override
+  String get deleteAccountReauthCancelled =>
+      'Verification was cancelled. Your account was not deleted.';
+
+  @override
+  String get deleteAccountReauthMismatch =>
+      'The selected Google account does not match the currently signed-in account.';
+
+  @override
+  String get deleteAccountReauthFailed =>
+      'Could not verify your Google account. Your account was not deleted.';
+
+  @override
+  String get deleteAccountBackupFailed =>
+      'Could not delete cloud backup. Please try again.';
+
+  @override
+  String get deleteAccountAuthFailed =>
+      'Could not delete your account. Please check your connection and try again.';
+
+  @override
+  String get deleteAccountSuccess =>
+      'Your account and all data have been deleted';
 }

@@ -79,6 +79,9 @@ class FakeBackupRemoteDataSource implements BackupRemoteDataSource {
   }) async {}
 
   @override
+  Future<void> deleteBackupStrict(String uid) => deleteBackup(uid);
+
+  @override
   Future<void> deleteBackup(String uid) async {}
 
   @override
@@ -194,9 +197,6 @@ class FakeGeminiExpenseParser extends Fake implements GeminiExpenseParser {
   AudioParseResult? resultToReturn;
   String errorMessage = 'fake error';
   GeminiAudioErrorType errorType = GeminiAudioErrorType.none;
-
-  @override
-  String? get apiKey => 'fake_api_key';
 
   @override
   String get lastErrorMessage => errorMessage;

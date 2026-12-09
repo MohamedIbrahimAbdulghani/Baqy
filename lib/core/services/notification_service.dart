@@ -181,6 +181,13 @@ class NotificationService {
     return true;
   }
 
+  /// Cancels all scheduled and active local notifications.
+  Future<void> cancelAllNotifications() async {
+    try {
+      await _notificationsPlugin.cancelAll();
+    } catch (_) {}
+  }
+
   /// Cancels notification for a specific reminder ID
   Future<void> cancelReminderNotification(int reminderId) async {
     try {

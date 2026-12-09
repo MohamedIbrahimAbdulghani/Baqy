@@ -1038,4 +1038,114 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get okGotIt => 'تمام، فهمت';
+
+  @override
+  String get forgotPinButton => 'نسيت رمز المرور؟';
+
+  @override
+  String get forgotPinVerifying => 'جاري التحقق...';
+
+  @override
+  String get forgotPinTitle => 'إعادة تعيين رمز المرور';
+
+  @override
+  String get forgotPinConfirmMessage =>
+      'لتعيين رمز مرور جديد، يلزم التحقق من هويتك عبر نفس حساب جوجل المسجل حالياً على الجهاز:';
+
+  @override
+  String get forgotPinConfirmNote =>
+      'بعد التحقق بنجاح ستتمكن من اختيار رمز مرور جديد على جهازك مباشرة.';
+
+  @override
+  String get forgotPinVerifyAction => 'التحقق عبر جوجل';
+
+  @override
+  String get forgotPinNotSignedInMessage =>
+      'لا يمكن إعادة تعيين رمز المرور بدون تسجيل الدخول بحساب جوجل المرتبط بالتطبيق.';
+
+  @override
+  String get forgotPinSignInAction => 'تسجيل الدخول';
+
+  @override
+  String get forgotPinCancelledError =>
+      'تم إلغاء التحقق. لم يتم تغيير رمز المرور.';
+
+  @override
+  String get forgotPinAccountMismatchError =>
+      'الحساب المختار مختلف عن الحساب المسجل حالياً. يُرجى اختيار نفس حساب جوجل.';
+
+  @override
+  String get forgotPinFailedError =>
+      'تعذر التحقق من حساب جوجل. يُرجى التحقق من الإنترنت والمحاولة مرة أخرى.';
+
+  @override
+  String get forgotPinErrorTitle => 'تعذر التحقق من الحساب';
+
+  @override
+  String get resetPinEnterNewTitle => 'أدخل رمز المرور الجديد';
+
+  @override
+  String get resetPinConfirmNewTitle => 'تأكيد رمز المرور الجديد';
+
+  @override
+  String get resetPinEnterNewSubtitle =>
+      'اختر رمزاً مكوّناً من 4 أرقام لفتح التطبيق';
+
+  @override
+  String get resetPinConfirmNewSubtitle => 'أعد كتابة الرمز نفسه للتأكيد';
+
+  @override
+  String get resetPinMismatchError => 'الرمز غير متطابق، حاول مرة أخرى';
+
+  @override
+  String get forgotPinOk => 'حسناً';
+
+  @override
+  String get deleteAccountTitle => 'حذف الحساب وكل بياناتي';
+
+  @override
+  String get deleteAccountSubtitle =>
+      'مسح الحساب والنسخة الاحتياطية وكل البيانات نهائياً';
+
+  @override
+  String get deleteAccountDialogTitle => 'حذف الحساب نهائياً؟';
+
+  @override
+  String get deleteAccountDialogBody =>
+      'لما تحذف حسابك، هيتم مسح الحاجات دي نهائياً:\n• النسخة الاحتياطية على السحابة\n• ربط حساب جوجل بالتطبيق\n• كل البيانات على الموبايل (المصاريف، الدخل، الديون، الأهداف، الجمعية، الاشتراكات، الإعدادات، ورمز المرور PIN)\n\nالإجراء ده نهائي ومش هينفع ترجع فيه.';
+
+  @override
+  String get deleteAccountTypeHint => 'اكتب كلمة \"حذف\" للتأكيد';
+
+  @override
+  String get deleteAccountConfirmButton => 'حذف الحساب نهائياً';
+
+  @override
+  String get deleteAccountProgress => 'جاري حذف الحساب وكل البيانات...';
+
+  @override
+  String get deleteAccountOfflineError => 'محتاج إنترنت علشان تحذف الحساب';
+
+  @override
+  String get deleteAccountReauthCancelled =>
+      'تم إلغاء التحقق. لم يتم حذف الحساب.';
+
+  @override
+  String get deleteAccountReauthMismatch =>
+      'الحساب المختار مختلف عن الحساب المسجل حالياً. يُرجى اختيار نفس حساب جوجل.';
+
+  @override
+  String get deleteAccountReauthFailed =>
+      'تعذر التحقق من حساب جوجل. لم يتم حذف الحساب.';
+
+  @override
+  String get deleteAccountBackupFailed =>
+      'تعذر حذف النسخة الاحتياطية من السحابة. تقدر تحاول تاني.';
+
+  @override
+  String get deleteAccountAuthFailed =>
+      'تعذر حذف الحساب. تأكد من الإنترنت وحاول تاني.';
+
+  @override
+  String get deleteAccountSuccess => 'تم حذف حسابك وكل بياناتك بنجاح';
 }

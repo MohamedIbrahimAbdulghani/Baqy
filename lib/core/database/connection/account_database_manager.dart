@@ -176,6 +176,27 @@ class AccountDatabaseManager {
       ),
     );
   }
+
+  /// Deletes all local encrypted SQLite database files (and SQLite sidecars)
+  /// during full account deletion.
+  Future<void> deleteAllLocalDatabases() async {
+    final docsDir = await _docsDirProvider();
+    if (!await docsDir.exists()) return;
+    await for (final entity in docsDir.list()) {
+      if (entity is File) {
+        final name = p.basename(entity.path);
+        if (name.startsWith('baqy_encrypted') &&
+            (name.endsWith('.sqlite') ||
+                name.endsWith('.sqlite-wal') ||
+                name.endsWith('.sqlite-shm') ||
+                name.endsWith('.sqlite-journal'))) {
+          try {
+            await entity.delete();
+          } catch (_) {}
+        }
+      }
+    }
+  }
 }
 
 class AccountDatabaseKeyStorage implements DatabaseKeyStorage {

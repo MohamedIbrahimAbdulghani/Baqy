@@ -1,9 +1,9 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'package:firebase_ai/firebase_ai.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter_dotenv/flutter_dotenv.dart';
-import 'package:http/http.dart' as http;
+import 'package:http/http.dart' show ClientException;
 import '../../../../core/utils/category_icon_helper.dart';
 import '../../../../core/utils/category_matcher.dart';
 import '../../../../core/utils/goal_icon_helper.dart';
@@ -69,19 +69,102 @@ class GoalAudioParseResult {
   });
 }
 
-/// Gemini AI parser for colloquial Egyptian Arabic expense statements
-/// supporting both audio file analysis and text parsing with dynamic categories,
-/// user rules, and rigorous verification.
+/// Internal transport interface for sending a single audio request to one Gemini model
+/// and returning the raw JSON response text.
+@visibleForTesting
+abstract interface class GeminiAudioTransport {
+  Future<String> sendAudio({
+    required String model,
+    required String systemPrompt,
+    required Uint8List audioBytes,
+    required String userText,
+    required Schema responseSchema,
+    required Duration timeout,
+    bool includeThinking = true,
+  });
+}
+
+class _GeminiTransportException implements Exception {
+  final GeminiAudioErrorType errorType;
+  final String failureTag;
+
+  const _GeminiTransportException({
+    required this.errorType,
+    required this.failureTag,
+  });
+}
+
+class _AiLogicAudioTransport implements GeminiAudioTransport {
+  @override
+  Future<String> sendAudio({
+    required String model,
+    required String systemPrompt,
+    required Uint8List audioBytes,
+    required String userText,
+    required Schema responseSchema,
+    required Duration timeout,
+    bool includeThinking = true,
+  }) async {
+    // FirebaseAI.googleAI() automatically attaches the activated FirebaseAppCheck service.
+    final generativeModel = FirebaseAI.googleAI().generativeModel(
+      model: model,
+      systemInstruction: Content.system(systemPrompt),
+      generationConfig: GenerationConfig(
+        temperature: 0,
+        responseMimeType: 'application/json',
+        responseSchema: responseSchema,
+        maxOutputTokens: 4096,
+        thinkingConfig: includeThinking
+            ? ThinkingConfig.withThinkingLevel(ThinkingLevel.low)
+            : null,
+      ),
+    );
+    final response = await generativeModel
+        .generateContent([
+          Content.multi([
+            InlineDataPart('audio/mp4', audioBytes),
+            TextPart(userText),
+          ]),
+        ])
+        .timeout(timeout);
+
+    if (response.candidates.isEmpty) {
+      throw const _GeminiTransportException(
+        errorType: GeminiAudioErrorType.unknown,
+        failureTag: 'invalid JSON',
+      );
+    }
+
+    if (response.candidates.first.finishReason == FinishReason.maxTokens) {
+      throw const _GeminiTransportException(
+        errorType: GeminiAudioErrorType.unknown,
+        failureTag: 'MAX_TOKENS',
+      );
+    }
+
+    final rawText = response.text;
+    if (rawText == null || rawText.trim().isEmpty) {
+      throw const _GeminiTransportException(
+        errorType: GeminiAudioErrorType.unknown,
+        failureTag: 'invalid JSON',
+      );
+    }
+
+    return rawText;
+  }
+}
+
+/// Gemini AI parser for colloquial Egyptian Arabic expense and goal statements
+/// via Firebase AI Logic with dynamic categories, user rules, and verification.
 class GeminiExpenseParser {
-  final http.Client _client;
-  final String? _apiKeyOverride;
   final String? modelOverride;
+  final GeminiAudioTransport? _audioTransportOverride;
   @visibleForTesting
   final Future<List<InternetAddress>> Function(String host)? dnsLookup;
   bool isOfflineForTesting = false;
   static bool _modelsVerified = false;
 
-  /// Default model name for audio and text processing.
+  /// Default model name for audio processing.
   static const String modelName = 'gemini-3.6-flash';
 
   /// Backup model name for audio processing fallback.
@@ -92,9 +175,6 @@ class GeminiExpenseParser {
     modelName,
     backupModelName,
   ];
-
-  static const String baseUrl =
-      'https://generativelanguage.googleapis.com/v1beta/models';
 
   static const List<String> defaultCategoryNames = [
     'أكل',
@@ -148,7 +228,7 @@ class GeminiExpenseParser {
     'أخرى': 'أي مصروف نادر لا يندرج تحت أي مما سبق (يستخدم فقط كآخر ملاذ)',
   };
 
-  /// Structured JSON response schema for parseAudio.
+  /// Structured JSON response schema for REST parseAudio.
   static final Map<String, dynamic> audioResponseSchema = {
     'type': 'OBJECT',
     'properties': {
@@ -260,163 +340,156 @@ class GeminiExpenseParser {
     'items': audioResponseSchema['properties']['operations']['items'],
   };
 
-  /// Response schema for goal voice utterances
-  static final Map<String, dynamic> goalAudioResponseSchema = {
-    'type': 'OBJECT',
-    'description': 'استخراج هدف التحويش بدقة',
-    'properties': {
-      'transcript': {
-        'type': 'STRING',
-        'description': 'النص المسموع حرفيًا',
-      },
-      'goal_name': {
-        'type': 'STRING',
-        'description': 'اسم الهدف (الشيء المطلوب شراؤه أو ادخار المال لأجله)',
-      },
-      'target_amount_egp': {
-        'type': 'NUMBER',
-        'description': 'المبلغ المطلوب للهدف بالجنيه المصري',
-      },
-      'icon': {
-        'type': 'STRING',
-        'enum': GoalIconHelper.allowedKeys,
-        'description': 'مفتاح الأيقونة من القائمة المسموحة فقط',
-      },
+  /// Structured SDK [Schema] for [parseAudio].
+  static final Schema audioAiLogicSchema = Schema.object(
+    propertyOrdering: const ['transcript', 'operations'],
+    properties: {
+      'transcript': Schema.string(
+        description:
+            'الكلام اللي اتقال بالعامية المصرية بدقة وإملاء عربي سليم (مثل قهوة وليس اهواه) مع كتابة الأرقام أرقامًا إنجليزية واضحة بدون فواصل.',
+      ),
+      'operations': Schema.array(
+        description: 'قائمة بكل عمليات الصرف المذكور لها مبلغ',
+        items: Schema.object(
+          propertyOrdering: const [
+            'source_text',
+            'amount_egp',
+            'description',
+            'category_name',
+            'is_new_category',
+            'new_category',
+            'quantity_text',
+            'foreign_amount',
+            'foreign_currency',
+            'confidence',
+            'needs_review',
+            'kind',
+            'gamaeyaName',
+          ],
+          properties: {
+            'amount_egp': Schema.integer(
+              nullable: true,
+              description:
+                  'المبلغ بالجنيه المصري أو null إذا لم يكن هناك مبلغ واضح أو بالعملة الأجنبية فقط',
+            ),
+            'description': Schema.string(
+              description:
+                  'من 1 إلى 4 كلمات بإملاء عربي سليم تصف الشيء المنفق عليه (مثل قهوة وليس اهواه)',
+            ),
+            'category_name': Schema.string(
+              description: 'اسم التصنيف المناسب',
+            ),
+            'is_new_category': Schema.boolean(
+              description: 'هل تم اقتراح تصنيف جديد لعدم ملاءمة أي تصنيف حالي',
+            ),
+            'new_category': Schema.object(
+              nullable: true,
+              description: 'تفاصيل التصنيف الجديد المقترح',
+              properties: {
+                'name': Schema.string(description: 'اسم التصنيف الجديد'),
+                'icon': Schema.string(description: 'أيقونة من القائمة المسموحة'),
+                'color_hex': Schema.string(description: 'كود اللون hex'),
+              },
+              optionalProperties: const ['name', 'icon', 'color_hex'],
+            ),
+            'quantity_text': Schema.string(
+              nullable: true,
+              description: 'الكمية أو الوزن أو العيار إن وجد',
+            ),
+            'foreign_amount': Schema.number(
+              nullable: true,
+              description: 'المبلغ بالعملة الأجنبية إن وجد',
+            ),
+            'foreign_currency': Schema.string(
+              nullable: true,
+              description: 'رمز العملة الأجنبية',
+            ),
+            'source_text': Schema.string(
+              description: 'الجزء الحرفي من transcript الخاص بالعملية',
+            ),
+            'confidence': Schema.number(
+              description: 'درجة الثقة من 0 إلى 1',
+            ),
+            'needs_review': Schema.boolean(
+              description: 'هل تحتاج العملية مراجعة',
+            ),
+            'kind': Schema.enumString(
+              enumValues: const [
+                'expense',
+                'income',
+                'gamaeya_installment',
+                'debt',
+                'goal',
+                'subscription',
+                'expected_income',
+                'other',
+              ],
+              description: 'نوع العملية',
+            ),
+            'gamaeyaName': Schema.string(
+              nullable: true,
+              description:
+                  'اسم الجمعية المذكور في حالة gamaeya_installment فقط، أو نص فارغ لو لم يُذكر',
+            ),
+          },
+          optionalProperties: const [
+            'amount_egp',
+            'new_category',
+            'quantity_text',
+            'foreign_amount',
+            'foreign_currency',
+            'kind',
+            'gamaeyaName',
+          ],
+        ),
+      ),
     },
-    'required': ['transcript', 'goal_name', 'target_amount_egp', 'icon'],
-  };
+  );
 
-  /// Logging failure helper adhering to debug-only and zero-financial-data-logging rule
+  /// Structured SDK [Schema] for [parseGoalAudio].
+  static final Schema goalAiLogicSchema = Schema.object(
+    description: 'استخراج هدف التحويش بدقة',
+    propertyOrdering: const [
+      'transcript',
+      'goal_name',
+      'target_amount_egp',
+      'icon',
+    ],
+    properties: {
+      'transcript': Schema.string(
+        description: 'النص المسموع بإملاء عربي سليم وأرقام واضحة',
+      ),
+      'goal_name': Schema.string(
+        description: 'اسم الهدف (الشيء المطلوب شراؤه أو ادخار المال لأجله)',
+      ),
+      'target_amount_egp': Schema.number(
+        description: 'المبلغ المطلوب للهدف بالجنيه المصري',
+      ),
+      'icon': Schema.enumString(
+        enumValues: GoalIconHelper.allowedKeys,
+        description: 'مفتاح الأيقونة من القائمة المسموحة فقط',
+      ),
+    },
+  );
+
+  /// Logging failure helper adhering to debug-only and zero-financial-data-logging rule.
   static void logGeminiFailure(String type, int? statusCode) {
     if (kDebugMode) {
       debugPrint('[VOICE_DEBUG] Gemini failure TYPE: $type, HTTP: $statusCode');
     }
   }
 
-  /// Diagnostic helper printing detailed Gemini attempt metadata in debug mode.
-  /// Strictly one line per attempt, no secrets, no financial or spoken data.
-  static void _logGeminiAttemptDiagnostic({
-    required int attemptNumber,
-    required int totalAttempts,
-    required String modelId,
-    required int elapsedMs,
-    required int? httpStatusCode,
-    required String? exceptionClassName,
-    required String? rawResponseBody,
-    required Map<String, dynamic> requestPayload,
-    String? apiKeyToRedact,
-  }) {
-    if (!kDebugMode) return;
-
-    // 1. Gemini error.message text from the JSON error body cut to 120 characters (only for HTTP errors)
-    String geminiErrorMsg = 'none';
-    if (httpStatusCode != null &&
-        httpStatusCode != 200 &&
-        rawResponseBody != null &&
-        rawResponseBody.isNotEmpty) {
-      try {
-        final decoded = jsonDecode(rawResponseBody);
-        if (decoded is Map<String, dynamic>) {
-          String? msg;
-          if (decoded['error'] is Map<String, dynamic>) {
-            final errorObj = decoded['error'] as Map<String, dynamic>;
-            msg = errorObj['message']?.toString();
-          } else if (decoded['message'] != null) {
-            msg = decoded['message']?.toString();
-          }
-          if (msg != null && msg.isNotEmpty) {
-            String sanitized = msg;
-            if (apiKeyToRedact != null && apiKeyToRedact.isNotEmpty) {
-              sanitized = sanitized.replaceAll(apiKeyToRedact, '[REDACTED]');
-            }
-            sanitized =
-                sanitized.replaceAll(RegExp(r'[\r\n\t]+'), ' ').trim();
-            geminiErrorMsg = sanitized.length > 120
-                ? sanitized.substring(0, 120)
-                : sanitized;
-          }
-        }
-      } catch (_) {}
-    }
-
-    // 2. Audio mime type sent and size of base64 audio in characters
-    String mimeType = 'audio/mp4';
-    int base64Length = 0;
-    try {
-      final contents = requestPayload['contents'] as List<dynamic>?;
-      final firstContent = contents?.first as Map<String, dynamic>?;
-      final contentParts = firstContent?['parts'] as List<dynamic>?;
-      if (contentParts != null) {
-        for (final p in contentParts) {
-          if (p is Map<String, dynamic> &&
-              p['inline_data'] is Map<String, dynamic>) {
-            final inlineData = p['inline_data'] as Map<String, dynamic>;
-            mimeType = inlineData['mime_type']?.toString() ?? mimeType;
-            final dataStr = inlineData['data']?.toString() ?? '';
-            base64Length = dataStr.length;
-            break;
-          }
-        }
-      }
-    } catch (_) {}
-
-    // 3. NAMES ONLY of the keys inside generationConfig and any thinking or tool settings
-    final genConfig =
-        requestPayload['generationConfig'] as Map<String, dynamic>?;
-    final genConfigKeys =
-        genConfig != null ? genConfig.keys.toList().toString() : '[]';
-
-    final dynamic thinkingConfig =
-        genConfig?['thinkingConfig'] ?? requestPayload['thinkingConfig'];
-    final thinkingKeys = thinkingConfig is Map
-        ? thinkingConfig.keys.toList().toString()
-        : '[]';
-
-    final dynamic tools =
-        requestPayload['tools'] ?? requestPayload['toolConfig'];
-    final toolKeys = tools is Map
-        ? tools.keys.toList().toString()
-        : (tools is List
-            ? tools
-                .map((e) => e is Map ? e.keys.toList().toString() : 'tool')
-                .toList()
-                .toString()
-            : '[]');
-
-    final exceptionDisplay =
-        (exceptionClassName != null && exceptionClassName.isNotEmpty)
-            ? exceptionClassName
-            : 'none';
-    final httpStatusDisplay =
-        httpStatusCode != null ? httpStatusCode.toString() : 'none';
-
-    debugPrint(
-      '[GEMINI_DIAGNOSTIC] '
-      'attempt=$attemptNumber/$totalAttempts '
-      'model=$modelId '
-      'elapsed_ms=$elapsedMs '
-      'http_status=$httpStatusDisplay '
-      'exception=$exceptionDisplay '
-      'gemini_error="$geminiErrorMsg" '
-      'mime_type=$mimeType '
-      'base64_chars=$base64Length '
-      'gen_config_keys=$genConfigKeys '
-      'thinking_keys=$thinkingKeys '
-      'tool_keys=$toolKeys',
-    );
-  }
-
   GeminiExpenseParser({
-    http.Client? client,
-    String? apiKey,
     this.modelOverride,
     this.dnsLookup,
-  })  : _client = client ?? http.Client(),
-        _apiKeyOverride = apiKey;
+    GeminiAudioTransport? audioTransport,
+  }) : _audioTransportOverride = audioTransport;
+
+  GeminiAudioTransport get _audioTransport =>
+      _audioTransportOverride ?? _AiLogicAudioTransport();
 
   /// Tracks the last audio error type for user-friendly error messages.
   GeminiAudioErrorType lastAudioError = GeminiAudioErrorType.none;
-  int? lastStatusCode;
 
   /// User-facing localized error message based on the last error encountered.
   String get lastErrorMessage {
@@ -435,47 +508,12 @@ class GeminiExpenseParser {
     }
   }
 
-  String? get apiKey {
-    if (_apiKeyOverride != null && _apiKeyOverride.isNotEmpty) {
-      return _apiKeyOverride;
-    }
-    try {
-      final key = dotenv.env['GEMINI_API_KEY'];
-      if (key != null && key.trim().isNotEmpty) {
-        return key.trim();
-      }
-    } catch (_) {}
-    const buildKey = String.fromEnvironment('GEMINI_API_KEY');
-    if (buildKey.isNotEmpty) return buildKey;
-    return null;
-  }
-
-  String get activeModelName {
-    if (modelOverride != null && modelOverride!.trim().isNotEmpty) {
-      return modelOverride!.trim();
-    }
-    try {
-      final envModel =
-          dotenv.env['GEMINI_MODEL'] ?? dotenv.env['GEMINI_AUDIO_MODEL'];
-      if (envModel != null && envModel.trim().isNotEmpty) {
-        return envModel.trim();
-      }
-    } catch (_) {}
-    return modelName;
-  }
-
   /// Returns the ordered list of candidate models (at most ONE primary and ONE backup).
   List<String> getCandidateModels() {
     final list = <String>[];
     if (modelOverride != null && modelOverride!.trim().isNotEmpty) {
       list.add(modelOverride!.trim());
     }
-    try {
-      final envAudio = dotenv.env['GEMINI_AUDIO_MODEL']?.trim();
-      if (envAudio != null && envAudio.isNotEmpty) {
-        list.add(envAudio);
-      }
-    } catch (_) {}
     list.addAll(audioFallbackModels);
     final candidates = list.toSet().take(2).toList();
     if (kDebugMode && !_modelsVerified) {
@@ -487,61 +525,6 @@ class GeminiExpenseParser {
     return candidates;
   }
 
-  /// Builds the request payload for audio analysis.
-  /// Sends thinkingLevel='MINIMAL' when [includeThinking] is true.
-  /// maxOutputTokens defaults to 4096 to avoid truncated JSON answers.
-  static Map<String, dynamic> _buildAudioRequestPayload({
-    required String systemPrompt,
-    required String base64Audio,
-    required String model,
-    required Map<String, dynamic> schema,
-    String userText = 'حلّل التسجيل ده.',
-    int maxTokens = 4096,
-    bool includeThinking = true,
-  }) {
-    final genConfig = <String, dynamic>{
-      'temperature': 0,
-      'responseMimeType': 'application/json',
-      'responseSchema': schema,
-      'maxOutputTokens': maxTokens,
-    };
-
-    if (includeThinking) {
-      genConfig['thinkingConfig'] = {
-        'thinkingLevel': 'MINIMAL',
-      };
-    }
-
-    return {
-      'systemInstruction': {
-        'parts': [
-          {'text': systemPrompt}
-        ]
-      },
-      'contents': [
-        {
-          'role': 'user',
-          'parts': [
-            {
-              'inline_data': {
-                'mime_type': 'audio/mp4',
-                'data': base64Audio,
-              }
-            },
-            {
-              'text': userText,
-            }
-          ]
-        }
-      ],
-      'generationConfig': genConfig,
-    };
-  }
-
-  static bool _isThinkingConfigError(String responseBody) {
-    return responseBody.toLowerCase().contains('thinking');
-  }
-
   @visibleForTesting
   static Duration attemptTimeoutForIndex(int mIndex) {
     // 15 seconds for primary model, 10 seconds for fallback model
@@ -550,86 +533,8 @@ class GeminiExpenseParser {
         : const Duration(seconds: 10);
   }
 
-  static bool _isMaxTokensFinishReason(dynamic firstCandidate) {
-    if (firstCandidate is! Map<String, dynamic>) return false;
-    return firstCandidate['finishReason']?.toString().toUpperCase() ==
-        'MAX_TOKENS';
-  }
-
-  Future<({http.Response response, Map<String, dynamic> payload})>
-      _sendAudioRequestWithThinkingRetry({
-    required Uri url,
-    required String systemPrompt,
-    required String base64Audio,
-    required String model,
-    required Map<String, dynamic> schema,
-    required String userText,
-    required Duration attemptTimeout,
-    bool logVoiceTimings = false,
-  }) async {
-    Future<http.Response> sendOnce(Map<String, dynamic> payload) async {
-      if (logVoiceTimings) {
-        VoiceTimingTracker.logRaw(
-          'MODEL_REQUEST_START: ${VoiceTimingTracker.elapsedMs}ms',
-        );
-      }
-      final request = http.Request('POST', url)
-        ..headers['Content-Type'] = 'application/json'
-        ..body = jsonEncode(payload);
-      final streamed = await _client.send(request).timeout(attemptTimeout);
-      if (logVoiceTimings) {
-        VoiceTimingTracker.logRaw(
-          'MODEL_FIRST_BYTE: ${VoiceTimingTracker.elapsedMs}ms',
-        );
-      }
-      final response =
-          await http.Response.fromStream(streamed).timeout(attemptTimeout);
-      if (logVoiceTimings) {
-        VoiceTimingTracker.logRaw(
-          'MODEL_DONE: ${VoiceTimingTracker.elapsedMs}ms',
-        );
-      }
-      return response;
-    }
-
-    var requestPayload = _buildAudioRequestPayload(
-      systemPrompt: systemPrompt,
-      base64Audio: base64Audio,
-      model: model,
-      schema: schema,
-      userText: userText,
-      maxTokens: 4096,
-      includeThinking: true,
-    );
-
-    var response = await sendOnce(requestPayload);
-
-    // If 400 was caused by thinkingConfig, retry the same model once without it
-    if (response.statusCode == 400 && _isThinkingConfigError(response.body)) {
-      requestPayload = _buildAudioRequestPayload(
-        systemPrompt: systemPrompt,
-        base64Audio: base64Audio,
-        model: model,
-        schema: schema,
-        userText: userText,
-        maxTokens: 4096,
-        includeThinking: false,
-      );
-      response = await sendOnce(requestPayload);
-    }
-
-    return (response: response, payload: requestPayload);
-  }
-
-  /// Pre-warms the HTTP connection and DNS cache for Gemini in advance
-  Future<void> warmUp() async {
-    try {
-      final key = apiKey;
-      if (key == null || key.isEmpty) return;
-      final url = Uri.parse('$baseUrl/$activeModelName?key=$key');
-      unawaited(_client.get(url).catchError((_) => http.Response('', 500)));
-    } catch (_) {}
-  }
+  /// No-op warm-up hook kept for caller compatibility (AI Logic needs no key check).
+  Future<void> warmUp() async {}
 
   /// Builds the resolved system prompt using [geminiSystemPromptTemplate]
   static String buildAudioSystemPrompt({
@@ -656,7 +561,7 @@ class GeminiExpenseParser {
 
   Future<bool> _isOffline() async {
     if (isOfflineForTesting) return true;
-    if (dnsLookup == null && _client.runtimeType.toString().contains('Mock')) {
+    if (dnsLookup == null && _audioTransportOverride != null) {
       return false;
     }
     try {
@@ -671,7 +576,75 @@ class GeminiExpenseParser {
     }
   }
 
-  /// Sends a continuous audio file to Gemini with responseSchema and returns
+  GeminiAudioErrorType _mapFirebaseAiException(
+    FirebaseAIException e, {
+    required void Function() onRateLimit,
+  }) {
+    if (e is QuotaExceeded) {
+      onRateLimit();
+      logGeminiFailure('429', null);
+      return GeminiAudioErrorType.rateLimited;
+    }
+    if (e is InvalidApiKey) {
+      logGeminiFailure('invalidKey', null);
+      return GeminiAudioErrorType.invalidKey;
+    }
+    final lower = e.message.toLowerCase();
+    if (lower.contains('429') ||
+        lower.contains('quota') ||
+        lower.contains('resource_exhausted')) {
+      onRateLimit();
+      logGeminiFailure('429', null);
+      return GeminiAudioErrorType.rateLimited;
+    }
+    if (lower.contains('404') || lower.contains('not found')) {
+      logGeminiFailure('404', null);
+      return GeminiAudioErrorType.modelNotFound;
+    }
+    if (lower.contains('400') || lower.contains('invalid')) {
+      logGeminiFailure('badRequest', null);
+      return GeminiAudioErrorType.badRequest;
+    }
+    logGeminiFailure('5xx', null);
+    return GeminiAudioErrorType.serverError;
+  }
+
+  Future<String> _sendWithThinkingRetry({
+    required GeminiAudioTransport transport,
+    required String model,
+    required String systemPrompt,
+    required Uint8List audioBytes,
+    required String userText,
+    required Schema responseSchema,
+    required Duration timeout,
+  }) async {
+    try {
+      return await transport.sendAudio(
+        model: model,
+        systemPrompt: systemPrompt,
+        audioBytes: audioBytes,
+        userText: userText,
+        responseSchema: responseSchema,
+        timeout: timeout,
+        includeThinking: true,
+      );
+    } on FirebaseAIException catch (e) {
+      if (e.message.toLowerCase().contains('thinking')) {
+        return transport.sendAudio(
+          model: model,
+          systemPrompt: systemPrompt,
+          audioBytes: audioBytes,
+          userText: userText,
+          responseSchema: responseSchema,
+          timeout: timeout,
+          includeThinking: false,
+        );
+      }
+      rethrow;
+    }
+  }
+
+  /// Sends a continuous audio file to Gemini via Firebase AI Logic and returns
   /// verified transcript and operations.
   Future<AudioParseResult?> parseAudio(
     File audioFile, {
@@ -685,16 +658,6 @@ class GeminiExpenseParser {
         'FALLBACK_STARTED (offline, none): ${VoiceTimingTracker.elapsedMs}ms',
       );
       lastAudioError = GeminiAudioErrorType.network;
-      return null;
-    }
-
-    final key = apiKey;
-    if (key == null || key.isEmpty) {
-      if (kDebugMode) {
-        debugPrint(
-          '[AUDIO_DEBUG] [ERROR] GEMINI_API_KEY is not set or empty.',
-        );
-      }
       return null;
     }
 
@@ -727,145 +690,40 @@ class GeminiExpenseParser {
       userRules: userRules,
     );
 
-    // Move Base64 encoding off the UI thread
-    final base64Audio = await compute(base64Encode, fileBytes);
     final candidateModels = getCandidateModels();
 
     // Reset error state
     lastAudioError = GeminiAudioErrorType.none;
-    lastStatusCode = null;
     bool hadRateLimit = false;
 
-    VoiceTimingTracker.logRaw('APPCHECK_TOKEN_START: ${VoiceTimingTracker.elapsedMs}ms');
-    VoiceTimingTracker.logRaw('APPCHECK_TOKEN_DONE: ${VoiceTimingTracker.elapsedMs}ms');
-
     if (kDebugMode) {
+      debugPrint('[GEMINI_TRANSPORT] Active transport: AI_LOGIC');
       debugPrint(
         '[GEMINI_DIAGNOSTIC] Recording chain models: [${candidateModels.join(', ')}], timeouts: 15s / 10s',
       );
     }
 
+    final transport = _audioTransport;
     AudioParseResult? result;
 
     for (int mIndex = 0; mIndex < candidateModels.length; mIndex++) {
       final currentModel = candidateModels[mIndex];
-      final url = Uri.parse('$baseUrl/$currentModel:generateContent?key=$key');
-      var requestPayload = _buildAudioRequestPayload(
-        systemPrompt: systemPrompt,
-        base64Audio: base64Audio,
-        model: currentModel,
-        schema: audioResponseSchema,
-        userText: 'حلّل التسجيل ده.',
-        maxTokens: 4096,
-        includeThinking: true,
-      );
-
       // Timeout: 15 seconds for primary, 10 seconds for backup
       final attemptTimeout = attemptTimeoutForIndex(mIndex);
-
       final stopwatch = Stopwatch()..start();
-      bool attemptLogged = false;
 
       try {
-        final attemptResult = await _sendAudioRequestWithThinkingRetry(
-          url: url,
-          systemPrompt: systemPrompt,
-          base64Audio: base64Audio,
+        final rawText = await _sendWithThinkingRetry(
+          transport: transport,
           model: currentModel,
-          schema: audioResponseSchema,
+          systemPrompt: systemPrompt,
+          audioBytes: fileBytes,
           userText: 'حلّل التسجيل ده.',
-          attemptTimeout: attemptTimeout,
-          logVoiceTimings: true,
+          responseSchema: audioAiLogicSchema,
+          timeout: attemptTimeout,
         );
-        requestPayload = attemptResult.payload;
-        final response = attemptResult.response;
-
         stopwatch.stop();
         final latencyMs = stopwatch.elapsedMilliseconds;
-        lastStatusCode = response.statusCode;
-
-        _logGeminiAttemptDiagnostic(
-          attemptNumber: mIndex + 1,
-          totalAttempts: candidateModels.length,
-          modelId: currentModel,
-          elapsedMs: latencyMs,
-          httpStatusCode: response.statusCode,
-          exceptionClassName: null,
-          rawResponseBody: response.statusCode != 200 ? response.body : null,
-          requestPayload: requestPayload,
-          apiKeyToRedact: key,
-        );
-        attemptLogged = true;
-
-        if (response.statusCode != 200) {
-          VoiceTimingTracker.logRaw(
-            'FALLBACK_STARTED (error ${response.statusCode}, $currentModel): ${VoiceTimingTracker.elapsedMs}ms',
-          );
-          if (response.statusCode == 429) {
-            logGeminiFailure('429', 429);
-            hadRateLimit = true;
-            lastAudioError = GeminiAudioErrorType.rateLimited;
-          } else if (response.statusCode >= 500 && response.statusCode < 600) {
-            logGeminiFailure('5xx', response.statusCode);
-            lastAudioError = GeminiAudioErrorType.serverError;
-          } else if (response.statusCode == 400) {
-            logGeminiFailure('badRequest', 400);
-            lastAudioError = GeminiAudioErrorType.badRequest;
-          } else {
-            logGeminiFailure('network', response.statusCode);
-            lastAudioError = GeminiAudioErrorType.network;
-          }
-
-          if (mIndex + 1 < candidateModels.length) continue;
-          break;
-        }
-
-        // Move JSON parsing off the UI thread
-        final jsonBody = await compute(_parseJsonMapInIsolate, response.body);
-        if (jsonBody == null) {
-          VoiceTimingTracker.logRaw(
-            'FALLBACK_STARTED (invalid JSON, $currentModel): ${VoiceTimingTracker.elapsedMs}ms',
-          );
-          logGeminiFailure('invalid JSON', response.statusCode);
-          lastAudioError = GeminiAudioErrorType.unknown;
-          if (mIndex + 1 < candidateModels.length) continue;
-          break;
-        }
-
-        final candidates = jsonBody['candidates'] as List<dynamic>?;
-        if (candidates == null || candidates.isEmpty) {
-          VoiceTimingTracker.logRaw(
-            'FALLBACK_STARTED (empty candidates, $currentModel): ${VoiceTimingTracker.elapsedMs}ms',
-          );
-          logGeminiFailure('invalid JSON', response.statusCode);
-          lastAudioError = GeminiAudioErrorType.unknown;
-          if (mIndex + 1 < candidateModels.length) continue;
-          break;
-        }
-
-        final firstCandidate = candidates.first;
-        if (_isMaxTokensFinishReason(firstCandidate)) {
-          VoiceTimingTracker.logRaw(
-            'FALLBACK_STARTED (MAX_TOKENS, $currentModel): ${VoiceTimingTracker.elapsedMs}ms',
-          );
-          logGeminiFailure('MAX_TOKENS', response.statusCode);
-          lastAudioError = GeminiAudioErrorType.unknown;
-          if (mIndex + 1 < candidateModels.length) continue;
-          break;
-        }
-
-        final content = candidates.first['content'] as Map<String, dynamic>?;
-        final parts = content?['parts'] as List<dynamic>?;
-        final rawText = parts?.first?['text'] as String?;
-        if (rawText == null || rawText.trim().isEmpty) {
-          VoiceTimingTracker.logRaw(
-            'FALLBACK_STARTED (empty text, $currentModel): ${VoiceTimingTracker.elapsedMs}ms',
-          );
-          logGeminiFailure('invalid JSON', response.statusCode);
-          lastAudioError = GeminiAudioErrorType.unknown;
-          if (mIndex + 1 < candidateModels.length) continue;
-          break;
-        }
 
         // Move raw response text parsing off the UI thread
         final decoded = await compute(_parseJsonDynamicInIsolate, rawText);
@@ -873,7 +731,7 @@ class GeminiExpenseParser {
           VoiceTimingTracker.logRaw(
             'FALLBACK_STARTED (malformed schema, $currentModel): ${VoiceTimingTracker.elapsedMs}ms',
           );
-          logGeminiFailure('invalid JSON', response.statusCode);
+          logGeminiFailure('invalid JSON', null);
           lastAudioError = GeminiAudioErrorType.unknown;
           if (mIndex + 1 < candidateModels.length) continue;
           break;
@@ -907,94 +765,44 @@ class GeminiExpenseParser {
         VoiceTimingTracker.logRaw('PARSE_DONE: ${VoiceTimingTracker.elapsedMs}ms');
         lastAudioError = GeminiAudioErrorType.none;
         break; // Successfully completed!
-      } on SocketException catch (e) {
+      } on _GeminiTransportException catch (e) {
         stopwatch.stop();
-        final isOffline = e.osError?.errorCode == 101 ||
-            e.message.contains('Network is unreachable') ||
-            e.message.contains('Failed host lookup');
-        VoiceTimingTracker.logRaw(
-            'FALLBACK_STARTED (${isOffline ? 'offline' : 'error'}, $currentModel): ${VoiceTimingTracker.elapsedMs}ms');
-        if (!attemptLogged) {
-          _logGeminiAttemptDiagnostic(
-            attemptNumber: mIndex + 1,
-            totalAttempts: candidateModels.length,
-            modelId: currentModel,
-            elapsedMs: stopwatch.elapsedMilliseconds,
-            httpStatusCode: null,
-            exceptionClassName: e.runtimeType.toString(),
-            rawResponseBody: null,
-            requestPayload: requestPayload,
-            apiKeyToRedact: key,
-          );
-          attemptLogged = true;
+        lastAudioError = e.errorType;
+        if (e.errorType == GeminiAudioErrorType.rateLimited) {
+          hadRateLimit = true;
         }
+        logGeminiFailure(e.failureTag, null);
+        if (mIndex + 1 < candidateModels.length) continue;
+        break;
+      } on SocketException {
+        stopwatch.stop();
         logGeminiFailure('network', null);
         lastAudioError = GeminiAudioErrorType.network;
         if (mIndex + 1 < candidateModels.length) continue;
         break;
-      } on TimeoutException catch (e) {
+      } on TimeoutException {
         stopwatch.stop();
-        VoiceTimingTracker.logRaw(
-            'FALLBACK_STARTED (timeout, $currentModel): ${VoiceTimingTracker.elapsedMs}ms');
-        if (!attemptLogged) {
-          _logGeminiAttemptDiagnostic(
-            attemptNumber: mIndex + 1,
-            totalAttempts: candidateModels.length,
-            modelId: currentModel,
-            elapsedMs: stopwatch.elapsedMilliseconds,
-            httpStatusCode: null,
-            exceptionClassName: e.runtimeType.toString(),
-            rawResponseBody: null,
-            requestPayload: requestPayload,
-            apiKeyToRedact: key,
-          );
-          attemptLogged = true;
-        }
         logGeminiFailure('timeout', null);
         lastAudioError = GeminiAudioErrorType.network;
         if (mIndex + 1 < candidateModels.length) continue;
         break;
-      } on http.ClientException catch (e) {
+      } on ClientException {
         stopwatch.stop();
-        VoiceTimingTracker.logRaw(
-            'FALLBACK_STARTED (error, $currentModel): ${VoiceTimingTracker.elapsedMs}ms');
-        if (!attemptLogged) {
-          _logGeminiAttemptDiagnostic(
-            attemptNumber: mIndex + 1,
-            totalAttempts: candidateModels.length,
-            modelId: currentModel,
-            elapsedMs: stopwatch.elapsedMilliseconds,
-            httpStatusCode: null,
-            exceptionClassName: e.runtimeType.toString(),
-            rawResponseBody: null,
-            requestPayload: requestPayload,
-            apiKeyToRedact: key,
-          );
-          attemptLogged = true;
-        }
         logGeminiFailure('network', null);
         lastAudioError = GeminiAudioErrorType.network;
         if (mIndex + 1 < candidateModels.length) continue;
         break;
-      } catch (e) {
+      } on FirebaseAIException catch (e) {
         stopwatch.stop();
-        VoiceTimingTracker.logRaw(
-            'FALLBACK_STARTED (error, $currentModel): ${VoiceTimingTracker.elapsedMs}ms');
-        if (!attemptLogged) {
-          _logGeminiAttemptDiagnostic(
-            attemptNumber: mIndex + 1,
-            totalAttempts: candidateModels.length,
-            modelId: currentModel,
-            elapsedMs: stopwatch.elapsedMilliseconds,
-            httpStatusCode: lastStatusCode,
-            exceptionClassName: e.runtimeType.toString(),
-            rawResponseBody: null,
-            requestPayload: requestPayload,
-            apiKeyToRedact: key,
-          );
-          attemptLogged = true;
-        }
-        logGeminiFailure('invalid JSON', lastStatusCode);
+        lastAudioError = _mapFirebaseAiException(
+          e,
+          onRateLimit: () => hadRateLimit = true,
+        );
+        if (mIndex + 1 < candidateModels.length) continue;
+        break;
+      } catch (_) {
+        stopwatch.stop();
+        logGeminiFailure('invalid JSON', null);
         lastAudioError = GeminiAudioErrorType.unknown;
         if (mIndex + 1 < candidateModels.length) continue;
         break;
@@ -1014,8 +822,8 @@ class GeminiExpenseParser {
     return '''
 أنت مساعد صوتي ذكي لتطبيق باقي في مصر.
 وظيفتك تحليل التسجيل الصوتي بالعامية المصرية لاستخراج:
-1. transcript: النص الحرفي المسموع بدقة.
-2. goal_name: اسم الشيء أو الهدف المراد ادخار المال له (مثال: ايفون، ماك بوك، عربية، مصيف، شقة).
+1. transcript: النص المسموع بإملاء عربي مصري سليم وأرقام إنجليزية واضحة (صحّح أخطاء السمع والنطق العامي).
+2. goal_name: اسم الشيء أو الهدف المراد ادخار المال له بإملاء صحيح وواضح (مثال: ايفون، ماك بوك، عربية، مصيف، شقة).
 3. target_amount_egp: المبلغ الإجمالي المطلوب للهدف كرقم صحيح بالجنيه المصري (مثال: مية الف -> 100000).
 4. icon: مفتاح الأيقونة المناسبة للهدف من هذه القائمة الحصرية فقط:
 $keysList
@@ -1028,19 +836,17 @@ $keysList
 ''';
   }
 
-  /// Sends a continuous audio file to Gemini to extract a goal, amount, and icon.
+  /// Sends a continuous audio file to Gemini via Firebase AI Logic to extract
+  /// a goal, amount, and icon.
   Future<GoalAudioParseResult?> parseGoalAudio(File audioFile) async {
-    final key = apiKey;
-    if (key == null || key.isEmpty) return null;
     if (!await audioFile.exists()) return null;
 
     final fileBytes = await audioFile.readAsBytes();
     final fileSizeBytes = fileBytes.length;
-    final base64Audio = base64Encode(fileBytes);
     final candidateModels = getCandidateModels();
+    final goalSystemPrompt = buildGoalSystemPrompt();
 
     lastAudioError = GeminiAudioErrorType.none;
-    lastStatusCode = null;
     bool hadRateLimit = false;
 
     if (kDebugMode) {
@@ -1049,119 +855,40 @@ $keysList
       );
     }
 
+    final transport = _audioTransport;
     GoalAudioParseResult? result;
 
     for (int mIndex = 0; mIndex < candidateModels.length; mIndex++) {
       final currentModel = candidateModels[mIndex];
-      final url = Uri.parse('$baseUrl/$currentModel:generateContent?key=$key');
-      final goalSystemPrompt = buildGoalSystemPrompt();
-      var requestPayload = _buildAudioRequestPayload(
-        systemPrompt: goalSystemPrompt,
-        base64Audio: base64Audio,
-        model: currentModel,
-        schema: goalAudioResponseSchema,
-        userText: 'حلّل هدف التحويش ده.',
-        maxTokens: 4096,
-        includeThinking: true,
-      );
-
       final attemptTimeout = attemptTimeoutForIndex(mIndex);
       final stopwatch = Stopwatch()..start();
-      bool attemptLogged = false;
 
       try {
-        final attemptResult = await _sendAudioRequestWithThinkingRetry(
-          url: url,
-          systemPrompt: goalSystemPrompt,
-          base64Audio: base64Audio,
+        final rawText = await _sendWithThinkingRetry(
+          transport: transport,
           model: currentModel,
-          schema: goalAudioResponseSchema,
+          systemPrompt: goalSystemPrompt,
+          audioBytes: fileBytes,
           userText: 'حلّل هدف التحويش ده.',
-          attemptTimeout: attemptTimeout,
-          logVoiceTimings: false,
+          responseSchema: goalAiLogicSchema,
+          timeout: attemptTimeout,
         );
-        requestPayload = attemptResult.payload;
-        final response = attemptResult.response;
-
         stopwatch.stop();
         final latencyMs = stopwatch.elapsedMilliseconds;
-        lastStatusCode = response.statusCode;
-
-        _logGeminiAttemptDiagnostic(
-          attemptNumber: mIndex + 1,
-          totalAttempts: candidateModels.length,
-          modelId: currentModel,
-          elapsedMs: latencyMs,
-          httpStatusCode: response.statusCode,
-          exceptionClassName: null,
-          rawResponseBody: response.statusCode != 200 ? response.body : null,
-          requestPayload: requestPayload,
-          apiKeyToRedact: key,
-        );
-        attemptLogged = true;
-
-        if (response.statusCode != 200) {
-          if (response.statusCode == 429) {
-            logGeminiFailure('429', 429);
-            hadRateLimit = true;
-            lastAudioError = GeminiAudioErrorType.rateLimited;
-          } else if (response.statusCode >= 500 && response.statusCode < 600) {
-            logGeminiFailure('5xx', response.statusCode);
-            lastAudioError = GeminiAudioErrorType.serverError;
-          } else if (response.statusCode == 400) {
-            logGeminiFailure('badRequest', 400);
-            lastAudioError = GeminiAudioErrorType.badRequest;
-          } else {
-            logGeminiFailure('network', response.statusCode);
-            lastAudioError = GeminiAudioErrorType.network;
-          }
-          if (mIndex + 1 < candidateModels.length) continue;
-          break;
-        }
-
-        Map<String, dynamic> jsonBody;
-        try {
-          jsonBody = jsonDecode(response.body) as Map<String, dynamic>;
-        } catch (_) {
-          logGeminiFailure('invalid JSON', response.statusCode);
-          if (mIndex + 1 < candidateModels.length) continue;
-          break;
-        }
-
-        final candidates = jsonBody['candidates'] as List<dynamic>?;
-        if (candidates == null || candidates.isEmpty) {
-          logGeminiFailure('invalid JSON', response.statusCode);
-          if (mIndex + 1 < candidateModels.length) continue;
-          break;
-        }
-
-        if (_isMaxTokensFinishReason(candidates.first)) {
-          logGeminiFailure('MAX_TOKENS', response.statusCode);
-          lastAudioError = GeminiAudioErrorType.unknown;
-          if (mIndex + 1 < candidateModels.length) continue;
-          break;
-        }
-
-        final content = candidates.first['content'] as Map<String, dynamic>?;
-        final parts = content?['parts'] as List<dynamic>?;
-        final rawText = parts?.first?['text'] as String?;
-        if (rawText == null || rawText.trim().isEmpty) {
-          logGeminiFailure('invalid JSON', response.statusCode);
-          if (mIndex + 1 < candidateModels.length) continue;
-          break;
-        }
 
         dynamic decoded;
         try {
           decoded = jsonDecode(rawText);
         } catch (_) {
-          logGeminiFailure('invalid JSON', response.statusCode);
+          logGeminiFailure('invalid JSON', null);
+          lastAudioError = GeminiAudioErrorType.unknown;
           if (mIndex + 1 < candidateModels.length) continue;
           break;
         }
 
         if (decoded is! Map<String, dynamic>) {
-          logGeminiFailure('invalid JSON', response.statusCode);
+          logGeminiFailure('invalid JSON', null);
+          lastAudioError = GeminiAudioErrorType.unknown;
           if (mIndex + 1 < candidateModels.length) continue;
           break;
         }
@@ -1179,7 +906,8 @@ $keysList
         );
 
         if (targetAmountEgp <= 0 || goalName.trim().isEmpty) {
-          logGeminiFailure('invalid JSON', response.statusCode);
+          logGeminiFailure('invalid JSON', null);
+          lastAudioError = GeminiAudioErrorType.unknown;
           if (mIndex + 1 < candidateModels.length) continue;
           break;
         }
@@ -1195,83 +923,44 @@ $keysList
         );
         lastAudioError = GeminiAudioErrorType.none;
         break;
-      } on SocketException catch (e) {
+      } on _GeminiTransportException catch (e) {
         stopwatch.stop();
-        if (!attemptLogged) {
-          _logGeminiAttemptDiagnostic(
-            attemptNumber: mIndex + 1,
-            totalAttempts: candidateModels.length,
-            modelId: currentModel,
-            elapsedMs: stopwatch.elapsedMilliseconds,
-            httpStatusCode: null,
-            exceptionClassName: e.runtimeType.toString(),
-            rawResponseBody: null,
-            requestPayload: requestPayload,
-            apiKeyToRedact: key,
-          );
-          attemptLogged = true;
+        lastAudioError = e.errorType;
+        if (e.errorType == GeminiAudioErrorType.rateLimited) {
+          hadRateLimit = true;
         }
+        logGeminiFailure(e.failureTag, null);
+        if (mIndex + 1 < candidateModels.length) continue;
+        break;
+      } on SocketException {
+        stopwatch.stop();
         logGeminiFailure('network', null);
         lastAudioError = GeminiAudioErrorType.network;
         if (mIndex + 1 < candidateModels.length) continue;
         break;
-      } on TimeoutException catch (e) {
+      } on TimeoutException {
         stopwatch.stop();
-        if (!attemptLogged) {
-          _logGeminiAttemptDiagnostic(
-            attemptNumber: mIndex + 1,
-            totalAttempts: candidateModels.length,
-            modelId: currentModel,
-            elapsedMs: stopwatch.elapsedMilliseconds,
-            httpStatusCode: null,
-            exceptionClassName: e.runtimeType.toString(),
-            rawResponseBody: null,
-            requestPayload: requestPayload,
-            apiKeyToRedact: key,
-          );
-          attemptLogged = true;
-        }
         logGeminiFailure('timeout', null);
         lastAudioError = GeminiAudioErrorType.network;
         if (mIndex + 1 < candidateModels.length) continue;
         break;
-      } on http.ClientException catch (e) {
+      } on ClientException {
         stopwatch.stop();
-        if (!attemptLogged) {
-          _logGeminiAttemptDiagnostic(
-            attemptNumber: mIndex + 1,
-            totalAttempts: candidateModels.length,
-            modelId: currentModel,
-            elapsedMs: stopwatch.elapsedMilliseconds,
-            httpStatusCode: null,
-            exceptionClassName: e.runtimeType.toString(),
-            rawResponseBody: null,
-            requestPayload: requestPayload,
-            apiKeyToRedact: key,
-          );
-          attemptLogged = true;
-        }
         logGeminiFailure('network', null);
         lastAudioError = GeminiAudioErrorType.network;
         if (mIndex + 1 < candidateModels.length) continue;
         break;
-      } catch (e) {
+      } on FirebaseAIException catch (e) {
         stopwatch.stop();
-        if (!attemptLogged) {
-          _logGeminiAttemptDiagnostic(
-            attemptNumber: mIndex + 1,
-            totalAttempts: candidateModels.length,
-            modelId: currentModel,
-            elapsedMs: stopwatch.elapsedMilliseconds,
-            httpStatusCode: lastStatusCode,
-            exceptionClassName: e.runtimeType.toString(),
-            rawResponseBody: null,
-            requestPayload: requestPayload,
-            apiKeyToRedact: key,
-          );
-          attemptLogged = true;
-        }
-        logGeminiFailure('invalid JSON', lastStatusCode);
+        lastAudioError = _mapFirebaseAiException(
+          e,
+          onRateLimit: () => hadRateLimit = true,
+        );
+        if (mIndex + 1 < candidateModels.length) continue;
+        break;
+      } catch (_) {
+        stopwatch.stop();
+        logGeminiFailure('invalid JSON', null);
         lastAudioError = GeminiAudioErrorType.unknown;
         if (mIndex + 1 < candidateModels.length) continue;
         break;
@@ -1465,188 +1154,6 @@ $keysList
     return verified;
   }
 
-  // ================= Legacy Text-Only Parser =================
-
-  /// Legacy text-only parse method kept for backwards compatibility.
-  Future<List<ParsedExpense>?> parse(
-    String input, {
-    List<String> categories = const [],
-    List<({int id, String keyword, String categoryName, int categoryId})>
-        userRules = const [],
-  }) async {
-    final trimmed = input.trim();
-    if (trimmed.isEmpty) return [];
-
-    final key = apiKey;
-    if (key == null || key.isEmpty) {
-      if (kDebugMode) {
-        debugPrint(
-            '[GEMINI_API] GEMINI_API_KEY is not set or empty. Falling back.');
-      }
-      return null;
-    }
-
-    final effectiveCategories = <String>{
-      ...defaultCategoryNames,
-      ...categories,
-    }.toList();
-
-    final model = activeModelName;
-    final url = Uri.parse('$baseUrl/$model:generateContent?key=$key');
-    final systemPrompt = buildAudioSystemPrompt(
-      categories: effectiveCategories,
-      userRules: userRules,
-    );
-
-    final requestPayload = {
-      'systemInstruction': {
-        'parts': [
-          {'text': systemPrompt}
-        ]
-      },
-      'contents': [
-        {
-          'role': 'user',
-          'parts': [
-            {'text': trimmed}
-          ]
-        }
-      ],
-      'generationConfig': {
-        'temperature': 0,
-        'responseMimeType': 'application/json',
-        'responseSchema': responseSchema,
-      }
-    };
-
-    if (kDebugMode) {
-      debugPrint('[VOICE_DEBUG] Gemini parser input text: "$trimmed"');
-    }
-
-    try {
-      final response = await _client
-          .post(
-            url,
-            headers: {'Content-Type': 'application/json'},
-            body: jsonEncode(requestPayload),
-          )
-          .timeout(const Duration(seconds: 15));
-
-      if (kDebugMode) {
-        debugPrint(
-          '[VOICE_DEBUG] Gemini HTTP response: status ${response.statusCode}, body: ${response.body}',
-        );
-      }
-
-      if (response.statusCode != 200) {
-        if (kDebugMode) {
-          debugPrint(
-            '[GEMINI_API] Request error: HTTP ${response.statusCode}: ${response.body}',
-          );
-        }
-        return null;
-      }
-
-      final jsonBody = jsonDecode(response.body) as Map<String, dynamic>;
-      final candidates = jsonBody['candidates'] as List<dynamic>?;
-      if (candidates == null || candidates.isEmpty) return null;
-
-      final content = candidates.first['content'] as Map<String, dynamic>?;
-      final parts = content?['parts'] as List<dynamic>?;
-      final rawText = parts?.first?['text'] as String?;
-      if (rawText == null || rawText.trim().isEmpty) return null;
-
-      if (kDebugMode) {
-        debugPrint('[VOICE_DEBUG] Raw AI Response: "$rawText"');
-      }
-
-      final dynamic decoded = jsonDecode(rawText);
-      if (decoded is! List) return null;
-
-      final items = <ParsedExpense>[];
-      for (final el in decoded) {
-        if (el is Map<String, dynamic>) {
-          items.add(ParsedExpense.fromJson(el));
-        }
-      }
-
-      final processed = postProcessItems(items, trimmed);
-
-      final isValid = validateResponse(
-        originalInput: trimmed,
-        items: processed,
-        currentCategories: effectiveCategories,
-      );
-
-      if (!isValid) {
-        if (kDebugMode) {
-          debugPrint(
-              '[GEMINI_API] Validation failed. Falling back to local parser.');
-        }
-        return null;
-      }
-
-      final mapped = processed.map((item) {
-        if (item.isNewCategory) return item;
-        final matchedCat = CategoryMatcher.matchName(
-          categoryName: item.category,
-          availableNames: effectiveCategories,
-        );
-        return item.copyWith(category: matchedCat);
-      }).toList();
-
-      return mapped;
-    } catch (e, st) {
-      if (kDebugMode) {
-        debugPrint('[GEMINI_API] Exception during Gemini parse: $e\n$st');
-      }
-      return null;
-    }
-  }
-
-  static bool validateResponse({
-    required String originalInput,
-    required List<ParsedExpense> items,
-    required List<String> currentCategories,
-  }) {
-    if (items.isEmpty) return false;
-
-    final normOriginal = EgyptianExpenseParser.normalize(originalInput);
-    final allInputAmountsList =
-        EgyptianExpenseParser.extractAllAmounts(originalInput);
-    final allInputAmountsSet = allInputAmountsList.toSet();
-
-    for (final item in items) {
-      if (item.amount != null) {
-        final amount = item.amount!;
-        if (amount <= 0) return false;
-
-        final matchedInExtractor = allInputAmountsSet.contains(amount);
-        final matchedAsDigits = originalInput.contains(amount.toString()) ||
-            originalInput.contains(amount.toArabicDigits());
-        final sourceAmounts = item.sourceText != null
-            ? EgyptianExpenseParser.extractAllAmounts(item.sourceText!).toSet()
-            : <int>{};
-        final matchedInSource = sourceAmounts.contains(amount);
-        final matchedInNorm = normOriginal.contains(amount.toString());
-
-        if (!matchedInExtractor &&
-            !matchedAsDigits &&
-            !matchedInSource &&
-            !matchedInNorm) {
-          if (kDebugMode) {
-            debugPrint(
-              '[GEMINI_VALIDATION] Failed: amount $amount not found in input text',
-            );
-          }
-          return false;
-        }
-      }
-    }
-
-    return true;
-  }
-
   static List<ParsedExpense> postProcessItems(
     List<ParsedExpense> items,
     String originalInput,
@@ -1713,15 +1220,6 @@ $keysList
     }
 
     return result;
-  }
-}
-
-Map<String, dynamic>? _parseJsonMapInIsolate(String jsonStr) {
-  try {
-    final decoded = jsonDecode(jsonStr);
-    return decoded is Map<String, dynamic> ? decoded : null;
-  } catch (_) {
-    return null;
   }
 }
 

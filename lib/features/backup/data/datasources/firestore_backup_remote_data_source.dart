@@ -314,6 +314,45 @@ class FirestoreBackupRemoteDataSource implements BackupRemoteDataSource {
     }
   }
 
+  @override
+  Future<void> deleteBackupStrict(String uid) async {
+    final backupCol =
+        _firestore.collection('users').doc(uid).collection('backup');
+    final metaRef = backupCol.doc('meta');
+    final refsToDelete = <DocumentReference<Map<String, dynamic>>>[];
+
+    bool useMeta = false;
+    int chunkCount = 0;
+    try {
+      final metaSnap = await metaRef.get().timeout(const Duration(seconds: 8));
+      if (metaSnap.exists && metaSnap.data() != null) {
+        useMeta = true;
+        refsToDelete.add(metaRef);
+        chunkCount = (metaSnap.data()!['chunkCount'] as num?)?.toInt() ?? 0;
+      }
+    } catch (_) {
+      // Meta unreadable: fall back to probing chunk_0, chunk_1, ... and attempt deleting meta too
+      refsToDelete.add(metaRef);
+    }
+
+    if (useMeta) {
+      for (int i = 0; i < chunkCount; i++) {
+        refsToDelete.add(backupCol.doc('chunk_$i'));
+      }
+    } else {
+      refsToDelete.addAll(
+        await _collectExistingChunkRefs(
+          backupCol: backupCol,
+          startIndex: 0,
+        ),
+      );
+    }
+
+    if (refsToDelete.isNotEmpty) {
+      await _commitDeleteRefs(refsToDelete);
+    }
+  }
+
   static const Set<String> _agreedMetaFields = {
     'schemaVersion',
     'chunkCount',

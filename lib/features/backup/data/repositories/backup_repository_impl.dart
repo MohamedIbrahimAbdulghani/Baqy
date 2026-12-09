@@ -671,6 +671,11 @@ class BackupRepositoryImpl implements BackupRepository {
   }
 
   @override
+  Future<void> deleteCloudBackupStrict(String uid) async {
+    await _remoteDataSource.deleteBackupStrict(uid);
+  }
+
+  @override
   Future<bool> cleanupLegacyMeta(String uid) async {
     try {
       return await _remoteDataSource

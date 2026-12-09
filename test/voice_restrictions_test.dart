@@ -3,13 +3,12 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:drift/native.dart';
+import 'package:firebase_ai/firebase_ai.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:http/http.dart' as http;
-import 'package:http/testing.dart';
 
 import 'package:baqy/core/database/app_database.dart';
 import 'package:baqy/core/services/notification_service.dart';
@@ -83,12 +82,39 @@ class _FakeAudioRecordingService implements AudioRecordingService {
   Future<void> dispose() async {}
 }
 
-http.Response _utf8JsonResponse(Map<String, dynamic> body, [int statusCode = 200]) {
-  return http.Response.bytes(
-    utf8.encode(jsonEncode(body)),
-    statusCode,
-    headers: {'content-type': 'application/json; charset=utf-8'},
-  );
+class _FakeAudioTransport implements GeminiAudioTransport {
+  _FakeAudioTransport(this._handler);
+
+  final Future<String> Function({
+    required String model,
+    required String systemPrompt,
+    required Uint8List audioBytes,
+    required String userText,
+    required Schema responseSchema,
+    required Duration timeout,
+    required bool includeThinking,
+  }) _handler;
+
+  @override
+  Future<String> sendAudio({
+    required String model,
+    required String systemPrompt,
+    required Uint8List audioBytes,
+    required String userText,
+    required Schema responseSchema,
+    required Duration timeout,
+    bool includeThinking = true,
+  }) {
+    return _handler(
+      model: model,
+      systemPrompt: systemPrompt,
+      audioBytes: audioBytes,
+      userText: userText,
+      responseSchema: responseSchema,
+      timeout: timeout,
+      includeThinking: includeThinking,
+    );
+  }
 }
 
 Future<File> _createDummyAudioFile() async {
@@ -133,7 +159,7 @@ void main() {
   });
 
   group('Schema & Parsing', () {
-    test('Both response schemas contain kind enum and gamaeyaName', () {
+    test('All three response schemas (REST + AI Logic) contain kind enum and gamaeyaName', () {
       const expectedKinds = [
         'expense',
         'income',
@@ -157,6 +183,17 @@ void main() {
         expect(props.containsKey('gamaeyaName'), isTrue);
         expect(props['gamaeyaName']['type'], 'STRING');
       }
+
+      final aiLogicJson = GeminiExpenseParser.audioAiLogicSchema.toJson();
+      final aiLogicRootProps =
+          aiLogicJson['properties'] as Map<String, dynamic>;
+      final aiLogicOps = aiLogicRootProps['operations'] as Map<String, dynamic>;
+      final aiLogicItems = aiLogicOps['items'] as Map<String, dynamic>;
+      final aiLogicProps = aiLogicItems['properties'] as Map<String, dynamic>;
+      final aiLogicKind = aiLogicProps['kind'] as Map<String, dynamic>;
+      expect(aiLogicProps.containsKey('kind'), isTrue);
+      expect(aiLogicKind['enum'], expectedKinds);
+      expect(aiLogicProps.containsKey('gamaeyaName'), isTrue);
     });
 
     test('Missing or invalid kind falls back to expense as today', () {
@@ -530,33 +567,28 @@ void main() {
         audioFile = await _createDummyAudioFile();
       });
 
-      dotenv.loadFromString(envString: 'GEMINI_API_KEY=test-key');
-      final mockClient = MockClient((req) async {
-        return _utf8JsonResponse({
-          'candidates': [
+      final fakeTransport = _FakeAudioTransport(({
+        required String model,
+        required String systemPrompt,
+        required Uint8List audioBytes,
+        required String userText,
+        required Schema responseSchema,
+        required Duration timeout,
+        required bool includeThinking,
+      }) async {
+        return jsonEncode({
+          'transcript': 'دفعت قسط الجمعية 1000 جنيه',
+          'operations': [
             {
-              'content': {
-                'parts': [
-                  {
-                    'text': jsonEncode({
-                      'transcript': 'دفعت قسط الجمعية 1000 جنيه',
-                      'operations': [
-                        {
-                          'amount_egp': 1000,
-                          'description': 'قسط الجمعية',
-                          'category_name': 'جمعيات',
-                          'is_new_category': false,
-                          'source_text': 'دفعت قسط الجمعية 1000 جنيه',
-                          'confidence': 0.99,
-                          'needs_review': false,
-                          'kind': 'gamaeya_installment',
-                          'gamaeyaName': '',
-                        },
-                      ],
-                    }),
-                  },
-                ],
-              },
+              'amount_egp': 1000,
+              'description': 'قسط الجمعية',
+              'category_name': 'جمعيات',
+              'is_new_category': false,
+              'source_text': 'دفعت قسط الجمعية 1000 جنيه',
+              'confidence': 0.99,
+              'needs_review': false,
+              'kind': 'gamaeya_installment',
+              'gamaeyaName': '',
             },
           ],
         });
@@ -572,7 +604,7 @@ void main() {
           audioRecordingServiceProvider
               .overrideWithValue(_FakeAudioRecordingService()),
           geminiExpenseParserProvider.overrideWithValue(
-            GeminiExpenseParser(client: mockClient, apiKey: 'test-key'),
+            GeminiExpenseParser(audioTransport: fakeTransport),
           ),
           skipVoiceReviewProvider.overrideWithValue(true),
         ],
@@ -670,33 +702,28 @@ void main() {
         audioFile = await _createDummyAudioFile();
       });
 
-      dotenv.loadFromString(envString: 'GEMINI_API_KEY=test-key');
-      final mockClient = MockClient((req) async {
-        return _utf8JsonResponse({
-          'candidates': [
+      final fakeTransport = _FakeAudioTransport(({
+        required String model,
+        required String systemPrompt,
+        required Uint8List audioBytes,
+        required String userText,
+        required Schema responseSchema,
+        required Duration timeout,
+        required bool includeThinking,
+      }) async {
+        return jsonEncode({
+          'transcript': 'دفعت قسط الجمعية 1000 جنيه',
+          'operations': [
             {
-              'content': {
-                'parts': [
-                  {
-                    'text': jsonEncode({
-                      'transcript': 'دفعت قسط الجمعية 1000 جنيه',
-                      'operations': [
-                        {
-                          'amount_egp': 1000,
-                          'description': 'قسط الجمعية',
-                          'category_name': 'جمعيات',
-                          'is_new_category': false,
-                          'source_text': 'دفعت قسط الجمعية 1000 جنيه',
-                          'confidence': 0.99,
-                          'needs_review': false,
-                          'kind': 'gamaeya_installment',
-                          'gamaeyaName': '',
-                        },
-                      ],
-                    }),
-                  },
-                ],
-              },
+              'amount_egp': 1000,
+              'description': 'قسط الجمعية',
+              'category_name': 'جمعيات',
+              'is_new_category': false,
+              'source_text': 'دفعت قسط الجمعية 1000 جنيه',
+              'confidence': 0.99,
+              'needs_review': false,
+              'kind': 'gamaeya_installment',
+              'gamaeyaName': '',
             },
           ],
         });
@@ -710,7 +737,7 @@ void main() {
           audioRecordingServiceProvider
               .overrideWithValue(_FakeAudioRecordingService()),
           geminiExpenseParserProvider.overrideWithValue(
-            GeminiExpenseParser(client: mockClient, apiKey: 'test-key'),
+            GeminiExpenseParser(audioTransport: fakeTransport),
           ),
         ],
       );

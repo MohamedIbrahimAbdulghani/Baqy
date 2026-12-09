@@ -69,12 +69,12 @@ class RecordAudioRecordingService implements AudioRecordingService {
       final filePath = '${tempDir.path}/baqy_voice_$timestamp.m4a';
       _currentFilePath = filePath;
 
-      // AAC/m4a, mono, 16kHz, continuous recording without silence limits
+      // AAC/m4a, mono, 44.1kHz @ 64kbps preserves Arabic consonants cleanly while staying compact (~8 KB/s)
       const config = RecordConfig(
         encoder: AudioEncoder.aacLc,
-        sampleRate: 16000,
+        sampleRate: 44100,
         numChannels: 1,
-        bitRate: 32000,
+        bitRate: 64000,
       );
 
       await _recorder.start(config, path: filePath);
