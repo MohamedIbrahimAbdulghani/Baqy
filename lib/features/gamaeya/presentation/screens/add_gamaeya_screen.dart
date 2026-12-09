@@ -9,12 +9,19 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/number_formatter.dart';
 import '../../../../core/widgets/action_feedback_dialog.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../domain/exceptions/gamaeya_exceptions.dart';
+import '../../domain/models/gamaeya_item.dart';
 import '../../domain/utils/gamaeya_notification_calculator.dart';
 import '../providers/gamaeya_providers.dart';
 import '../utils/gamaeya_format_helper.dart';
 
 class AddGamaeyaScreen extends ConsumerStatefulWidget {
-  const AddGamaeyaScreen({super.key});
+  const AddGamaeyaScreen({
+    super.key,
+    this.gamaeyaToEdit,
+  });
+
+  final GamaeyaItem? gamaeyaToEdit;
 
   @override
   ConsumerState<AddGamaeyaScreen> createState() => _AddGamaeyaScreenState();
@@ -40,17 +47,54 @@ class _AddGamaeyaScreenState extends ConsumerState<AddGamaeyaScreen> {
   String? _turnError;
   String? _payoutError;
 
+  bool get _isEditing => widget.gamaeyaToEdit != null;
+  bool get _isCancelledOrCompleted =>
+      _isEditing &&
+      (widget.gamaeyaToEdit!.isCancelled || widget.gamaeyaToEdit!.isCompleted);
+  bool get _hasPaidInstallments =>
+      _isEditing && widget.gamaeyaToEdit!.paidCount > 0;
+  bool get _hasReceivedPayout =>
+      _isEditing && widget.gamaeyaToEdit!.hasReceivedPayout;
+  bool get _areScheduleFieldsLocked =>
+      _isCancelledOrCompleted || _hasPaidInstallments || _hasReceivedPayout;
+  bool get _isPayoutTurnLocked => _isCancelledOrCompleted || _hasReceivedPayout;
+  bool get _isNameLocked => _isCancelledOrCompleted;
+
   @override
   void initState() {
     super.initState();
-    _nameController = TextEditingController();
-    _monthlyController = TextEditingController();
-    _totalMonthsController = TextEditingController();
-    _payoutTurnController = TextEditingController();
-    _payoutAmountController = TextEditingController();
-    _startDate = DateTime.now();
-    _reminderEnabled = true;
-    _reminderOffsetDays = 1;
+    final editing = widget.gamaeyaToEdit;
+    if (editing != null) {
+      _nameController = TextEditingController(text: editing.name);
+      _monthlyController = TextEditingController(
+        text: GamaeyaFormatHelper.formatInputAmount(editing.monthlyAmount),
+      );
+      _totalMonthsController = TextEditingController(
+        text: editing.totalMonths.toString(),
+      );
+      _payoutTurnController = TextEditingController(
+        text: editing.payoutTurn.toString(),
+      );
+      _payoutAmountController = TextEditingController(
+        text: GamaeyaFormatHelper.formatInputAmount(editing.payoutAmount),
+      );
+      _startDate = editing.startDate;
+      _reminderEnabled = editing.reminderEnabled;
+      _reminderOffsetDays = editing.reminderOffsetDays;
+      _isPayoutManuallyEdited =
+          (editing.payoutAmount - (editing.monthlyAmount * editing.totalMonths))
+                  .abs() >
+              0.01;
+    } else {
+      _nameController = TextEditingController();
+      _monthlyController = TextEditingController();
+      _totalMonthsController = TextEditingController();
+      _payoutTurnController = TextEditingController();
+      _payoutAmountController = TextEditingController();
+      _startDate = DateTime.now();
+      _reminderEnabled = true;
+      _reminderOffsetDays = 1;
+    }
   }
 
   @override
@@ -193,26 +237,47 @@ class _AddGamaeyaScreenState extends ConsumerState<AddGamaeyaScreen> {
       }
 
       final repo = ref.read(gamaeyaRepositoryProvider);
-      await repo.addGamaeya(
-        name: sanitizedName,
-        monthlyAmount: monthlyAmount,
-        totalMonths: totalMonths,
-        payoutTurn: payoutTurn,
-        startDate: _startDate,
-        payoutAmount: payoutAmount,
-        reminderEnabled: _reminderEnabled,
-        reminderOffsetDays: _reminderOffsetDays,
-      );
+      if (_isEditing) {
+        await repo.updateGamaeya(
+          id: widget.gamaeyaToEdit!.id,
+          name: sanitizedName,
+          monthlyAmount: monthlyAmount,
+          totalMonths: totalMonths,
+          payoutTurn: payoutTurn,
+          startDate: _startDate,
+          payoutAmount: payoutAmount,
+          reminderEnabled: _reminderEnabled,
+          reminderOffsetDays: _reminderOffsetDays,
+        );
+      } else {
+        await repo.addGamaeya(
+          name: sanitizedName,
+          monthlyAmount: monthlyAmount,
+          totalMonths: totalMonths,
+          payoutTurn: payoutTurn,
+          startDate: _startDate,
+          payoutAmount: payoutAmount,
+          reminderEnabled: _reminderEnabled,
+          reminderOffsetDays: _reminderOffsetDays,
+        );
+      }
 
       if (!mounted) return;
       setState(() => _isSaving = false);
 
       await ActionFeedbackDialog.show(
         context: context,
-        type: ActionFeedbackType.added,
-        title: l10n?.gamaeyaSavedSuccessTitle ?? 'تم حفظ الجمعية بنجاح',
-        subtitle: l10n?.gamaeyaSavedSuccessSubtitle(sanitizedName) ??
-            'تم إضافة $sanitizedName إلى قائمة الجمعيات',
+        type: _isEditing
+            ? ActionFeedbackType.updated
+            : ActionFeedbackType.added,
+        title: _isEditing
+            ? (l10n?.gamaeyaUpdatedSuccessTitle ?? 'تم تعديل الجمعية بنجاح')
+            : (l10n?.gamaeyaSavedSuccessTitle ?? 'تم حفظ الجمعية بنجاح'),
+        subtitle: _isEditing
+            ? (l10n?.gamaeyaUpdatedSuccessSubtitle(sanitizedName) ??
+                'تم تحديث بيانات $sanitizedName')
+            : (l10n?.gamaeyaSavedSuccessSubtitle(sanitizedName) ??
+                'تم إضافة $sanitizedName إلى قائمة الجمعيات'),
       );
 
       if (!mounted) return;
@@ -224,11 +289,25 @@ class _AddGamaeyaScreenState extends ConsumerState<AddGamaeyaScreen> {
       }
     } catch (e) {
       if (!mounted) return;
+      final String errText;
+      if (e is ArgumentError) {
+        errText = e.message.toString();
+      } else if (e is GamaeyaEditLockedException) {
+        errText = e.message;
+      } else if (e is GamaeyaCancelledException) {
+        errText = e.message;
+      } else {
+        errText = l10n?.gamaeyaSaveError ?? 'حدث خطأ أثناء الحفظ';
+      }
       setState(() {
         _isSaving = false;
-        _monthsError = e is ArgumentError
-            ? e.message.toString()
-            : (l10n?.gamaeyaSaveError ?? 'حدث خطأ أثناء الحفظ');
+        _turnError = e is ArgumentError &&
+                e.message.toString().contains('دور القبض')
+            ? errText
+            : null;
+        if (_turnError == null) {
+          _monthsError = errText;
+        }
       });
     }
   }
@@ -264,6 +343,7 @@ class _AddGamaeyaScreenState extends ConsumerState<AddGamaeyaScreen> {
     required TextEditingController controller,
     String? error,
     String? hintText,
+    bool enabled = true,
     TextInputType keyboardType = TextInputType.text,
     List<TextInputFormatter>? inputFormatters,
     int? maxLength,
@@ -271,16 +351,19 @@ class _AddGamaeyaScreenState extends ConsumerState<AddGamaeyaScreen> {
   }) {
     return Container(
       decoration: BoxDecoration(
-        color: AppColors.card,
+        color: enabled ? AppColors.card : AppColors.subtleBox,
         borderRadius: BorderRadius.circular(14.0),
         border: Border.all(
-          color: error != null ? Colors.red : AppColors.inputBorder,
+          color: error != null
+              ? Colors.red
+              : (enabled ? AppColors.inputBorder : AppColors.subtleBorder),
           width: 1.0,
         ),
       ),
       padding: const EdgeInsets.symmetric(horizontal: 16.0),
       child: TextField(
         controller: controller,
+        enabled: enabled,
         keyboardType: keyboardType,
         inputFormatters: inputFormatters,
         maxLength: maxLength,
@@ -292,7 +375,7 @@ class _AddGamaeyaScreenState extends ConsumerState<AddGamaeyaScreen> {
           fontFamily: AppTheme.fontFamily,
           fontSize: 17.0,
           fontWeight: FontWeight.w600,
-          color: AppColors.text,
+          color: enabled ? AppColors.text : AppColors.secondaryText,
         ),
         decoration: InputDecoration(
           border: InputBorder.none,
@@ -310,6 +393,34 @@ class _AddGamaeyaScreenState extends ConsumerState<AddGamaeyaScreen> {
     );
   }
 
+  Widget _buildLockNote(String text) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 8.0),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(
+            Icons.lock_outline_rounded,
+            size: 16.0,
+            color: AppColors.secondaryText,
+          ),
+          const SizedBox(width: 6.0),
+          Expanded(
+            child: Text(
+              text,
+              style: TextStyle(
+                fontFamily: AppTheme.fontFamily,
+                fontSize: 12.5,
+                color: AppColors.secondaryText,
+                height: 1.4,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -322,7 +433,9 @@ class _AddGamaeyaScreenState extends ConsumerState<AddGamaeyaScreen> {
         elevation: 0,
         centerTitle: false,
         title: Text(
-          l10n?.gamaeyaAddTitle ?? 'جمعية جديدة',
+          _isEditing
+              ? (l10n?.gamaeyaEditTitle ?? 'تعديل الجمعية')
+              : (l10n?.gamaeyaAddTitle ?? 'جمعية جديدة'),
           style: TextStyle(
             fontFamily: AppTheme.fontFamily,
             fontSize: 22.0,
@@ -353,6 +466,7 @@ class _AddGamaeyaScreenState extends ConsumerState<AddGamaeyaScreen> {
               _buildInputBox(
                 controller: _nameController,
                 error: _nameError,
+                enabled: !_isNameLocked,
                 hintText: l10n?.gamaeyaNameHint ?? 'مثلاً: جمعية الشغل',
                 maxLength: 50,
                 onChanged: (_) {
@@ -370,6 +484,7 @@ class _AddGamaeyaScreenState extends ConsumerState<AddGamaeyaScreen> {
               _buildInputBox(
                 controller: _monthlyController,
                 error: _monthlyError,
+                enabled: !_areScheduleFieldsLocked,
                 keyboardType:
                     const TextInputType.numberWithOptions(decimal: true),
                 inputFormatters: [
@@ -392,6 +507,7 @@ class _AddGamaeyaScreenState extends ConsumerState<AddGamaeyaScreen> {
               _buildInputBox(
                 controller: _totalMonthsController,
                 error: _monthsError,
+                enabled: !_areScheduleFieldsLocked,
                 keyboardType: TextInputType.number,
                 inputFormatters: [
                   FilteringTextInputFormatter.allow(RegExp(r'[0-9٠-٩]')),
@@ -412,6 +528,7 @@ class _AddGamaeyaScreenState extends ConsumerState<AddGamaeyaScreen> {
               _buildInputBox(
                 controller: _payoutTurnController,
                 error: _turnError,
+                enabled: !_isPayoutTurnLocked,
                 keyboardType: TextInputType.number,
                 inputFormatters: [
                   FilteringTextInputFormatter.allow(RegExp(r'[0-9٠-٩]')),
@@ -422,6 +539,11 @@ class _AddGamaeyaScreenState extends ConsumerState<AddGamaeyaScreen> {
                   }
                 },
               ),
+              if (_hasReceivedPayout)
+                _buildLockNote(
+                  l10n?.gamaeyaPayoutReceivedTurnLockedNote ??
+                      'القبض اتسجّل كدخل فعلي، فمينفعش تغيّر دوره.',
+                ),
               _buildErrorText(_turnError),
               const SizedBox(height: 18.0),
 
@@ -429,13 +551,17 @@ class _AddGamaeyaScreenState extends ConsumerState<AddGamaeyaScreen> {
               _buildLabel(l10n?.gamaeyaStartDateLabel ?? 'تاريخ البداية'),
               const SizedBox(height: 8.0),
               GestureDetector(
-                onTap: _pickStartDate,
+                onTap: _areScheduleFieldsLocked ? null : _pickStartDate,
                 child: Container(
                   decoration: BoxDecoration(
-                    color: AppColors.card,
+                    color: _areScheduleFieldsLocked
+                        ? AppColors.subtleBox
+                        : AppColors.card,
                     borderRadius: BorderRadius.circular(14.0),
                     border: Border.all(
-                      color: AppColors.inputBorder,
+                      color: _areScheduleFieldsLocked
+                          ? AppColors.subtleBorder
+                          : AppColors.inputBorder,
                       width: 1.0,
                     ),
                   ),
@@ -448,10 +574,12 @@ class _AddGamaeyaScreenState extends ConsumerState<AddGamaeyaScreen> {
                     children: [
                       Row(
                         children: [
-                          const Icon(
+                          Icon(
                             Icons.calendar_month_rounded,
                             size: 22.0,
-                            color: AppColors.mainGreen,
+                            color: _areScheduleFieldsLocked
+                                ? AppColors.secondaryText
+                                : AppColors.mainGreen,
                           ),
                           const SizedBox(width: 10.0),
                           Text(
@@ -464,13 +592,17 @@ class _AddGamaeyaScreenState extends ConsumerState<AddGamaeyaScreen> {
                               fontFamily: AppTheme.fontFamily,
                               fontSize: 16.0,
                               fontWeight: FontWeight.w600,
-                              color: AppColors.text,
+                              color: _areScheduleFieldsLocked
+                                  ? AppColors.secondaryText
+                                  : AppColors.text,
                             ),
                           ),
                         ],
                       ),
                       Icon(
-                        Icons.edit_calendar_outlined,
+                        _areScheduleFieldsLocked
+                            ? Icons.lock_outline_rounded
+                            : Icons.edit_calendar_outlined,
                         size: 20.0,
                         color: AppColors.secondaryText,
                       ),
@@ -547,6 +679,7 @@ class _AddGamaeyaScreenState extends ConsumerState<AddGamaeyaScreen> {
               _buildInputBox(
                 controller: _payoutAmountController,
                 error: _payoutError,
+                enabled: !_areScheduleFieldsLocked,
                 keyboardType:
                     const TextInputType.numberWithOptions(decimal: true),
                 inputFormatters: [
@@ -562,6 +695,11 @@ class _AddGamaeyaScreenState extends ConsumerState<AddGamaeyaScreen> {
                   }
                 },
               ),
+              if (_hasPaidInstallments)
+                _buildLockNote(
+                  l10n?.gamaeyaPaidFieldsLockedNote ??
+                      'اتقفلوا بعد ما دفعت أول قسط علشان حساباتك ماتتلخبطش.',
+                ),
               _buildErrorText(_payoutError),
               const SizedBox(height: 18.0),
 
@@ -609,11 +747,13 @@ class _AddGamaeyaScreenState extends ConsumerState<AddGamaeyaScreen> {
                           value: _reminderEnabled,
                           activeThumbColor: Colors.white,
                           activeTrackColor: AppColors.mainGreen,
-                          onChanged: (val) {
-                            setState(() {
-                              _reminderEnabled = val;
-                            });
-                          },
+                          onChanged: _isPayoutTurnLocked
+                              ? null
+                              : (val) {
+                                  setState(() {
+                                    _reminderEnabled = val;
+                                  });
+                                },
                         ),
                       ],
                     ),
@@ -626,9 +766,11 @@ class _AddGamaeyaScreenState extends ConsumerState<AddGamaeyaScreen> {
                               label: l10n?.expectedIncomeOffsetOnDay ??
                                   'يوم الميعاد',
                               selected: _reminderOffsetDays == 0,
-                              onTap: () => setState(() {
-                                _reminderOffsetDays = 0;
-                              }),
+                              onTap: _isPayoutTurnLocked
+                                  ? () {}
+                                  : () => setState(() {
+                                        _reminderOffsetDays = 0;
+                                      }),
                             ),
                           ),
                           const SizedBox(width: 8.0),
@@ -637,9 +779,11 @@ class _AddGamaeyaScreenState extends ConsumerState<AddGamaeyaScreen> {
                               label: l10n?.expectedIncomeOffsetOneDay ??
                                   'قبلها بيوم',
                               selected: _reminderOffsetDays == 1,
-                              onTap: () => setState(() {
-                                _reminderOffsetDays = 1;
-                              }),
+                              onTap: _isPayoutTurnLocked
+                                  ? () {}
+                                  : () => setState(() {
+                                        _reminderOffsetDays = 1;
+                                      }),
                             ),
                           ),
                           const SizedBox(width: 8.0),
@@ -648,9 +792,11 @@ class _AddGamaeyaScreenState extends ConsumerState<AddGamaeyaScreen> {
                               label: l10n?.expectedIncomeOffsetThreeDays ??
                                   'قبلها بـ ٣ أيام',
                               selected: _reminderOffsetDays == 3,
-                              onTap: () => setState(() {
-                                _reminderOffsetDays = 3;
-                              }),
+                              onTap: _isPayoutTurnLocked
+                                  ? () {}
+                                  : () => setState(() {
+                                        _reminderOffsetDays = 3;
+                                      }),
                             ),
                           ),
                         ],

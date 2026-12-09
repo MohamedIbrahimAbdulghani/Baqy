@@ -1148,4 +1148,15 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get deleteAccountSuccess => 'تم حذف حسابك وكل بياناتك بنجاح';
+
+  @override
+  String get gamaeyaEditTooltip => 'تعديل الجمعية';
+
+  @override
+  String get gamaeyaPaidFieldsLockedNote =>
+      'اتقفلوا بعد ما دفعت أول قسط علشان حساباتك ماتتلخبطش.';
+
+  @override
+  String get gamaeyaPayoutReceivedTurnLockedNote =>
+      'القبض اتسجّل كدخل فعلي، فمينفعش تغيّر دوره.';
 }

@@ -2295,7 +2295,7 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(find.byIcon(Icons.edit_outlined), findsNothing);
+        expect(find.byIcon(Icons.edit_outlined), findsOneWidget);
         final cancelBtn = find.text('إلغاء الجمعية');
         await tester.ensureVisible(cancelBtn);
         await tester.tap(cancelBtn);
@@ -2324,6 +2324,7 @@ void main() {
         expect(find.text('قبضت الجمعية'), findsNothing);
         expect(find.text('إلغاء الجمعية'), findsNothing);
         expect(find.text('ملغية'), findsOneWidget);
+        expect(find.byIcon(Icons.edit_outlined), findsNothing);
 
         // List screen shows "ملغية"
         await tester.pumpWidget(
@@ -2332,6 +2333,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text('جمعية ملغاة'), findsOneWidget);
         expect(find.text('ملغية'), findsOneWidget);
+        expect(find.byIcon(Icons.edit_outlined), findsNothing);
 
         // Repository blocks future payments and payout on cancelled group
         await expectLater(
@@ -3263,6 +3265,7 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text('ملغية'), findsOneWidget);
+        expect(find.byIcon(Icons.edit_outlined), findsNothing);
         expect(find.text('جمعية ملغاة مزدحمة'), findsNothing);
 
         // Expand collapsed "ملغية" section -> reveals cancelled card

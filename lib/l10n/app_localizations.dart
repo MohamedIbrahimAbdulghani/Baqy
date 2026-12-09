@@ -2113,6 +2113,24 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'تم حذف حسابك وكل بياناتك بنجاح'**
   String get deleteAccountSuccess;
+
+  /// No description provided for @gamaeyaEditTooltip.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعديل الجمعية'**
+  String get gamaeyaEditTooltip;
+
+  /// No description provided for @gamaeyaPaidFieldsLockedNote.
+  ///
+  /// In ar, this message translates to:
+  /// **'اتقفلوا بعد ما دفعت أول قسط علشان حساباتك ماتتلخبطش.'**
+  String get gamaeyaPaidFieldsLockedNote;
+
+  /// No description provided for @gamaeyaPayoutReceivedTurnLockedNote.
+  ///
+  /// In ar, this message translates to:
+  /// **'القبض اتسجّل كدخل فعلي، فمينفعش تغيّر دوره.'**
+  String get gamaeyaPayoutReceivedTurnLockedNote;
 }
 
 class _AppLocalizationsDelegate

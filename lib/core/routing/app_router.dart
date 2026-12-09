@@ -7,6 +7,7 @@ import '../utils/arabic_date_helper.dart';
 import '../../features/debts/domain/models/debt_item.dart';
 import '../../features/debts/presentation/screens/add_debt_screen.dart';
 import '../../features/debts/presentation/screens/debt_details_screen.dart';
+import '../../features/gamaeya/domain/models/gamaeya_item.dart';
 import '../../features/gamaeya/presentation/screens/add_gamaeya_screen.dart';
 import '../../features/gamaeya/presentation/screens/gamaeya_details_screen.dart';
 import '../../features/gamaeya/presentation/screens/gamaeya_list_screen.dart';
@@ -381,11 +382,14 @@ final GoRouter appRouter = GoRouter(
     ),
     GoRoute(
       path: '/add-gamaeya',
-      pageBuilder: (context, state) => buildSmoothPage(
-        key: state.pageKey,
-        style: PageTransitionStyle.slideUp,
-        child: const AddGamaeyaScreen(),
-      ),
+      pageBuilder: (context, state) {
+        final gamaeyaToEdit = state.extra as GamaeyaItem?;
+        return buildSmoothPage(
+          key: state.pageKey,
+          style: PageTransitionStyle.slideUp,
+          child: AddGamaeyaScreen(gamaeyaToEdit: gamaeyaToEdit),
+        );
+      },
     ),
     GoRoute(
       path: '/gamaeya-details',

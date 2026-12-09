@@ -186,3 +186,14 @@ class GamaeyaRefundNotAllowedException implements Exception {
   @override
   String toString() => message;
 }
+
+class GamaeyaEditLockedException implements Exception {
+  const GamaeyaEditLockedException([
+    this.message = 'لا يمكن تعديل هذه البيانات في حالة الجمعية الحالية',
+  ]);
+
+  final String message;
+
+  @override
+  String toString() => message;
+}

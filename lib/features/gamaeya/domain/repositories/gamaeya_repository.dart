@@ -32,6 +32,19 @@ abstract class GamaeyaRepository {
     int reminderOffsetDays = 1,
   });
 
+  /// Updates an existing gamaeya while strictly enforcing state-based field locks.
+  Future<void> updateGamaeya({
+    required int id,
+    required String name,
+    required double monthlyAmount,
+    required int totalMonths,
+    required int payoutTurn,
+    required DateTime startDate,
+    required double payoutAmount,
+    bool? reminderEnabled,
+    int? reminderOffsetDays,
+  });
+
   /// Cancels a gamaeya.
   /// If nothing was paid and nothing was received, deletes the group completely (returns true).
   /// Otherwise marks it cancelled (returns false) while preserving all transactions and cancelling reminders.

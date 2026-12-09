@@ -804,11 +804,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get gamaeyaUpdatedSuccessTitle => 'Gamaeya updated successfully';
+  String get gamaeyaUpdatedSuccessTitle => 'Gamaeya Updated';
 
   @override
   String gamaeyaUpdatedSuccessSubtitle(String name) {
-    return 'Updated $name details';
+    return 'Updated $name';
   }
 
   @override
@@ -1161,4 +1161,15 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get deleteAccountSuccess =>
       'Your account and all data have been deleted';
+
+  @override
+  String get gamaeyaEditTooltip => 'Edit Gamaeya';
+
+  @override
+  String get gamaeyaPaidFieldsLockedNote =>
+      'Locked after your first paid installment so your balances stay accurate.';
+
+  @override
+  String get gamaeyaPayoutReceivedTurnLockedNote =>
+      'Payout was already recorded as income, so its turn cannot be changed.';
 }

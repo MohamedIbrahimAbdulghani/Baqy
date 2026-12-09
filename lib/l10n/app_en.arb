@@ -693,5 +693,18 @@
   "deleteAccountReauthFailed": "Could not verify your Google account. Your account was not deleted.",
   "deleteAccountBackupFailed": "Could not delete cloud backup. Please try again.",
   "deleteAccountAuthFailed": "Could not delete your account. Please check your connection and try again.",
-  "deleteAccountSuccess": "Your account and all data have been deleted"
+  "deleteAccountSuccess": "Your account and all data have been deleted",
+  "gamaeyaEditTitle": "Edit Gamaeya",
+  "gamaeyaEditTooltip": "Edit Gamaeya",
+  "gamaeyaUpdatedSuccessTitle": "Gamaeya Updated",
+  "gamaeyaUpdatedSuccessSubtitle": "Updated {name}",
+  "@gamaeyaUpdatedSuccessSubtitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "gamaeyaPaidFieldsLockedNote": "Locked after your first paid installment so your balances stay accurate.",
+  "gamaeyaPayoutReceivedTurnLockedNote": "Payout was already recorded as income, so its turn cannot be changed."
 }

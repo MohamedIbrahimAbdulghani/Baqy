@@ -693,5 +693,18 @@
   "deleteAccountReauthFailed": "تعذر التحقق من حساب جوجل. لم يتم حذف الحساب.",
   "deleteAccountBackupFailed": "تعذر حذف النسخة الاحتياطية من السحابة. تقدر تحاول تاني.",
   "deleteAccountAuthFailed": "تعذر حذف الحساب. تأكد من الإنترنت وحاول تاني.",
-  "deleteAccountSuccess": "تم حذف حسابك وكل بياناتك بنجاح"
+  "deleteAccountSuccess": "تم حذف حسابك وكل بياناتك بنجاح",
+  "gamaeyaEditTitle": "تعديل الجمعية",
+  "gamaeyaEditTooltip": "تعديل الجمعية",
+  "gamaeyaUpdatedSuccessTitle": "تم تعديل الجمعية بنجاح",
+  "gamaeyaUpdatedSuccessSubtitle": "تم تحديث بيانات {name}",
+  "@gamaeyaUpdatedSuccessSubtitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "gamaeyaPaidFieldsLockedNote": "اتقفلوا بعد ما دفعت أول قسط علشان حساباتك ماتتلخبطش.",
+  "gamaeyaPayoutReceivedTurnLockedNote": "القبض اتسجّل كدخل فعلي، فمينفعش تغيّر دوره."
 }

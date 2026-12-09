@@ -527,6 +527,18 @@ class _GamaeyaDetailsScreenState extends ConsumerState<GamaeyaDetailsScreen> {
               ),
               onPressed: () => context.pop(),
             ),
+            actions: [
+              if (!gamaeya.isCancelled && !gamaeya.isCompleted)
+                IconButton(
+                  icon: Icon(
+                    Icons.edit_outlined,
+                    size: 22.0,
+                    color: AppColors.text,
+                  ),
+                  tooltip: l10n?.gamaeyaEditTooltip ?? 'تعديل الجمعية',
+                  onPressed: () => context.push('/add-gamaeya', extra: gamaeya),
+                ),
+            ],
           ),
           body: SafeArea(
             child: BaqyRefresh(

@@ -327,6 +327,133 @@ class GamaeyaRepositoryImpl implements GamaeyaRepository {
   }
 
   @override
+  Future<void> updateGamaeya({
+    required int id,
+    required String name,
+    required double monthlyAmount,
+    required int totalMonths,
+    required int payoutTurn,
+    required DateTime startDate,
+    required double payoutAmount,
+    bool? reminderEnabled,
+    int? reminderOffsetDays,
+  }) async {
+    final sanitizedName = _sanitizeName(name);
+    final normalizedStart = _normalizeStartDateUtc(startDate);
+
+    final shouldUpdateReminderPrefs = await _db.transaction(() async {
+      final existing = await (_db.select(_db.gamaeyas)
+            ..where((g) => g.id.equals(id)))
+          .getSingleOrNull();
+      if (existing == null) {
+        throw ArgumentError('الجمعية غير موجودة');
+      }
+
+      if (existing.cancelledAt != null) {
+        throw const GamaeyaCancelledException(
+          'الجمعية ملغية ولا يمكن تعديلها',
+        );
+      }
+
+      final payments = await (_db.select(_db.gamaeyaPayments)
+            ..where((p) => p.gamaeyaId.equals(id)))
+          .get();
+      final paidCount = payments.length;
+      final isCompleted =
+          existing.totalMonths > 0 && paidCount >= existing.totalMonths;
+      if (isCompleted) {
+        throw const GamaeyaEditLockedException(
+          'الجمعية مكتملة ولا يمكن تعديلها',
+        );
+      }
+
+      final hasReceivedPayout = existing.payoutTransactionId != null;
+      final existingStart = _normalizeStartDateUtc(existing.startDate);
+
+      final monthlyChanged =
+          (monthlyAmount - existing.monthlyAmount).abs() > 0.001;
+      final monthsChanged = totalMonths != existing.totalMonths;
+      final startChanged = normalizedStart != existingStart;
+      final payoutAmountChanged =
+          (payoutAmount - existing.payoutAmount).abs() > 0.001;
+      final payoutTurnChanged = payoutTurn != existing.payoutTurn;
+
+      if (hasReceivedPayout) {
+        if (monthlyChanged ||
+            monthsChanged ||
+            startChanged ||
+            payoutAmountChanged ||
+            payoutTurnChanged) {
+          throw const GamaeyaEditLockedException(
+            'القبض اتسجّل كدخل فعلي، فمينفعش تغيّر غير الاسم بس.',
+          );
+        }
+
+        await (_db.update(_db.gamaeyas)..where((g) => g.id.equals(id))).write(
+          GamaeyasCompanion(name: Value(sanitizedName)),
+        );
+        return false;
+      }
+
+      if (paidCount > 0) {
+        if (monthlyChanged ||
+            monthsChanged ||
+            startChanged ||
+            payoutAmountChanged) {
+          throw const GamaeyaEditLockedException(
+            'اتقفلوا بعد ما دفعت أول قسط علشان حساباتك ماتتلخبطش.',
+          );
+        }
+        if (payoutTurn < 1 || payoutTurn > existing.totalMonths) {
+          throw ArgumentError(
+            'دور القبض يجب أن يكون بين ١ و ${existing.totalMonths}',
+          );
+        }
+
+        await (_db.update(_db.gamaeyas)..where((g) => g.id.equals(id))).write(
+          GamaeyasCompanion(
+            name: Value(sanitizedName),
+            payoutTurn: Value(payoutTurn),
+          ),
+        );
+        return true;
+      }
+
+      // paidCount == 0 && !hasReceivedPayout: all fields are editable
+      _validateFields(
+        monthlyAmount: monthlyAmount,
+        totalMonths: totalMonths,
+        payoutTurn: payoutTurn,
+        payoutAmount: payoutAmount,
+      );
+
+      await (_db.update(_db.gamaeyas)..where((g) => g.id.equals(id))).write(
+        GamaeyasCompanion(
+          name: Value(sanitizedName),
+          monthlyAmount: Value(monthlyAmount),
+          totalMonths: Value(totalMonths),
+          payoutTurn: Value(payoutTurn),
+          startDate: Value(normalizedStart),
+          payoutAmount: Value(payoutAmount),
+        ),
+      );
+      return true;
+    });
+
+    if (shouldUpdateReminderPrefs) {
+      if (reminderEnabled != null || reminderOffsetDays != null) {
+        final currentPrefs = await _reminderPrefs.getSettings(id);
+        await _reminderPrefs.setSettings(
+          gamaeyaId: id,
+          enabled: reminderEnabled ?? currentPrefs.enabled,
+          offsetDays: reminderOffsetDays ?? currentPrefs.offsetDays,
+        );
+      }
+      await _rescheduleNotificationsSafe();
+    }
+  }
+
+  @override
   Future<bool> cancelGamaeya(
     int id, {
     int? refundAmountInPiastres,
