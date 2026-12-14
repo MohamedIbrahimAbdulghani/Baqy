@@ -5,4 +5,4 @@ const int voiceMaxSeconds = 120;
 const int voiceWarningSeconds = 105;
 
 /// Maximum number of successful AI voice parses allowed per account per Cairo day.
-const int dailyVoiceLimit = 10;
+const int dailyVoiceLimit = 5;
