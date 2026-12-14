@@ -242,9 +242,9 @@ void main() {
       expect(result.operations.first.amount, 45);
       expect(fakeTransport.calls.length, 2);
       expect(fakeTransport.calls[0].model, GeminiExpenseParser.modelName);
-      expect(fakeTransport.calls[0].timeout, const Duration(seconds: 15));
+      expect(fakeTransport.calls[0].timeout, const Duration(seconds: 25));
       expect(fakeTransport.calls[1].model, GeminiExpenseParser.backupModelName);
-      expect(fakeTransport.calls[1].timeout, const Duration(seconds: 10));
+      expect(fakeTransport.calls[1].timeout, const Duration(seconds: 20));
       expect(fakeTransport.calls[0].userText, 'حلّل التسجيل ده.');
       expect(fakeTransport.calls[0].responseSchema, GeminiExpenseParser.audioAiLogicSchema);
       expect(fakeTransport.calls[0].bytesLength, 256);

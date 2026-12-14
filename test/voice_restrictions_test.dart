@@ -267,6 +267,53 @@ void main() {
       expect(txs, isEmpty);
     });
 
+    test('Paid subscription with payment phrase (e.g. دفعت اشتراك جوجل) saves as expense in اشتراكات', () async {
+      final categories = await expenseRepo.getCategories();
+      final res = await useCase(
+        operations: const [
+          ParsedExpense(
+            amount: 200,
+            description: 'اشتراك جوجل',
+            category: 'أخرى',
+            sourceText: 'دفعت اشتراك جوجل ب 200 جنيه',
+            kind: ParsedOperationKind.subscription,
+          ),
+        ],
+        categories: categories,
+      );
+
+      expect(res.insertedTransactionIds.length, 1);
+      expect(res.messages, isEmpty);
+
+      final txs = await db.select(db.transactions).get();
+      expect(txs.length, 1);
+      expect(txs.first.kind, 'expense');
+      expect(txs.first.amount, 20000);
+      final subCat = categories.firstWhere((c) => c.name == 'اشتراكات');
+      expect(txs.first.categoryId, subCat.id);
+    });
+
+    test('Subscription reminder phrase (e.g. فكّرني بميعاد اشتراك) stays blocked', () async {
+      final categories = await expenseRepo.getCategories();
+      final res = await useCase(
+        operations: const [
+          ParsedExpense(
+            amount: 200,
+            description: 'اشتراك جوجل',
+            category: 'اشتراكات',
+            sourceText: 'فكّرني بميعاد اشتراك جوجل ب 200 جنيه',
+            kind: ParsedOperationKind.subscription,
+          ),
+        ],
+        categories: categories,
+      );
+
+      expect(res.insertedTransactionIds, isEmpty);
+      expect(res.messages, ['الاشتراكات والمواعيد بتتسجّل من تاب المواعيد.']);
+      final txs = await db.select(db.transactions).get();
+      expect(txs, isEmpty);
+    });
+
     test('Normal expense and normal income save as before', () async {
       final categories = await expenseRepo.getCategories();
       final res = await useCase(

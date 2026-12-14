@@ -1172,4 +1172,30 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get gamaeyaPayoutReceivedTurnLockedNote =>
       'Payout was already recorded as income, so its turn cannot be changed.';
+
+  @override
+  String get voiceServiceBusyError =>
+      'The service is busy right now. Try again shortly, or add manually.';
+
+  @override
+  String get voiceRemainingFifteenSeconds => '15 seconds remaining';
+
+  @override
+  String get voiceStoppedAtTwoMinutes => 'Recording stopped at 2 minutes';
+
+  @override
+  String get voiceDailyLimitReached =>
+      'You\'ve used all your voice recordings for today 🎙️ You can add expenses manually now, and voice returns tomorrow.';
+
+  @override
+  String get voiceAddManuallyButton => 'Add Manually';
+
+  @override
+  String get voiceOkButton => 'OK';
+
+  @override
+  String get voiceRemainingTwoHint => '2 voice recordings left today';
+
+  @override
+  String get voiceRemainingOneHint => '1 voice recording left today';
 }

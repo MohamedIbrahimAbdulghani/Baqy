@@ -146,6 +146,14 @@ class MainActivity : FlutterFragmentActivity() {
                 "hasWidgetPendingRecording" -> {
                     result.success(WidgetRecordingService.hasPendingWidgetRecording(this))
                 }
+                // Syncs the daily voice usage from Flutter so the widget respects the limit
+                "syncVoiceDailyLimit" -> {
+                    val cairoDate = call.argument<String>("cairoDate") ?: ""
+                    val count = call.argument<Int>("count") ?: 0
+                    val limit = call.argument<Int>("limit") ?: 10
+                    WidgetRecordingService.syncVoiceDailyLimit(this, cairoDate, count, limit)
+                    result.success(null)
+                }
                 else -> result.notImplemented()
             }
         }

@@ -4,7 +4,10 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/constants/voice_limits.dart';
 import '../../../../core/theme/theme_provider.dart';
+import '../../../../core/utils/number_formatter.dart';
+import '../../../../l10n/app_localizations.dart';
 import '../../../expenses/presentation/providers/expense_providers.dart';
 
 /// Full-screen edge-to-edge immersive Voice Recording Studio.
@@ -62,7 +65,7 @@ class _VoiceRecordingFocusedOverlayState
   String _formatDuration(int totalSeconds) {
     final m = (totalSeconds ~/ 60).toString().padLeft(2, '0');
     final s = (totalSeconds % 60).toString().padLeft(2, '0');
-    return '$m:$s';
+    return '$m:$s'.toArabicDigits();
   }
 
   @override
@@ -116,9 +119,15 @@ class _VoiceRecordingFocusedOverlayState
         final durationSeconds = ref.watch(voiceRecordingDurationProvider);
         final amplitude = ref.watch(voiceAmplitudeProvider);
 
-        return Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 16.0),
-          child: Column(
+        return LayoutBuilder(
+          builder: (context, constraints) {
+            return SingleChildScrollView(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: constraints.maxHeight),
+                child: IntrinsicHeight(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 16.0),
+                    child: Column(
             children: [
               // 1. Top Bar: Cancel button + Title + Live badge
               Row(
@@ -306,6 +315,34 @@ class _VoiceRecordingFocusedOverlayState
                 ),
               ),
 
+              if (durationSeconds >= voiceWarningSeconds &&
+                  durationSeconds < voiceMaxSeconds) ...[
+                const SizedBox(height: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14.0,
+                    vertical: 6.0,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Colors.amber.withValues(alpha: isDark ? 0.18 : 0.15),
+                    borderRadius: BorderRadius.circular(14.0),
+                    border: Border.all(
+                      color: Colors.amber.shade600.withValues(alpha: 0.6),
+                    ),
+                  ),
+                  child: Text(
+                    AppLocalizations.of(context)?.voiceRemainingFifteenSeconds ??
+                        'باقي ١٥ ثانية',
+                    style: TextStyle(
+                      fontFamily: 'Cairo',
+                      fontSize: 13.0,
+                      fontWeight: FontWeight.bold,
+                      color: isDark ? Colors.amber.shade200 : Colors.amber.shade900,
+                    ),
+                  ),
+                ),
+              ],
+
               const SizedBox(height: 18),
 
               // 4. Dynamic Soundwave Frequency Visualizer (23 Bars)
@@ -474,6 +511,11 @@ class _VoiceRecordingFocusedOverlayState
               const SizedBox(height: 12),
             ],
           ),
+                  ),
+                ),
+              ),
+            );
+          },
         );
       },
     );

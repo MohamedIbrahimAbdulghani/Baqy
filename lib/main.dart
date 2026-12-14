@@ -34,9 +34,12 @@ Future<void> main() async {
 
   if (!firebaseInitFailed) {
     try {
+      const appCheckDebugToken = String.fromEnvironment('APPCHECK_DEBUG_TOKEN');
       await FirebaseAppCheck.instance.activate(
         providerAndroid: kDebugMode
-            ? const AndroidDebugProvider()
+            ? (appCheckDebugToken.isNotEmpty
+                ? const AndroidDebugProvider(debugToken: appCheckDebugToken)
+                : const AndroidDebugProvider())
             : const AndroidPlayIntegrityProvider(),
       );
     } catch (_) {

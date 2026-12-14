@@ -20,6 +20,9 @@ import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import java.io.File
 import java.io.FileOutputStream
+import java.util.Calendar
+import java.util.Locale
+import java.util.TimeZone
 
 /**
  * Foreground service that handles voice recording triggered from the home screen widget.
@@ -42,6 +45,14 @@ class WidgetRecordingService : Service() {
         const val CHANNEL_ID = "baqy_widget_recording"
         const val NOTIFICATION_ID = 7819  // Arbitrary unique ID
         const val PERMISSION_NOTIFICATION_ID = 7820
+        const val LIMIT_NOTIFICATION_ID = 7821
+
+        const val VOICE_WARNING_MS = 105_000L
+        const val VOICE_MAX_MS = 120_000L
+        const val DEFAULT_DAILY_LIMIT = 10
+        const val VOICE_LIMIT_DATE_KEY = "voice_limit_date"
+        const val VOICE_LIMIT_COUNT_KEY = "voice_limit_count"
+        const val VOICE_LIMIT_MAX_KEY = "voice_limit_max"
 
         /** Checks whether microphone recording permission is granted. */
         fun hasRecordAudioPermission(context: Context): Boolean {
@@ -136,6 +147,79 @@ class WidgetRecordingService : Service() {
             return if (File(path).exists()) path else null
         }
 
+        fun syncVoiceDailyLimit(context: Context, cairoDate: String, count: Int, limit: Int) {
+            getSharedPreferencesOrNull(context)?.edit()
+                ?.putString(VOICE_LIMIT_DATE_KEY, cairoDate)
+                ?.putInt(VOICE_LIMIT_COUNT_KEY, count)
+                ?.putInt(VOICE_LIMIT_MAX_KEY, limit)
+                ?.apply()
+        }
+
+        private fun getSharedPreferencesOrNull(context: Context) =
+            context.getSharedPreferences(PENDING_AUDIO_PREFS, Context.MODE_PRIVATE)
+
+        private fun todayCairoDate(): String {
+            val cal = Calendar.getInstance(TimeZone.getTimeZone("Africa/Cairo"))
+            val y = cal.get(Calendar.YEAR)
+            val m = cal.get(Calendar.MONTH) + 1
+            val d = cal.get(Calendar.DAY_OF_MONTH)
+            return String.format(Locale.US, "%04d-%02d-%02d", y, m, d)
+        }
+
+        fun isDailyLimitReached(context: Context): Boolean {
+            val prefs = getSharedPreferencesOrNull(context) ?: return false
+            val storedDate = prefs.getString(VOICE_LIMIT_DATE_KEY, "") ?: ""
+            if (storedDate != todayCairoDate()) return false
+            val count = prefs.getInt(VOICE_LIMIT_COUNT_KEY, 0)
+            val max = prefs.getInt(VOICE_LIMIT_MAX_KEY, DEFAULT_DAILY_LIMIT)
+            return count >= max
+        }
+
+        fun showNotice(context: Context, title: String, message: String, notificationId: Int) {
+            val appContext = context.applicationContext
+            try {
+                Handler(Looper.getMainLooper()).post {
+                    try {
+                        Toast.makeText(appContext, message, Toast.LENGTH_LONG).show()
+                    } catch (_: Exception) {}
+                }
+            } catch (_: Exception) {}
+
+            try {
+                val canNotify = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    ContextCompat.checkSelfPermission(
+                        appContext,
+                        Manifest.permission.POST_NOTIFICATIONS
+                    ) == PackageManager.PERMISSION_GRANTED
+                } else {
+                    true
+                }
+                if (!canNotify) return
+
+                createNotificationChannel(appContext)
+                val launchIntent = Intent(appContext, MainActivity::class.java).apply {
+                    flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                }
+                val contentPendingIntent = PendingIntent.getActivity(
+                    appContext,
+                    notificationId,
+                    launchIntent,
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                )
+                val notification = NotificationCompat.Builder(appContext, CHANNEL_ID)
+                    .setContentTitle(title)
+                    .setContentText(message)
+                    .setSmallIcon(R.drawable.ic_notification)
+                    .setContentIntent(contentPendingIntent)
+                    .setAutoCancel(true)
+                    .setSilent(true)
+                    .build()
+
+                val manager = appContext.getSystemService(NotificationManager::class.java)
+                manager?.notify(notificationId, notification)
+            } catch (_: Exception) {}
+        }
+
         /** Clears the pending audio record (called by Flutter after processing). */
         fun clearPendingWidgetAudio(context: Context) {
             val prefs = context.getSharedPreferences(PENDING_AUDIO_PREFS, Context.MODE_PRIVATE)
@@ -149,6 +233,28 @@ class WidgetRecordingService : Service() {
 
     private var mediaRecorder: MediaRecorder? = null
     private var outputFile: File? = null
+    private val timerHandler = Handler(Looper.getMainLooper())
+    private val warningRunnable = Runnable {
+        if (mediaRecorder != null) {
+            showNotice(
+                this,
+                "باقي – تسجيل صوتي",
+                "باقي ١٥ ثانية",
+                NOTIFICATION_ID
+            )
+        }
+    }
+    private val maxDurationRunnable = Runnable {
+        if (mediaRecorder != null) {
+            showNotice(
+                this,
+                "باقي – تسجيل صوتي",
+                "وقفنا التسجيل عند دقيقتين",
+                LIMIT_NOTIFICATION_ID
+            )
+            handleStop()
+        }
+    }
 
     // ─── Service lifecycle ────────────────────────────────────────────────────
 
@@ -169,8 +275,14 @@ class WidgetRecordingService : Service() {
     }
 
     override fun onDestroy() {
+        cancelTimers()
         releaseRecorder()
         super.onDestroy()
+    }
+
+    private fun cancelTimers() {
+        timerHandler.removeCallbacks(warningRunnable)
+        timerHandler.removeCallbacks(maxDurationRunnable)
     }
 
     // ─── Action handlers ──────────────────────────────────────────────────────
@@ -178,6 +290,19 @@ class WidgetRecordingService : Service() {
     private fun handleStart() {
         // If already recording (service restarted), ignore.
         if (mediaRecorder != null) return
+
+        // Check daily voice limit BEFORE starting recording
+        if (isDailyLimitReached(this)) {
+            BaqyVoiceWidget.updateAll(this, isRecording = false)
+            showNotice(
+                this,
+                "باقي",
+                "خلّصت تسجيلاتك الصوتية النهارده 🎙️ تقدر تسجّل يدوي دلوقتي، والصوت بيرجع بكره.",
+                LIMIT_NOTIFICATION_ID
+            )
+            stopSelf()
+            return
+        }
 
         // Check RECORD_AUDIO permission BEFORE calling startForeground() (required on Android 14+)
         if (!hasRecordAudioPermission(this)) {
@@ -239,6 +364,11 @@ class WidgetRecordingService : Service() {
             }
             mediaRecorder = recorder
 
+            // Schedule 105s warning and 120s max duration stop
+            cancelTimers()
+            timerHandler.postDelayed(warningRunnable, VOICE_WARNING_MS)
+            timerHandler.postDelayed(maxDurationRunnable, VOICE_MAX_MS)
+
             // Update widget to show recording state
             BaqyVoiceWidget.updateAll(this, isRecording = true)
         } catch (e: Exception) {
@@ -252,6 +382,7 @@ class WidgetRecordingService : Service() {
     }
 
     private fun handleStop() {
+        cancelTimers()
         val file = outputFile
         try {
             mediaRecorder?.apply {
@@ -288,6 +419,7 @@ class WidgetRecordingService : Service() {
     }
 
     private fun handleCancel() {
+        cancelTimers()
         try {
             mediaRecorder?.apply {
                 stop()

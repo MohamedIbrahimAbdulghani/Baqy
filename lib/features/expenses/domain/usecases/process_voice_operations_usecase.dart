@@ -82,6 +82,56 @@ class ProcessVoiceOperationsUseCase {
     }
   }
 
+  static ParsedExpense normalizePaidSubscription(ParsedExpense op) {
+    if (op.effectiveKind != ParsedOperationKind.subscription) return op;
+    if (op.amount == null || op.amount! <= 0) return op;
+
+    final rawText = (op.sourceText != null && op.sourceText!.trim().isNotEmpty)
+        ? op.sourceText!
+        : op.description;
+    final norm = CategoryMatcher.normalize(rawText);
+
+    const reminderHints = [
+      'فكرني',
+      'ذكرني',
+      'تذكير',
+      'نبهني',
+      'تنبيه',
+      'ميعاد',
+      'موعد',
+      'جدول',
+      'لسه هدفع',
+      'عايز اعمل اشتراك',
+    ];
+    if (reminderHints.any(norm.contains)) {
+      return op;
+    }
+
+    const paidHints = [
+      'دفعت',
+      'صرفت',
+      'جددت',
+      'اشتريت',
+      'شحنت',
+      'سددت',
+      'حاسبت',
+      'اتدفع',
+      'اتصرف',
+    ];
+    if (!paidHints.any(norm.contains)) {
+      return op;
+    }
+
+    final resolvedCategory =
+        (op.category.trim().isEmpty || op.category.trim() == 'أخرى')
+            ? 'اشتراكات'
+            : op.category;
+    return op.copyWith(
+      kind: ParsedOperationKind.expense,
+      category: resolvedCategory,
+    );
+  }
+
   Future<VoiceOperationsResult> call({
     required List<ParsedExpense> operations,
     required List<CategoryItem> categories,
@@ -97,7 +147,8 @@ class ProcessVoiceOperationsUseCase {
     bool hasCancelledChooser = false;
     bool hasGamaeyaInstallmentSaved = false;
 
-    for (final op in operations) {
+    for (final rawOp in operations) {
+      final op = normalizePaidSubscription(rawOp);
       final kind = op.effectiveKind;
 
       // 1. Unsupported kinds: save nothing and report exact Arabic message.

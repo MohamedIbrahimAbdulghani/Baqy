@@ -3,6 +3,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../../../core/constants/voice_limits.dart';
 import '../../../../core/database/connection/account_database_manager.dart';
 import '../../../../core/services/notification_service.dart';
 import '../../../../core/services/widget_recording_service.dart';
@@ -16,13 +17,20 @@ class LocalDataWiper {
     Future<SharedPreferences> Function()? prefsProvider,
     Future<Directory> Function()? tempDirProvider,
     Future<void> Function()? clearWidgetPendingAudio,
+    Future<void> Function()? clearWidgetVoiceLimit,
   })  : _secureStorage = secureStorage ?? const FlutterSecureStorage(),
         _notificationService =
             notificationService ?? NotificationService.instance,
         _prefsProvider = prefsProvider ?? SharedPreferences.getInstance,
         _tempDirProvider = tempDirProvider ?? getTemporaryDirectory,
         _clearWidgetPendingAudio = clearWidgetPendingAudio ??
-            WidgetRecordingService.clearWidgetPendingAudio;
+            WidgetRecordingService.clearWidgetPendingAudio,
+        _clearWidgetVoiceLimit = clearWidgetVoiceLimit ??
+            (() => WidgetRecordingService.syncVoiceDailyLimit(
+                  cairoDate: '',
+                  count: 0,
+                  limit: dailyVoiceLimit,
+                ));
 
   final AccountDatabaseManager _databaseManager;
   final FlutterSecureStorage _secureStorage;
@@ -30,6 +38,7 @@ class LocalDataWiper {
   final Future<SharedPreferences> Function() _prefsProvider;
   final Future<Directory> Function() _tempDirProvider;
   final Future<void> Function() _clearWidgetPendingAudio;
+  final Future<void> Function() _clearWidgetVoiceLimit;
 
   Future<void> wipeAll() async {
     // 1. Delete encrypted database files
@@ -56,6 +65,7 @@ class LocalDataWiper {
     // 5. Clear home-screen widget data
     try {
       await _clearWidgetPendingAudio();
+      await _clearWidgetVoiceLimit();
     } catch (_) {}
 
     // 6. Delete recorded audio temp files and pointer file

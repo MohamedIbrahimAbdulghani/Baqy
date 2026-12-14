@@ -21,7 +21,8 @@ enum GeminiAudioErrorType {
   invalidKey, // 401, 403
   rateLimited, // 429
   serverError, // 5xx
-  network, // Socket, Timeout, ClientException
+  timeout, // request timeout
+  network, // Socket, ClientException, offline
   badRequest, // 400
   emptyAudio,
   unknown,
@@ -114,9 +115,10 @@ class _AiLogicAudioTransport implements GeminiAudioTransport {
         responseMimeType: 'application/json',
         responseSchema: responseSchema,
         maxOutputTokens: 4096,
-        thinkingConfig: includeThinking
-            ? ThinkingConfig.withThinkingLevel(ThinkingLevel.low)
-            : null,
+        thinkingConfig: GeminiExpenseParser.thinkingConfigForModel(
+          model,
+          includeThinking: includeThinking,
+        ),
       ),
     );
     final response = await generativeModel
@@ -169,6 +171,13 @@ class GeminiExpenseParser {
 
   /// Backup model name for audio processing fallback.
   static const String backupModelName = 'gemini-3.5-flash-lite';
+
+  /// Timeout configuration (normal vs >45s audio).
+  static const Duration primaryTimeout = Duration(seconds: 25);
+  static const Duration backupTimeout = Duration(seconds: 20);
+  static const Duration longAudioPrimaryTimeout = Duration(seconds: 40);
+  static const Duration longAudioBackupTimeout = Duration(seconds: 30);
+  static const int longAudioThresholdSeconds = 45;
 
   /// Ordered models: ONE primary model and at most ONE backup model.
   static const List<String> audioFallbackModels = [
@@ -472,6 +481,51 @@ class GeminiExpenseParser {
     },
   );
 
+  /// Returns the model-appropriate [ThinkingConfig], or null if disabled/unknown.
+  @visibleForTesting
+  static ThinkingConfig? thinkingConfigForModel(
+    String model, {
+    bool includeThinking = true,
+  }) {
+    if (!includeThinking) return null;
+    final normalized = model.trim().toLowerCase();
+    if (normalized.startsWith('gemini-3.')) {
+      return ThinkingConfig.withThinkingLevel(ThinkingLevel.minimal);
+    }
+    if (normalized.startsWith('gemini-2.5-')) {
+      return ThinkingConfig.withThinkingBudget(0);
+    }
+    return null;
+  }
+
+  static void _logModelCallException(Object error) {
+    if (!kDebugMode) return;
+    final raw = error.toString();
+    final clipped = raw.length > 200 ? raw.substring(0, 200) : raw;
+    debugPrint('[VOICE_ERROR] ${error.runtimeType}: $clipped');
+  }
+
+  static GeminiAudioErrorType _classifyUnexpectedException(Object error) {
+    final lower = error.toString().toLowerCase();
+    if (error is ArgumentError ||
+        lower.contains('400') ||
+        lower.contains('invalid-argument') ||
+        lower.contains('invalid_argument') ||
+        lower.contains('invalid argument') ||
+        lower.contains('not supported') ||
+        lower.contains('unsupported') ||
+        lower.contains('bad request')) {
+      logGeminiFailure('bad_request', 400);
+      return GeminiAudioErrorType.badRequest;
+    }
+    if (error is FormatException) {
+      logGeminiFailure('invalid JSON', null);
+      return GeminiAudioErrorType.unknown;
+    }
+    logGeminiFailure('unknown', null);
+    return GeminiAudioErrorType.unknown;
+  }
+
   /// Logging failure helper adhering to debug-only and zero-financial-data-logging rule.
   static void logGeminiFailure(String type, int? statusCode) {
     if (kDebugMode) {
@@ -499,9 +553,10 @@ class GeminiExpenseParser {
       case GeminiAudioErrorType.invalidKey:
         return 'مفتاح Gemini مش مظبوط';
       case GeminiAudioErrorType.rateLimited:
-        return 'خلص الحد الأقصى للتسجيل الصوتي، وتقدر تستخدم البرنامج بالكتابة مش الريكورد';
       case GeminiAudioErrorType.serverError:
-        return 'الخدمة مشغولة، جرب بعد دقيقة';
+      case GeminiAudioErrorType.timeout:
+      case GeminiAudioErrorType.badRequest:
+        return 'الخدمة مشغولة دلوقتي. جرّب بعد شوية، أو سجّل يدوي.';
       case GeminiAudioErrorType.network:
       default:
         return 'تأكد من الإنترنت، تعذر إرسال التسجيل';
@@ -526,11 +581,21 @@ class GeminiExpenseParser {
   }
 
   @visibleForTesting
-  static Duration attemptTimeoutForIndex(int mIndex) {
-    // 15 seconds for primary model, 10 seconds for fallback model
-    return mIndex == 0
-        ? const Duration(seconds: 15)
-        : const Duration(seconds: 10);
+  static Duration attemptTimeoutForIndex(
+    int mIndex, {
+    int? audioDurationSeconds,
+  }) {
+    final isLong = (audioDurationSeconds ?? 0) > longAudioThresholdSeconds;
+    if (mIndex == 0) {
+      return isLong ? longAudioPrimaryTimeout : primaryTimeout;
+    }
+    return isLong ? longAudioBackupTimeout : backupTimeout;
+  }
+
+  static int _estimateDurationSeconds(String path, int fileSizeBytes) {
+    final isWidget = path.split(Platform.pathSeparator).last.startsWith('baqy_widget_rec_');
+    final bytesPerSecond = isWidget ? 4000 : 8000;
+    return fileSizeBytes ~/ bytesPerSecond;
   }
 
   /// No-op warm-up hook kept for caller compatibility (AI Logic needs no key check).
@@ -601,8 +666,13 @@ class GeminiExpenseParser {
       logGeminiFailure('404', null);
       return GeminiAudioErrorType.modelNotFound;
     }
-    if (lower.contains('400') || lower.contains('invalid')) {
-      logGeminiFailure('badRequest', null);
+    if (lower.contains('400') ||
+        lower.contains('invalid') ||
+        lower.contains('invalid-argument') ||
+        lower.contains('invalid_argument') ||
+        lower.contains('not supported') ||
+        lower.contains('unsupported')) {
+      logGeminiFailure('bad_request', 400);
       return GeminiAudioErrorType.badRequest;
     }
     logGeminiFailure('5xx', null);
@@ -651,6 +721,7 @@ class GeminiExpenseParser {
     List<CategoryItem> categories = const [],
     List<({int id, String keyword, String categoryName, int categoryId})>
         userRules = const [],
+    int? audioDurationSeconds,
   }) async {
     // Fast offline check: if offline, immediately fallback without sending audio
     if (await _isOffline()) {
@@ -691,15 +762,21 @@ class GeminiExpenseParser {
     );
 
     final candidateModels = getCandidateModels();
+    final effectiveDurationSeconds =
+        audioDurationSeconds ?? _estimateDurationSeconds(audioFile.path, fileSizeBytes);
 
     // Reset error state
     lastAudioError = GeminiAudioErrorType.none;
     bool hadRateLimit = false;
+    String? answeredModel;
+    final totalStopwatch = Stopwatch()..start();
 
     if (kDebugMode) {
+      final pTimeout = attemptTimeoutForIndex(0, audioDurationSeconds: effectiveDurationSeconds).inSeconds;
+      final bTimeout = attemptTimeoutForIndex(1, audioDurationSeconds: effectiveDurationSeconds).inSeconds;
       debugPrint('[GEMINI_TRANSPORT] Active transport: AI_LOGIC');
       debugPrint(
-        '[GEMINI_DIAGNOSTIC] Recording chain models: [${candidateModels.join(', ')}], timeouts: 15s / 10s',
+        '[GEMINI_DIAGNOSTIC] Recording chain models: [${candidateModels.join(', ')}], timeouts: ${pTimeout}s / ${bTimeout}s',
       );
     }
 
@@ -708,8 +785,10 @@ class GeminiExpenseParser {
 
     for (int mIndex = 0; mIndex < candidateModels.length; mIndex++) {
       final currentModel = candidateModels[mIndex];
-      // Timeout: 15 seconds for primary, 10 seconds for backup
-      final attemptTimeout = attemptTimeoutForIndex(mIndex);
+      final attemptTimeout = attemptTimeoutForIndex(
+        mIndex,
+        audioDurationSeconds: effectiveDurationSeconds,
+      );
       final stopwatch = Stopwatch()..start();
 
       try {
@@ -762,11 +841,13 @@ class GeminiExpenseParser {
           fileSizeBytes: fileSizeBytes,
           rawResponse: rawText,
         );
+        answeredModel = currentModel;
         VoiceTimingTracker.logRaw('PARSE_DONE: ${VoiceTimingTracker.elapsedMs}ms');
         lastAudioError = GeminiAudioErrorType.none;
         break; // Successfully completed!
       } on _GeminiTransportException catch (e) {
         stopwatch.stop();
+        _logModelCallException(e);
         lastAudioError = e.errorType;
         if (e.errorType == GeminiAudioErrorType.rateLimited) {
           hadRateLimit = true;
@@ -774,36 +855,40 @@ class GeminiExpenseParser {
         logGeminiFailure(e.failureTag, null);
         if (mIndex + 1 < candidateModels.length) continue;
         break;
-      } on SocketException {
+      } on SocketException catch (e) {
         stopwatch.stop();
+        _logModelCallException(e);
         logGeminiFailure('network', null);
         lastAudioError = GeminiAudioErrorType.network;
         if (mIndex + 1 < candidateModels.length) continue;
         break;
-      } on TimeoutException {
+      } on TimeoutException catch (e) {
         stopwatch.stop();
+        _logModelCallException(e);
         logGeminiFailure('timeout', null);
-        lastAudioError = GeminiAudioErrorType.network;
+        lastAudioError = GeminiAudioErrorType.timeout;
         if (mIndex + 1 < candidateModels.length) continue;
         break;
-      } on ClientException {
+      } on ClientException catch (e) {
         stopwatch.stop();
+        _logModelCallException(e);
         logGeminiFailure('network', null);
         lastAudioError = GeminiAudioErrorType.network;
         if (mIndex + 1 < candidateModels.length) continue;
         break;
       } on FirebaseAIException catch (e) {
         stopwatch.stop();
+        _logModelCallException(e);
         lastAudioError = _mapFirebaseAiException(
           e,
           onRateLimit: () => hadRateLimit = true,
         );
         if (mIndex + 1 < candidateModels.length) continue;
         break;
-      } catch (_) {
+      } catch (e) {
         stopwatch.stop();
-        logGeminiFailure('invalid JSON', null);
-        lastAudioError = GeminiAudioErrorType.unknown;
+        _logModelCallException(e);
+        lastAudioError = _classifyUnexpectedException(e);
         if (mIndex + 1 < candidateModels.length) continue;
         break;
       }
@@ -811,6 +896,13 @@ class GeminiExpenseParser {
 
     if (result == null && hadRateLimit) {
       lastAudioError = GeminiAudioErrorType.rateLimited;
+    }
+
+    totalStopwatch.stop();
+    if (kDebugMode) {
+      debugPrint(
+        '[VOICE_MODEL] model=${answeredModel ?? 'none'} elapsedMs=${totalStopwatch.elapsedMilliseconds}',
+      );
     }
 
     return result;
@@ -838,20 +930,29 @@ $keysList
 
   /// Sends a continuous audio file to Gemini via Firebase AI Logic to extract
   /// a goal, amount, and icon.
-  Future<GoalAudioParseResult?> parseGoalAudio(File audioFile) async {
+  Future<GoalAudioParseResult?> parseGoalAudio(
+    File audioFile, {
+    int? audioDurationSeconds,
+  }) async {
     if (!await audioFile.exists()) return null;
 
     final fileBytes = await audioFile.readAsBytes();
     final fileSizeBytes = fileBytes.length;
     final candidateModels = getCandidateModels();
     final goalSystemPrompt = buildGoalSystemPrompt();
+    final effectiveDurationSeconds =
+        audioDurationSeconds ?? _estimateDurationSeconds(audioFile.path, fileSizeBytes);
 
     lastAudioError = GeminiAudioErrorType.none;
     bool hadRateLimit = false;
+    String? answeredModel;
+    final totalStopwatch = Stopwatch()..start();
 
     if (kDebugMode) {
+      final pTimeout = attemptTimeoutForIndex(0, audioDurationSeconds: effectiveDurationSeconds).inSeconds;
+      final bTimeout = attemptTimeoutForIndex(1, audioDurationSeconds: effectiveDurationSeconds).inSeconds;
       debugPrint(
-        '[GEMINI_DIAGNOSTIC] Recording chain models: [${candidateModels.join(', ')}], timeouts: 15s / 10s',
+        '[GEMINI_DIAGNOSTIC] Recording chain models: [${candidateModels.join(', ')}], timeouts: ${pTimeout}s / ${bTimeout}s',
       );
     }
 
@@ -860,7 +961,10 @@ $keysList
 
     for (int mIndex = 0; mIndex < candidateModels.length; mIndex++) {
       final currentModel = candidateModels[mIndex];
-      final attemptTimeout = attemptTimeoutForIndex(mIndex);
+      final attemptTimeout = attemptTimeoutForIndex(
+        mIndex,
+        audioDurationSeconds: effectiveDurationSeconds,
+      );
       final stopwatch = Stopwatch()..start();
 
       try {
@@ -921,10 +1025,12 @@ $keysList
           fileSizeBytes: fileSizeBytes,
           rawResponse: rawText,
         );
+        answeredModel = currentModel;
         lastAudioError = GeminiAudioErrorType.none;
         break;
       } on _GeminiTransportException catch (e) {
         stopwatch.stop();
+        _logModelCallException(e);
         lastAudioError = e.errorType;
         if (e.errorType == GeminiAudioErrorType.rateLimited) {
           hadRateLimit = true;
@@ -932,36 +1038,40 @@ $keysList
         logGeminiFailure(e.failureTag, null);
         if (mIndex + 1 < candidateModels.length) continue;
         break;
-      } on SocketException {
+      } on SocketException catch (e) {
         stopwatch.stop();
+        _logModelCallException(e);
         logGeminiFailure('network', null);
         lastAudioError = GeminiAudioErrorType.network;
         if (mIndex + 1 < candidateModels.length) continue;
         break;
-      } on TimeoutException {
+      } on TimeoutException catch (e) {
         stopwatch.stop();
+        _logModelCallException(e);
         logGeminiFailure('timeout', null);
-        lastAudioError = GeminiAudioErrorType.network;
+        lastAudioError = GeminiAudioErrorType.timeout;
         if (mIndex + 1 < candidateModels.length) continue;
         break;
-      } on ClientException {
+      } on ClientException catch (e) {
         stopwatch.stop();
+        _logModelCallException(e);
         logGeminiFailure('network', null);
         lastAudioError = GeminiAudioErrorType.network;
         if (mIndex + 1 < candidateModels.length) continue;
         break;
       } on FirebaseAIException catch (e) {
         stopwatch.stop();
+        _logModelCallException(e);
         lastAudioError = _mapFirebaseAiException(
           e,
           onRateLimit: () => hadRateLimit = true,
         );
         if (mIndex + 1 < candidateModels.length) continue;
         break;
-      } catch (_) {
+      } catch (e) {
         stopwatch.stop();
-        logGeminiFailure('invalid JSON', null);
-        lastAudioError = GeminiAudioErrorType.unknown;
+        _logModelCallException(e);
+        lastAudioError = _classifyUnexpectedException(e);
         if (mIndex + 1 < candidateModels.length) continue;
         break;
       }
@@ -969,6 +1079,13 @@ $keysList
 
     if (result == null && hadRateLimit) {
       lastAudioError = GeminiAudioErrorType.rateLimited;
+    }
+
+    totalStopwatch.stop();
+    if (kDebugMode) {
+      debugPrint(
+        '[VOICE_MODEL] model=${answeredModel ?? 'none'} elapsedMs=${totalStopwatch.elapsedMilliseconds}',
+      );
     }
 
     return result;

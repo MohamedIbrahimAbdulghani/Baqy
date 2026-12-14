@@ -96,6 +96,7 @@ class FakeGeminiExpenseParser extends Fake implements GeminiExpenseParser {
     List<CategoryItem> categories = const [],
     List<({int id, String keyword, String categoryName, int categoryId})>
         userRules = const [],
+    int? audioDurationSeconds,
   }) async {
     parseAudioCallCount++;
     lastAudioFile = audioFile;

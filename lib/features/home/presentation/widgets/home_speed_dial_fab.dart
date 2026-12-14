@@ -3,6 +3,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/theme/app_theme.dart';
+import '../../../../l10n/app_localizations.dart';
 import '../../../expenses/presentation/providers/expense_providers.dart';
 import 'voice_recording_focused_overlay.dart';
 
@@ -68,6 +70,14 @@ class _HomeSpeedDialFabState extends ConsumerState<HomeSpeedDialFab>
     final isAnalyzing = ref.watch(voiceIsAnalyzingProvider);
     final pendingAudio = ref.watch(pendingVoiceAudioPathProvider);
     final isViewingPastMonth = ref.watch(isViewingPastMonthProvider);
+    final remainingAsync = ref.watch(voiceRemainingTodayProvider);
+    final remaining = remainingAsync.asData?.value;
+    final l10n = AppLocalizations.of(context);
+    final String? remainingHint = remaining == 2
+        ? (l10n?.voiceRemainingTwoHint ?? 'باقيلك ٢ تسجيل صوتي النهارده')
+        : (remaining == 1
+            ? (l10n?.voiceRemainingOneHint ?? 'باقيلك تسجيل صوتي واحد النهارده')
+            : null);
 
     if (isRecording || isAnalyzing) {
       return const SizedBox.shrink();
@@ -123,11 +133,13 @@ class _HomeSpeedDialFabState extends ConsumerState<HomeSpeedDialFab>
                   ),
                 ),
                 TextButton(
-                  onPressed: () {
-                    ref
-                        .read(voiceRecordingProvider.notifier)
-                        .processAudioFile(pendingAudio, context: context);
-                  },
+                  onPressed: isAnalyzing
+                      ? null
+                      : () {
+                          ref
+                              .read(voiceRecordingProvider.notifier)
+                              .processAudioFile(pendingAudio, context: context);
+                        },
                   style: TextButton.styleFrom(
                     padding: const EdgeInsets.symmetric(horizontal: 8),
                     minimumSize: const Size(40, 28),
@@ -168,6 +180,7 @@ class _HomeSpeedDialFabState extends ConsumerState<HomeSpeedDialFab>
               scale: _expandAnimation,
               child: Column(
                 mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
                   // Button 2 (Pencil - top)
                   Padding(
@@ -181,18 +194,55 @@ class _HomeSpeedDialFabState extends ConsumerState<HomeSpeedDialFab>
                     ),
                   ),
 
+                  // Remaining hint (only when <= 2)
+                  if (remainingHint != null)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8.0),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10.0,
+                          vertical: 5.0,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.card,
+                          borderRadius: BorderRadius.circular(12.0),
+                          border: Border.all(
+                            color: Colors.amber.shade600.withValues(alpha: 0.6),
+                          ),
+                          boxShadow: const [
+                            BoxShadow(
+                              color: Color(0x18000000),
+                              blurRadius: 6.0,
+                              offset: Offset(0, 2),
+                            ),
+                          ],
+                        ),
+                        child: Text(
+                          remainingHint,
+                          style: TextStyle(
+                            fontFamily: AppTheme.fontFamily,
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.text,
+                          ),
+                        ),
+                      ),
+                    ),
+
                   // Button 1 (Mic - middle)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 12.0),
                     child: _ActionCircleButton(
                       icon: Icons.mic_none_rounded,
-                      onTap: () {
-                        HapticFeedback.lightImpact();
-                        _close();
-                        ref
-                            .read(voiceRecordingProvider.notifier)
-                            .startRecording(context: context);
-                      },
+                      onTap: isAnalyzing
+                          ? null
+                          : () {
+                              HapticFeedback.lightImpact();
+                              _close();
+                              ref
+                                  .read(voiceRecordingProvider.notifier)
+                                  .startRecording(context: context);
+                            },
                     ),
                   ),
                 ],
@@ -250,17 +300,20 @@ class _ActionCircleButton extends StatelessWidget {
   });
 
   final IconData icon;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
+    final enabled = onTap != null;
     return Container(
       width: 48.0,
       height: 48.0,
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         shape: BoxShape.circle,
-        color: AppColors.mainGreen,
-        boxShadow: [
+        color: enabled
+            ? AppColors.mainGreen
+            : AppColors.mainGreen.withValues(alpha: 0.45),
+        boxShadow: const [
           BoxShadow(
             color: Color(0x28000000),
             blurRadius: 8.0,

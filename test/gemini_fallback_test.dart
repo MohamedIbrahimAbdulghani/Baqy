@@ -129,9 +129,7 @@ void main() {
         }) async {
           requestedModels.add(model);
 
-          if (model.contains('gemini-3.6-flash')) {
-            throw QuotaExceeded('Rate limited');
-          } else if (model.contains('gemini-3.5-flash-lite')) {
+          if (model.contains('gemini-3.5-flash-lite')) {
             return jsonEncode({
               'transcript': 'فطار ب 50 جنيه',
               'operations': [
@@ -146,6 +144,8 @@ void main() {
                 },
               ],
             });
+          } else if (model.contains('gemini-3.6-flash')) {
+            throw QuotaExceeded('Rate limited');
           }
           throw ServerException('Not found');
         });
@@ -187,7 +187,7 @@ void main() {
             includeThinking: includeThinking,
           ));
 
-          if (model.contains('gemini-3.6-flash')) {
+          if (model == 'gemini-3.6-flash') {
             throw ServerException('Unavailable');
           }
 
@@ -235,7 +235,7 @@ void main() {
         }) async {
           requestedModels.add(model);
 
-          if (model.contains('gemini-3.6-flash')) {
+          if (model == 'gemini-3.6-flash') {
             return '{"transcript":"فطار ب 50","operations":[{"amount_egp":50';
           }
 
@@ -593,7 +593,7 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.byType(VoiceExpenseReviewSheet), findsNothing);
-        expect(find.text('تعذر الاتصال، حاول تاني'), findsOneWidget);
+        expect(find.text('الخدمة مشغولة دلوقتي. جرّب بعد شوية، أو سجّل يدوي.'), findsOneWidget);
         expect(find.text('إعادة المحاولة'), findsOneWidget);
         expect(find.text('إلغاء'), findsOneWidget);
 
@@ -601,7 +601,7 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.byType(VoiceExpenseReviewSheet), findsNothing);
-        expect(find.text('تعذر الاتصال، حاول تاني'), findsNothing);
+        expect(find.text('الخدمة مشغولة دلوقتي. جرّب بعد شوية، أو سجّل يدوي.'), findsNothing);
       },
     );
 
@@ -682,7 +682,7 @@ void main() {
         });
         await tester.pumpAndSettle();
 
-        expect(find.text('تعذر الاتصال، حاول تاني'), findsOneWidget);
+        expect(find.text('الخدمة مشغولة دلوقتي. جرّب بعد شوية، أو سجّل يدوي.'), findsOneWidget);
         expect(find.byType(VoiceExpenseReviewSheet), findsNothing);
 
         await tester.tap(find.text('إعادة المحاولة'));
@@ -692,7 +692,7 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.byType(VoiceExpenseReviewSheet), findsOneWidget);
-        expect(find.text('تعذر الاتصال، حاول تاني'), findsNothing);
+        expect(find.text('الخدمة مشغولة دلوقتي. جرّب بعد شوية، أو سجّل يدوي.'), findsNothing);
 
         Navigator.of(
           tester.element(find.byType(VoiceExpenseReviewSheet)),
@@ -1283,7 +1283,7 @@ void main() {
     );
   });
 
-  group('Goal Audio Parity Tests (15s/10s, thinking retry, backup failover)', () {
+  group('Goal Audio Parity Tests (25s/20s, thinking retry, backup failover)', () {
     late Directory tempDir;
     late File audioFile;
 
@@ -1363,7 +1363,7 @@ void main() {
         }) async {
           requestedModels.add(model);
 
-          if (model.contains('gemini-3.6-flash')) {
+          if (model == 'gemini-3.6-flash') {
             return '{"transcript":"عايز';
           }
 
@@ -1388,15 +1388,15 @@ void main() {
     );
 
     test(
-      '17. parseGoalAudio uses 15s primary / 10s backup timeouts and fails over on TimeoutException',
+      '17. parseGoalAudio uses 25s primary / 20s backup timeouts and fails over on TimeoutException',
       () async {
         expect(
           GeminiExpenseParser.attemptTimeoutForIndex(0),
-          const Duration(seconds: 15),
+          const Duration(seconds: 25),
         );
         expect(
           GeminiExpenseParser.attemptTimeoutForIndex(1),
-          const Duration(seconds: 10),
+          const Duration(seconds: 20),
         );
 
         final requestedModels = <({String model, Duration timeout})>[];
@@ -1410,8 +1410,8 @@ void main() {
           required includeThinking,
         }) async {
           requestedModels.add((model: model, timeout: timeout));
-          if (model.contains('gemini-3.6-flash')) {
-            throw TimeoutException('Simulated 15s primary timeout');
+          if (model == 'gemini-3.6-flash') {
+            throw TimeoutException('Simulated 25s primary timeout');
           }
           return jsonEncode({
             'transcript': 'سفر ب 15000',
@@ -1429,9 +1429,9 @@ void main() {
         expect(result.targetAmountEgp, 15000);
         expect(requestedModels.length, 2);
         expect(requestedModels[0].model, 'gemini-3.6-flash');
-        expect(requestedModels[0].timeout, const Duration(seconds: 15));
+        expect(requestedModels[0].timeout, const Duration(seconds: 25));
         expect(requestedModels[1].model, 'gemini-3.5-flash-lite');
-        expect(requestedModels[1].timeout, const Duration(seconds: 10));
+        expect(requestedModels[1].timeout, const Duration(seconds: 20));
       },
     );
   });

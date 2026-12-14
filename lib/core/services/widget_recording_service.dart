@@ -54,4 +54,22 @@ class WidgetRecordingService {
       return false;
     }
   }
+
+  /// Syncs the active account's daily voice usage to native widget preferences.
+  static Future<void> syncVoiceDailyLimit({
+    required String cairoDate,
+    required int count,
+    required int limit,
+  }) async {
+    if (kIsWeb || !Platform.isAndroid) return;
+    try {
+      await _channel
+          .invokeMethod<void>('syncVoiceDailyLimit', {
+            'cairoDate': cairoDate,
+            'count': count,
+            'limit': limit,
+          })
+          .timeout(const Duration(seconds: 1));
+    } catch (_) {}
+  }
 }

@@ -1159,4 +1159,30 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get gamaeyaPayoutReceivedTurnLockedNote =>
       'القبض اتسجّل كدخل فعلي، فمينفعش تغيّر دوره.';
+
+  @override
+  String get voiceServiceBusyError =>
+      'الخدمة مشغولة دلوقتي. جرّب بعد شوية، أو سجّل يدوي.';
+
+  @override
+  String get voiceRemainingFifteenSeconds => 'باقي ١٥ ثانية';
+
+  @override
+  String get voiceStoppedAtTwoMinutes => 'وقفنا التسجيل عند دقيقتين';
+
+  @override
+  String get voiceDailyLimitReached =>
+      'خلّصت تسجيلاتك الصوتية النهارده 🎙️ تقدر تسجّل يدوي دلوقتي، والصوت بيرجع بكره.';
+
+  @override
+  String get voiceAddManuallyButton => 'سجّل يدوي';
+
+  @override
+  String get voiceOkButton => 'موافق';
+
+  @override
+  String get voiceRemainingTwoHint => 'باقيلك ٢ تسجيل صوتي النهارده';
+
+  @override
+  String get voiceRemainingOneHint => 'باقيلك تسجيل صوتي واحد النهارده';
 }

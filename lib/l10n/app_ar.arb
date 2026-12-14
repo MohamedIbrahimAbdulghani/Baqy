@@ -706,5 +706,13 @@
     }
   },
   "gamaeyaPaidFieldsLockedNote": "اتقفلوا بعد ما دفعت أول قسط علشان حساباتك ماتتلخبطش.",
-  "gamaeyaPayoutReceivedTurnLockedNote": "القبض اتسجّل كدخل فعلي، فمينفعش تغيّر دوره."
+  "gamaeyaPayoutReceivedTurnLockedNote": "القبض اتسجّل كدخل فعلي، فمينفعش تغيّر دوره.",
+  "voiceServiceBusyError": "الخدمة مشغولة دلوقتي. جرّب بعد شوية، أو سجّل يدوي.",
+  "voiceRemainingFifteenSeconds": "باقي ١٥ ثانية",
+  "voiceStoppedAtTwoMinutes": "وقفنا التسجيل عند دقيقتين",
+  "voiceDailyLimitReached": "خلّصت تسجيلاتك الصوتية النهارده 🎙️ تقدر تسجّل يدوي دلوقتي، والصوت بيرجع بكره.",
+  "voiceAddManuallyButton": "سجّل يدوي",
+  "voiceOkButton": "موافق",
+  "voiceRemainingTwoHint": "باقيلك ٢ تسجيل صوتي النهارده",
+  "voiceRemainingOneHint": "باقيلك تسجيل صوتي واحد النهارده"
 }

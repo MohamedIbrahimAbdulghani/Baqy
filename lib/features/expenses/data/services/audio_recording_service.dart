@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:record/record.dart';
+import '../../../../core/constants/voice_limits.dart';
 
 abstract class AudioRecordingService {
   Future<bool> hasPermission();
@@ -27,8 +28,16 @@ class RecordAudioRecordingService implements AudioRecordingService {
   final StreamController<double> _amplitudeController =
       StreamController<double>.broadcast();
 
-  RecordAudioRecordingService({AudioRecorder? recorder})
-      : _recorder = recorder ?? AudioRecorder();
+  final Duration _warningDuration;
+  final Duration _maxDuration;
+
+  RecordAudioRecordingService({
+    AudioRecorder? recorder,
+    Duration warningDuration = const Duration(seconds: voiceWarningSeconds),
+    Duration maxDuration = const Duration(seconds: voiceMaxSeconds),
+  })  : _recorder = recorder ?? AudioRecorder(),
+        _warningDuration = warningDuration,
+        _maxDuration = maxDuration;
 
   @override
   bool get isRecording => _isRecording;
@@ -99,23 +108,23 @@ class RecordAudioRecordingService implements AudioRecordingService {
         } catch (_) {}
       });
 
-      // 55-second safety warning callback
+      // Safety warning callback at 105 seconds
       _warningTimer?.cancel();
-      _warningTimer = Timer(const Duration(seconds: 55), () {
+      _warningTimer = Timer(_warningDuration, () {
         if (_isRecording && onSafetyWarning != null) {
           if (kDebugMode) {
-            debugPrint('[AUDIO_DEBUG] 55 seconds reached: Safety warning triggered');
+            debugPrint('[AUDIO_DEBUG] Warning threshold reached: Safety warning triggered');
           }
           onSafetyWarning();
         }
       });
 
-      // 60-second strict safety limit
+      // Strict safety limit at 120 seconds
       _maxDurationTimer?.cancel();
-      _maxDurationTimer = Timer(const Duration(seconds: 60), () async {
+      _maxDurationTimer = Timer(_maxDuration, () async {
         if (_isRecording) {
           if (kDebugMode) {
-            debugPrint('[AUDIO_DEBUG] 60 seconds limit reached: Stopping recording safely');
+            debugPrint('[AUDIO_DEBUG] Max duration reached: Stopping recording safely');
           }
           final path = await stopRecording();
           if (path != null && onMaxDurationReached != null) {

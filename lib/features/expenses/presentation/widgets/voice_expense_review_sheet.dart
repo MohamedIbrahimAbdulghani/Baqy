@@ -638,8 +638,11 @@ class _VoiceExpenseReviewSheetState
                       final item = _items[index];
 
                       return Dismissible(
-                        key: ValueKey('review_item_${item.hashCode}_$index'),
-                        direction: DismissDirection.endToStart,
+                        key: ObjectKey(item),
+                        direction: _items.length > 1
+                            ? DismissDirection.endToStart
+                            : DismissDirection.none,
+                        confirmDismiss: (_) async => _items.length > 1,
                         background: Container(
                           alignment: Alignment.centerLeft,
                           padding: const EdgeInsets.only(left: 20),

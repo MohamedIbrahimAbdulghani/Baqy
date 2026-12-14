@@ -5,11 +5,16 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/constants/voice_limits.dart';
 import '../../../../core/database/app_database.dart';
 import '../../../../core/services/notification_service.dart';
+import '../../../../core/services/voice_daily_limit_service.dart';
+import '../../../../core/services/widget_recording_service.dart';
+import '../../../auth/presentation/providers/auth_providers.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/arabic_date_helper.dart';
 import '../../../../core/utils/cairo_time_helper.dart';
@@ -62,8 +67,6 @@ import '../../domain/usecases/save_user_rule_usecase.dart';
 import '../../domain/usecases/set_month_budget_usecase.dart';
 import '../../domain/usecases/update_category_usecase.dart';
 import '../../domain/usecases/update_transaction_usecase.dart';
-
-import '../../../auth/presentation/providers/auth_providers.dart';
 
 final appDatabaseProvider = Provider<AppDatabase>((ref) {
   final activeDb = ref.watch(activeDatabaseProvider);
@@ -613,6 +616,28 @@ final pendingVoiceAudioPathProvider =
       PendingVoiceAudioPathNotifier.new,
     );
 
+final voiceDailyLimitServiceProvider = Provider<VoiceDailyLimitService>((ref) {
+  return VoiceDailyLimitService(
+    onSyncWidget: ({required cairoDate, required int count}) {
+      return WidgetRecordingService.syncVoiceDailyLimit(
+        cairoDate: cairoDate,
+        count: count,
+        limit: dailyVoiceLimit,
+      );
+    },
+  );
+});
+
+final voiceRemainingTodayProvider = FutureProvider<int>((ref) async {
+  String uid = 'local_default';
+  try {
+    uid = ref.watch(activeUserIdProvider) ?? 'local_default';
+  } catch (_) {}
+  final service = ref.watch(voiceDailyLimitServiceProvider);
+  await service.syncToWidget(uid);
+  return service.getRemainingToday(uid);
+});
+
 /// Handles local persistence of pending unsaved voice recording path
 class PendingRecordingStorage {
   static Future<File> _getFile() async {
@@ -727,14 +752,87 @@ class VoiceRecordingNotifier extends Notifier<bool> {
     } catch (_) {}
   }
 
+  String get _currentLimitUid {
+    try {
+      return ref.read(activeUserIdProvider) ?? 'local_default';
+    } catch (_) {
+      return 'local_default';
+    }
+  }
+
+  Future<void> _recordDailyLimitUse() async {
+    await ref.read(voiceDailyLimitServiceProvider).incrementUsedToday(_currentLimitUid);
+    ref.invalidate(voiceRemainingTodayProvider);
+  }
+
+  Future<void> _showDailyLimitDialog(BuildContext context) async {
+    final l10n = AppLocalizations.of(context);
+    final message = l10n?.voiceDailyLimitReached ??
+        'خلّصت تسجيلاتك الصوتية النهارده 🎙️ تقدر تسجّل يدوي دلوقتي، والصوت بيرجع بكره.';
+    final addManuallyLabel = l10n?.voiceAddManuallyButton ?? 'سجّل يدوي';
+    final okLabel = l10n?.voiceOkButton ?? 'موافق';
+
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: true,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+        ),
+        backgroundColor: AppColors.card,
+        content: Text(
+          message,
+          style: const TextStyle(
+            fontFamily: AppTheme.fontFamily,
+            fontSize: 15,
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: Text(
+              okLabel,
+              style: const TextStyle(fontFamily: AppTheme.fontFamily),
+            ),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              Navigator.of(ctx).pop();
+              GoRouter.maybeOf(context)?.push('/add-expense');
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.mainGreen,
+              foregroundColor: Colors.white,
+            ),
+            child: Text(
+              addManuallyLabel,
+              style: const TextStyle(
+                fontFamily: AppTheme.fontFamily,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Future<void> startRecording({
     required BuildContext context,
     VoiceRecordingMode mode = VoiceRecordingMode.expense,
     bool isFromShortcut = false,
   }) async {
-    if (state) return;
+    if (state || ref.read(voiceIsAnalyzingProvider)) return;
     final service = _audioService;
     if (service == null) return;
+
+    final limitService = ref.read(voiceDailyLimitServiceProvider);
+    if (await limitService.isAtLimit(_currentLimitUid)) {
+      if (context.mounted) {
+        await _showDailyLimitDialog(context);
+      }
+      return;
+    }
 
     _mode = mode;
     _isFromShortcut = isFromShortcut;
@@ -802,12 +900,13 @@ class VoiceRecordingNotifier extends Notifier<bool> {
         if (ctx != null && ctx.mounted) {
           _showVoiceFeedbackSnackBar(
             context: ctx,
-            message: 'تنبيه: أوشك التسجيل على بلوغ الحد الأقصى (15 دقيقة)',
+            message: AppLocalizations.of(ctx)?.voiceRemainingFifteenSeconds ??
+                'باقي ١٥ ثانية',
           );
         }
       },
       onMaxDurationReached: (filePath) {
-        stopRecording(context: _currentContext);
+        stopRecording(context: _currentContext, hitMaxDuration: true);
       },
     );
 
@@ -896,8 +995,12 @@ class VoiceRecordingNotifier extends Notifier<bool> {
     }
   }
 
-  Future<void> stopRecording({BuildContext? context}) async {
+  Future<void> stopRecording({
+    BuildContext? context,
+    bool hitMaxDuration = false,
+  }) async {
     if (!state) return;
+    final recordedSeconds = ref.read(voiceRecordingDurationProvider);
     VoiceTimingTracker.reset();
     VoiceTimingTracker.logRaw('REC_STOP: 0ms');
     final fromShortcut = _isFromShortcut;
@@ -950,6 +1053,13 @@ class VoiceRecordingNotifier extends Notifier<bool> {
     _currentPartialText = '';
 
     if (_mode == VoiceRecordingMode.goal) {
+      if (hitMaxDuration && activeContext != null && activeContext.mounted) {
+        _showVoiceFeedbackSnackBar(
+          context: activeContext,
+          message: AppLocalizations.of(activeContext)?.voiceStoppedAtTwoMinutes ??
+              'وقفنا التسجيل عند دقيقتين',
+        );
+      }
       await _processGoalVoice(
         savedPath: savedPath,
         fallbackSpeechText: capturedSpeech,
@@ -959,6 +1069,7 @@ class VoiceRecordingNotifier extends Notifier<bool> {
         messenger: messenger,
         totalSw: totalSw,
         stopToRecognizeMs: stopToRecognizeMs,
+        audioDurationSeconds: recordedSeconds,
       );
       return;
     }
@@ -992,7 +1103,10 @@ class VoiceRecordingNotifier extends Notifier<bool> {
     if (activeContext != null && activeContext.mounted) {
       _showVoiceFeedbackSnackBar(
         context: activeContext,
-        message: 'تم التسجيل ✓',
+        message: hitMaxDuration
+            ? (AppLocalizations.of(activeContext)?.voiceStoppedAtTwoMinutes ??
+                'وقفنا التسجيل عند دقيقتين')
+            : 'تم التسجيل ✓',
       );
     }
 
@@ -1006,6 +1120,7 @@ class VoiceRecordingNotifier extends Notifier<bool> {
       totalSw: totalSw,
       stopToRecognizeMs: stopToRecognizeMs,
       isFromShortcut: fromShortcut,
+      audioDurationSeconds: recordedSeconds,
     );
   }
 
@@ -1016,6 +1131,7 @@ class VoiceRecordingNotifier extends Notifier<bool> {
     ScaffoldMessengerState? messenger,
     Stopwatch? totalSw,
     int stopToRecognizeMs = 0,
+    int? audioDurationSeconds,
   }) async {
     final activeContext = context ?? _currentContext;
     final activeMessenger =
@@ -1023,6 +1139,15 @@ class VoiceRecordingNotifier extends Notifier<bool> {
         (activeContext != null && activeContext.mounted
             ? ScaffoldMessenger.maybeOf(activeContext)
             : null);
+
+    final limitService = ref.read(voiceDailyLimitServiceProvider);
+    if (await limitService.isAtLimit(_currentLimitUid)) {
+      if (activeContext != null && activeContext.mounted) {
+        await _showDailyLimitDialog(activeContext);
+      }
+      return;
+    }
+
     ref.read(voiceIsAnalyzingProvider.notifier).setVal(true);
 
     ParsedGoalResult? goalResult;
@@ -1038,7 +1163,10 @@ class VoiceRecordingNotifier extends Notifier<bool> {
       if (await file.exists() && await file.length() >= 100) {
         final parser = ref.read(geminiExpenseParserProvider);
         try {
-          final result = await parser.parseGoalAudio(file);
+          final result = await parser.parseGoalAudio(
+            file,
+            audioDurationSeconds: audioDurationSeconds,
+          );
           geminiRequestMs = geminiSw.elapsedMilliseconds;
           if (result != null && result.targetAmountEgp > 0) {
             goalResult = ParsedGoalResult(
@@ -1094,6 +1222,7 @@ class VoiceRecordingNotifier extends Notifier<bool> {
             targetAmount: goalResult.targetAmount * 100,
             icon: goalResult.icon,
           );
+      await _recordDailyLimitUse();
     } catch (_) {}
     final parseAndSaveMs = saveSw.elapsedMilliseconds;
     final totalMs =
@@ -1115,8 +1244,32 @@ class VoiceRecordingNotifier extends Notifier<bool> {
     int stopToRecognizeMs = 0,
     bool isFromShortcut = false,
     bool showAnalyzingOverlay = true,
+    int? audioDurationSeconds,
   }) async {
+    if (ref.read(voiceIsAnalyzingProvider)) return;
     final activeContext = context ?? _currentContext;
+
+    final limitService = ref.read(voiceDailyLimitServiceProvider);
+    if (await limitService.isAtLimit(_currentLimitUid)) {
+      if (activeContext != null && activeContext.mounted && showAnalyzingOverlay) {
+        await _showDailyLimitDialog(activeContext);
+      } else {
+        final msg = (activeContext != null && activeContext.mounted)
+            ? (AppLocalizations.of(activeContext)?.voiceDailyLimitReached ??
+                'خلّصت تسجيلاتك الصوتية النهارده 🎙️ تقدر تسجّل يدوي دلوقتي، والصوت بيرجع بكره.')
+            : 'خلّصت تسجيلاتك الصوتية النهارده 🎙️ تقدر تسجّل يدوي دلوقتي، والصوت بيرجع بكره.';
+        if (activeContext != null && activeContext.mounted) {
+          _showVoiceFeedbackSnackBar(context: activeContext, message: msg);
+        }
+        try {
+          await NotificationService.instance.showExpenseNotSavedNotification(
+            title: 'باقي',
+            body: msg,
+          );
+        } catch (_) {}
+      }
+      return;
+    }
 
     // Show analyzing state only if requested (e.g. not for background widget processing)
     if (showAnalyzingOverlay) {
@@ -1138,6 +1291,7 @@ class VoiceRecordingNotifier extends Notifier<bool> {
         File(audioPath),
         categories: categories,
         userRules: userRules,
+        audioDurationSeconds: audioDurationSeconds,
       );
       geminiRequestMs = geminiSw.elapsedMilliseconds;
     } catch (e) {
@@ -1173,7 +1327,14 @@ class VoiceRecordingNotifier extends Notifier<bool> {
     if (result == null || result.operations.isEmpty) {
       // Failed, timed out, or zero operations: show retry dialog, never open an empty sheet
       if (activeContext != null && activeContext.mounted) {
-        final shouldRetry = await _showVoiceRetryDialog(activeContext);
+        var errorType = GeminiAudioErrorType.network;
+        try {
+          errorType = parser.lastAudioError;
+        } catch (_) {}
+        final shouldRetry = await _showVoiceRetryDialog(
+          activeContext,
+          errorType: errorType,
+        );
         if (shouldRetry && activeContext.mounted) {
           await processAudioFile(
             audioPath,
@@ -1181,17 +1342,23 @@ class VoiceRecordingNotifier extends Notifier<bool> {
             context: activeContext,
             isFromShortcut: isFromShortcut,
             showAnalyzingOverlay: showAnalyzingOverlay,
+            audioDurationSeconds: audioDurationSeconds,
           );
         }
       }
       return;
     }
 
+    // Normalize paid subscriptions into normal expenses before splitting supported vs unsupported.
+    final normalizedOps = result.operations
+        .map(ProcessVoiceOperationsUseCase.normalizePaidSubscription)
+        .toList();
+
     // Separate supported vs unsupported operations per restricted voice rules.
     final unsupportedOps =
-        result.operations.where((op) => !op.effectiveKind.isSupported).toList();
+        normalizedOps.where((op) => !op.effectiveKind.isSupported).toList();
     final supportedOps =
-        result.operations.where((op) => op.effectiveKind.isSupported).toList();
+        normalizedOps.where((op) => op.effectiveKind.isSupported).toList();
 
     final unsupportedMessages = <String>[];
     for (final op in unsupportedOps) {
@@ -1300,6 +1467,7 @@ class VoiceRecordingNotifier extends Notifier<bool> {
       }
 
       if (saveResult.savedOperations.isNotEmpty) {
+        await _recordDailyLimitUse();
         String notifBody;
         if (saveResult.savedOperations.length == 1) {
           final exp = saveResult.savedOperations.first;
@@ -1350,6 +1518,9 @@ class VoiceRecordingNotifier extends Notifier<bool> {
             : null,
       );
       await _deleteAudioAfterSuccess(audioPath);
+      if (saveResult.savedOperations.isNotEmpty) {
+        await _recordDailyLimitUse();
+      }
 
       if (saveResult.messages.isNotEmpty) {
         final msg = saveResult.messages.join('\n');
@@ -1366,6 +1537,8 @@ class VoiceRecordingNotifier extends Notifier<bool> {
       }
     } else if (activeContext != null && activeContext.mounted) {
       // Any operation needing review or normal microphone flow: ALWAYS show review sheet
+      await _recordDailyLimitUse();
+      if (!activeContext.mounted) return;
       await VoiceExpenseReviewSheet.show(
         context: activeContext,
         initialExpenses: supportedOps,
@@ -1393,6 +1566,9 @@ class VoiceRecordingNotifier extends Notifier<bool> {
             }
           }
           await _deleteAudioAfterSuccess(audioPath);
+      if (saveResult.savedOperations.isNotEmpty) {
+        await _recordDailyLimitUse();
+      }
           if (saveResult.messages.isNotEmpty && activeContext.mounted) {
             _showVoiceFeedbackSnackBar(
               context: activeContext,
@@ -1439,9 +1615,19 @@ class VoiceRecordingNotifier extends Notifier<bool> {
     ref.read(pendingVoiceAudioPathProvider.notifier).setVal(null);
   }
 
-  Future<bool> _showVoiceRetryDialog(BuildContext context) async {
+  Future<bool> _showVoiceRetryDialog(
+    BuildContext context, {
+    GeminiAudioErrorType errorType = GeminiAudioErrorType.network,
+  }) async {
     final l10n = AppLocalizations.of(context);
-    final message = l10n?.voiceConnectionError ?? 'تعذر الاتصال، حاول تاني';
+    final isBusy = errorType == GeminiAudioErrorType.rateLimited ||
+        errorType == GeminiAudioErrorType.serverError ||
+        errorType == GeminiAudioErrorType.timeout ||
+        errorType == GeminiAudioErrorType.badRequest;
+    final message = isBusy
+        ? (l10n?.voiceServiceBusyError ??
+            'الخدمة مشغولة دلوقتي. جرّب بعد شوية، أو سجّل يدوي.')
+        : (l10n?.voiceConnectionError ?? 'تعذر الاتصال، حاول تاني');
     final retryLabel = l10n?.retry ?? 'إعادة المحاولة';
     final cancelLabel = l10n?.cancel ?? 'إلغاء';
 

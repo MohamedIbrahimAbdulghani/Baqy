@@ -706,5 +706,13 @@
     }
   },
   "gamaeyaPaidFieldsLockedNote": "Locked after your first paid installment so your balances stay accurate.",
-  "gamaeyaPayoutReceivedTurnLockedNote": "Payout was already recorded as income, so its turn cannot be changed."
+  "gamaeyaPayoutReceivedTurnLockedNote": "Payout was already recorded as income, so its turn cannot be changed.",
+  "voiceServiceBusyError": "The service is busy right now. Try again shortly, or add manually.",
+  "voiceRemainingFifteenSeconds": "15 seconds remaining",
+  "voiceStoppedAtTwoMinutes": "Recording stopped at 2 minutes",
+  "voiceDailyLimitReached": "You've used all your voice recordings for today 🎙️ You can add expenses manually now, and voice returns tomorrow.",
+  "voiceAddManuallyButton": "Add Manually",
+  "voiceOkButton": "OK",
+  "voiceRemainingTwoHint": "2 voice recordings left today",
+  "voiceRemainingOneHint": "1 voice recording left today"
 }

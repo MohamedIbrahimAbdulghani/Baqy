@@ -2131,6 +2131,54 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'القبض اتسجّل كدخل فعلي، فمينفعش تغيّر دوره.'**
   String get gamaeyaPayoutReceivedTurnLockedNote;
+
+  /// No description provided for @voiceServiceBusyError.
+  ///
+  /// In ar, this message translates to:
+  /// **'الخدمة مشغولة دلوقتي. جرّب بعد شوية، أو سجّل يدوي.'**
+  String get voiceServiceBusyError;
+
+  /// No description provided for @voiceRemainingFifteenSeconds.
+  ///
+  /// In ar, this message translates to:
+  /// **'باقي ١٥ ثانية'**
+  String get voiceRemainingFifteenSeconds;
+
+  /// No description provided for @voiceStoppedAtTwoMinutes.
+  ///
+  /// In ar, this message translates to:
+  /// **'وقفنا التسجيل عند دقيقتين'**
+  String get voiceStoppedAtTwoMinutes;
+
+  /// No description provided for @voiceDailyLimitReached.
+  ///
+  /// In ar, this message translates to:
+  /// **'خلّصت تسجيلاتك الصوتية النهارده 🎙️ تقدر تسجّل يدوي دلوقتي، والصوت بيرجع بكره.'**
+  String get voiceDailyLimitReached;
+
+  /// No description provided for @voiceAddManuallyButton.
+  ///
+  /// In ar, this message translates to:
+  /// **'سجّل يدوي'**
+  String get voiceAddManuallyButton;
+
+  /// No description provided for @voiceOkButton.
+  ///
+  /// In ar, this message translates to:
+  /// **'موافق'**
+  String get voiceOkButton;
+
+  /// No description provided for @voiceRemainingTwoHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'باقيلك ٢ تسجيل صوتي النهارده'**
+  String get voiceRemainingTwoHint;
+
+  /// No description provided for @voiceRemainingOneHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'باقيلك تسجيل صوتي واحد النهارده'**
+  String get voiceRemainingOneHint;
 }
 
 class _AppLocalizationsDelegate

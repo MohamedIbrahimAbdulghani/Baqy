@@ -42,7 +42,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 350));
 
       expect(find.text('تسجيل المصاريف بالصوت'), findsOneWidget);
-      expect(find.text('00:00'), findsOneWidget);
+      expect(find.text('٠٠:٠٠'), findsOneWidget);
       expect(find.text('إلغاء'), findsOneWidget);
       expect(find.text('تم، احسبها'), findsOneWidget);
       expect(find.byIcon(Icons.close_rounded), findsWidgets);

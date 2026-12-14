@@ -930,6 +930,7 @@ class _ConfigurableFailingGeminiParser extends GeminiExpenseParser {
     List<CategoryItem> categories = const [],
     List<({int id, String keyword, String categoryName, int categoryId})>
         userRules = const [],
+    int? audioDurationSeconds,
   }) async {
     lastAudioError = errorType;
     return null;
