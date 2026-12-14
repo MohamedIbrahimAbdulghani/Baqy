@@ -73,6 +73,12 @@ class _HomeSpeedDialFabState extends ConsumerState<HomeSpeedDialFab>
     final remainingAsync = ref.watch(voiceRemainingTodayProvider);
     final remaining = remainingAsync.asData?.value;
     final l10n = AppLocalizations.of(context);
+    final isDark =
+        Theme.of(context).brightness == Brightness.dark || AppColors.isDark;
+    final hintBackgroundColor =
+        isDark ? AppColors.darkLightGreen : AppColors.lightLightGreen;
+    final hintTextColor =
+        isDark ? AppColors.darkDarkGreen : AppColors.lightDarkGreen;
     final String? remainingHint = remaining == 2
         ? (l10n?.voiceRemainingTwoHint ?? 'باقيلك ٢ تسجيل صوتي النهارده')
         : (remaining == 1
@@ -196,34 +202,31 @@ class _HomeSpeedDialFabState extends ConsumerState<HomeSpeedDialFab>
 
                   // Remaining hint (only when <= 2)
                   if (remainingHint != null)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 8.0),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10.0,
-                          vertical: 5.0,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppColors.card,
-                          borderRadius: BorderRadius.circular(12.0),
-                          border: Border.all(
-                            color: Colors.amber.shade600.withValues(alpha: 0.6),
-                          ),
-                          boxShadow: const [
-                            BoxShadow(
-                              color: Color(0x18000000),
-                              blurRadius: 6.0,
-                              offset: Offset(0, 2),
+                    IgnorePointer(
+                      child: Padding(
+                        padding: const EdgeInsets.only(bottom: 10.0),
+                        child: Directionality(
+                          textDirection: TextDirection.rtl,
+                          child: Container(
+                            constraints: const BoxConstraints(maxWidth: 280.0),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12.0,
+                              vertical: 6.0,
                             ),
-                          ],
-                        ),
-                        child: Text(
-                          remainingHint,
-                          style: TextStyle(
-                            fontFamily: AppTheme.fontFamily,
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w600,
-                            color: AppColors.text,
+                            decoration: BoxDecoration(
+                              color: hintBackgroundColor,
+                              borderRadius: BorderRadius.circular(16.0),
+                            ),
+                            child: Text(
+                              remainingHint,
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontFamily: AppTheme.fontFamily,
+                                fontSize: 14.0,
+                                fontWeight: FontWeight.w600,
+                                color: hintTextColor,
+                              ),
+                            ),
                           ),
                         ),
                       ),

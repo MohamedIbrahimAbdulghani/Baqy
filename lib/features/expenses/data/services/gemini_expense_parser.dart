@@ -167,10 +167,10 @@ class GeminiExpenseParser {
   static bool _modelsVerified = false;
 
   /// Default model name for audio processing.
-  static const String modelName = 'gemini-3.6-flash';
+  static const String modelName = 'gemini-3.5-flash-lite';
 
   /// Backup model name for audio processing fallback.
-  static const String backupModelName = 'gemini-3.5-flash-lite';
+  static const String backupModelName = 'gemini-3.6-flash';
 
   /// Timeout configuration (normal vs >45s audio).
   static const Duration primaryTimeout = Duration(seconds: 25);

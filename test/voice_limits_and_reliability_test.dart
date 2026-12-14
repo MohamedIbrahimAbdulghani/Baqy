@@ -234,9 +234,9 @@ void main() {
   }
 
   group('Part 1 & 2: Models, Timeouts, Failover & Error Messages', () {
-    test('1. Model order is gemini-3.6-flash -> gemini-3.5-flash-lite with 25s/20s and 40s/30s for >45s audio', () async {
-      expect(GeminiExpenseParser.modelName, 'gemini-3.6-flash');
-      expect(GeminiExpenseParser.backupModelName, 'gemini-3.5-flash-lite');
+    test('1. Model order is gemini-3.5-flash-lite -> gemini-3.6-flash with 25s/20s and 40s/30s for >45s audio', () async {
+      expect(GeminiExpenseParser.modelName, 'gemini-3.5-flash-lite');
+      expect(GeminiExpenseParser.backupModelName, 'gemini-3.6-flash');
       expect(GeminiExpenseParser.attemptTimeoutForIndex(0), const Duration(seconds: 25));
       expect(GeminiExpenseParser.attemptTimeoutForIndex(1), const Duration(seconds: 20));
       expect(
@@ -258,7 +258,7 @@ void main() {
         required timeout,
         required includeThinking,
       }) async {
-        if (model == 'gemini-3.6-flash') {
+        if (model == 'gemini-3.5-flash-lite') {
           throw QuotaExceeded('429');
         }
         return jsonEncode({
@@ -282,9 +282,9 @@ void main() {
 
       expect(result, isNotNull);
       expect(transport.calls.length, 2);
-      expect(transport.calls[0].model, 'gemini-3.6-flash');
+      expect(transport.calls[0].model, 'gemini-3.5-flash-lite');
       expect(transport.calls[0].timeout, const Duration(seconds: 40));
-      expect(transport.calls[1].model, 'gemini-3.5-flash-lite');
+      expect(transport.calls[1].model, 'gemini-3.6-flash');
       expect(transport.calls[1].timeout, const Duration(seconds: 30));
     });
 
@@ -323,8 +323,8 @@ void main() {
 
       expect(result, isNotNull);
       expect(transport.calls.map((c) => c.model).toList(), [
-        'gemini-3.6-flash',
         'gemini-3.5-flash-lite',
+        'gemini-3.6-flash',
       ]);
     });
 
@@ -669,13 +669,13 @@ void main() {
       await service.incrementUsedToday('uid_a');
       await service.incrementUsedToday('uid_a');
       expect(await service.getUsedToday('uid_a'), 2);
-      expect(await service.getRemainingToday('uid_a'), 8);
+      expect(await service.getRemainingToday('uid_a'), 3);
       expect(await service.getUsedToday('uid_b'), 0);
 
       // Cross Cairo midnight: 2026-12-13 22:00:00 UTC = 2026-12-14 00:00:00 Africa/Cairo
       fakeNow = DateTime.utc(2026, 12, 13, 22, 0, 0);
       expect(await service.getUsedToday('uid_a'), 0);
-      expect(await service.getRemainingToday('uid_a'), 10);
+      expect(await service.getRemainingToday('uid_a'), 5);
     });
 
     test('19. Account deletion (LocalDataWiper.wipeAll) wipes the counter', () async {

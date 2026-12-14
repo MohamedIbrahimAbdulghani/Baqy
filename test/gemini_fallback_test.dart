@@ -130,6 +130,8 @@ void main() {
           requestedModels.add(model);
 
           if (model.contains('gemini-3.5-flash-lite')) {
+            throw QuotaExceeded('Rate limited');
+          } else if (model.contains('gemini-3.6-flash')) {
             return jsonEncode({
               'transcript': 'فطار ب 50 جنيه',
               'operations': [
@@ -144,15 +146,13 @@ void main() {
                 },
               ],
             });
-          } else if (model.contains('gemini-3.6-flash')) {
-            throw QuotaExceeded('Rate limited');
           }
           throw ServerException('Not found');
         });
 
         final parser = GeminiExpenseParser(audioTransport: transport);
-        expect(GeminiExpenseParser.modelName, 'gemini-3.6-flash');
-        expect(GeminiExpenseParser.backupModelName, 'gemini-3.5-flash-lite');
+        expect(GeminiExpenseParser.modelName, 'gemini-3.5-flash-lite');
+        expect(GeminiExpenseParser.backupModelName, 'gemini-3.6-flash');
 
         final result = await parser.parseAudio(audioFile);
 
@@ -162,8 +162,8 @@ void main() {
         expect(result.operations.first.amount, 50);
 
         expect(requestedModels.length, 2);
-        expect(requestedModels[0], 'gemini-3.6-flash');
-        expect(requestedModels[1], 'gemini-3.5-flash-lite');
+        expect(requestedModels[0], 'gemini-3.5-flash-lite');
+        expect(requestedModels[1], 'gemini-3.6-flash');
       },
     );
 
@@ -187,7 +187,7 @@ void main() {
             includeThinking: includeThinking,
           ));
 
-          if (model == 'gemini-3.6-flash') {
+          if (model == 'gemini-3.5-flash-lite') {
             throw ServerException('Unavailable');
           }
 
@@ -235,7 +235,7 @@ void main() {
         }) async {
           requestedModels.add(model);
 
-          if (model == 'gemini-3.6-flash') {
+          if (model == 'gemini-3.5-flash-lite') {
             return '{"transcript":"فطار ب 50","operations":[{"amount_egp":50';
           }
 
@@ -262,8 +262,8 @@ void main() {
         expect(result!.operations.length, 1);
         expect(result.operations.first.amount, 50);
         expect(requestedModels.length, 2);
-        expect(requestedModels[0], 'gemini-3.6-flash');
-        expect(requestedModels[1], 'gemini-3.5-flash-lite');
+        expect(requestedModels[0], 'gemini-3.5-flash-lite');
+        expect(requestedModels[1], 'gemini-3.6-flash');
       },
     );
 
@@ -381,9 +381,9 @@ void main() {
 
         // Retried the SAME primary model once (backup model was NOT called)
         expect(attempts.length, 2);
-        expect(attempts[0].model, 'gemini-3.6-flash');
+        expect(attempts[0].model, 'gemini-3.5-flash-lite');
         expect(attempts[0].includeThinking, isTrue);
-        expect(attempts[1].model, 'gemini-3.6-flash');
+        expect(attempts[1].model, 'gemini-3.5-flash-lite');
         expect(attempts[1].includeThinking, isFalse);
       },
     );
@@ -1338,10 +1338,10 @@ void main() {
         expect(result!.goalName, 'لابتوب');
         expect(result.targetAmountEgp, 20000);
         expect(attempts.length, 2);
-        expect(attempts[0].model, 'gemini-3.6-flash');
+        expect(attempts[0].model, 'gemini-3.5-flash-lite');
         expect(attempts[0].schema, GeminiExpenseParser.goalAiLogicSchema);
         expect(attempts[0].includeThinking, isTrue);
-        expect(attempts[1].model, 'gemini-3.6-flash');
+        expect(attempts[1].model, 'gemini-3.5-flash-lite');
         expect(attempts[1].schema, GeminiExpenseParser.goalAiLogicSchema);
         expect(attempts[1].includeThinking, isFalse);
       },
@@ -1363,7 +1363,7 @@ void main() {
         }) async {
           requestedModels.add(model);
 
-          if (model == 'gemini-3.6-flash') {
+          if (model == 'gemini-3.5-flash-lite') {
             return '{"transcript":"عايز';
           }
 
@@ -1382,8 +1382,8 @@ void main() {
         expect(result!.goalName, 'عربية');
         expect(result.targetAmountEgp, 300000);
         expect(requestedModels.length, 2);
-        expect(requestedModels[0], 'gemini-3.6-flash');
-        expect(requestedModels[1], 'gemini-3.5-flash-lite');
+        expect(requestedModels[0], 'gemini-3.5-flash-lite');
+        expect(requestedModels[1], 'gemini-3.6-flash');
       },
     );
 
@@ -1410,7 +1410,7 @@ void main() {
           required includeThinking,
         }) async {
           requestedModels.add((model: model, timeout: timeout));
-          if (model == 'gemini-3.6-flash') {
+          if (model == 'gemini-3.5-flash-lite') {
             throw TimeoutException('Simulated 25s primary timeout');
           }
           return jsonEncode({
@@ -1428,9 +1428,9 @@ void main() {
         expect(result!.goalName, 'سفر');
         expect(result.targetAmountEgp, 15000);
         expect(requestedModels.length, 2);
-        expect(requestedModels[0].model, 'gemini-3.6-flash');
+        expect(requestedModels[0].model, 'gemini-3.5-flash-lite');
         expect(requestedModels[0].timeout, const Duration(seconds: 25));
-        expect(requestedModels[1].model, 'gemini-3.5-flash-lite');
+        expect(requestedModels[1].model, 'gemini-3.6-flash');
         expect(requestedModels[1].timeout, const Duration(seconds: 20));
       },
     );
