@@ -47,6 +47,7 @@ class BackupSyncController with WidgetsBindingObserver {
   bool get isConflictDialogShowing => _isConflictDialogShowing;
   bool get isExpenseScreenOpen => _isExpenseScreenOpen;
   bool get hasUnsyncedLocalChanges => _hasUnsyncedLocalChanges;
+  final ValueNotifier<bool> unsyncedChangesNotifier = ValueNotifier<bool>(false);
   bool get isAppForeground => _isAppForeground;
   bool get isPollingActive => _remotePollTimer != null && _remotePollTimer!.isActive;
   bool get isFastPulse => _fastPulseUntil != null && clock().isBefore(_fastPulseUntil!);
@@ -129,6 +130,7 @@ class BackupSyncController with WidgetsBindingObserver {
       _dailyUploadCount = prefs.getInt('backup_daily_count_$uid') ?? 0;
       _hasUnsyncedLocalChanges =
           prefs.getBool('backup_has_unsynced_local_changes_$uid') ?? false;
+      unsyncedChangesNotifier.value = _hasUnsyncedLocalChanges;
 
       final todayStr = _formatToday();
       if (_dailyUploadDate != todayStr) {
@@ -144,6 +146,7 @@ class BackupSyncController with WidgetsBindingObserver {
 
   Future<void> setHasUnsyncedLocalChanges(bool value) async {
     _hasUnsyncedLocalChanges = value;
+    unsyncedChangesNotifier.value = value;
     if (value) {
       triggerFastPulse();
     }
@@ -708,6 +711,33 @@ class BackupSyncController with WidgetsBindingObserver {
       }
     }
 
+    // Safety check 2: prevent auto-upload if local DB shrunk by >50% vs cloud (>= 5 ops)
+    try {
+      final remoteMeta = await repository
+          .getCloudBackupMeta(uid!)
+          .timeout(const Duration(seconds: 6));
+      if (remoteMeta != null) {
+        final remoteOps = (remoteMeta.tableCounts['transactions'] ?? 0) +
+            (remoteMeta.tableCounts['debts'] ?? 0) +
+            (remoteMeta.tableCounts['goals'] ?? 0);
+        if (remoteOps >= 5) {
+          final localSnap = await repository.exportSnapshot(db);
+          final localOps = (localSnap.tables['transactions']?.length ?? 0) +
+              (localSnap.tables['debts']?.length ?? 0) +
+              (localSnap.tables['goals']?.length ?? 0);
+          if (localOps * 2 < remoteOps) {
+            if (kDebugMode) {
+              debugPrint(
+                '[BACKUP_SYNC] Significant shrink detected (local=$localOps vs remote=$remoteOps). Asking user.',
+              );
+            }
+            await _triggerConflictResolution(remoteMeta);
+            return false;
+          }
+        }
+      }
+    } catch (_) {}
+
     _isUploading = true;
     _hasPendingChanges = false;
 
@@ -798,5 +828,6 @@ class BackupSyncController with WidgetsBindingObserver {
     _tableUpdatesSub = null;
     _remoteMetaSub?.cancel();
     _remoteMetaSub = null;
+    unsyncedChangesNotifier.dispose();
   }
 }

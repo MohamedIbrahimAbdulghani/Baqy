@@ -30,3 +30,20 @@ abstract class BackupRemoteDataSource {
   /// Returns true only if confirmed clean / update succeeded on the server.
   Future<bool> cleanupLegacyMeta(String uid);
 }
+
+class BackupHistoryEntry {
+  final int slot;
+  final BackupMeta meta;
+
+  const BackupHistoryEntry({
+    required this.slot,
+    required this.meta,
+  });
+}
+
+abstract interface class BackupHistoryRemoteDataSource {
+  static const int maxHistorySlots = 3;
+
+  Future<List<BackupHistoryEntry>> getHistoryMetas(String uid);
+  Future<List<Uint8List>> getHistoryChunks(String uid, int slot, int chunkCount);
+}

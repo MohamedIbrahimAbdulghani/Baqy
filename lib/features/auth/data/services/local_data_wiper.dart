@@ -7,6 +7,7 @@ import '../../../../core/constants/voice_limits.dart';
 import '../../../../core/database/connection/account_database_manager.dart';
 import '../../../../core/services/notification_service.dart';
 import '../../../../core/services/widget_recording_service.dart';
+import '../../../backup/data/services/pre_restore_snapshot_storage.dart';
 import '../../../expenses/presentation/providers/expense_providers.dart';
 
 class LocalDataWiper {
@@ -68,8 +69,9 @@ class LocalDataWiper {
       await _clearWidgetVoiceLimit();
     } catch (_) {}
 
-    // 6. Delete recorded audio temp files and pointer file
+    // 6. Delete recorded audio temp files, pointer file, and pre-restore backups
     try {
+      await PreRestoreSnapshotStorage.clearAllFiles();
       await PendingRecordingStorage.clear();
       final tempDir = await _tempDirProvider();
       if (await tempDir.exists()) {

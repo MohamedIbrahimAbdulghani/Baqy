@@ -16,6 +16,7 @@ import '../../domain/models/backup_meta.dart';
 import '../../domain/models/backup_snapshot.dart';
 import '../../domain/repositories/backup_repository.dart';
 import '../datasources/backup_remote_data_source.dart';
+import '../services/pre_restore_snapshot_storage.dart';
 
 const int kMaxChunkSizeBytes = 700 * 1024; // 700 KB per chunk
 
@@ -102,6 +103,7 @@ BackupSnapshot _isolateReassembleAndDecompress(
 
 class BackupRepositoryImpl implements BackupRepository {
   final BackupRemoteDataSource _remoteDataSource;
+  final PreRestoreSnapshotStorage _preRestoreStorage;
   bool _isRestoring = false;
 
   bool get isRestoring => _isRestoring;
@@ -124,7 +126,10 @@ class BackupRepositoryImpl implements BackupRepository {
     'gamaeya_refunds',
   ];
 
-  BackupRepositoryImpl(this._remoteDataSource);
+  BackupRepositoryImpl(
+    this._remoteDataSource, {
+    PreRestoreSnapshotStorage? preRestoreStorage,
+  }) : _preRestoreStorage = preRestoreStorage ?? PreRestoreSnapshotStorage();
 
   @override
   Future<BackupSnapshot> exportSnapshot(AppDatabase db) async {
@@ -309,12 +314,83 @@ class BackupRepositoryImpl implements BackupRepository {
         expectedHash: meta.contentHash,
       ));
 
+      // Save local pre-restore safety snapshot (24h undo) if device has data
+      if (await hasUserData(db)) {
+        final localSnapshot = await exportSnapshot(db);
+        await _preRestoreStorage.save(uid: uid, snapshot: localSnapshot);
+      }
+
       await restoreFromSnapshot(snapshot: snapshot, db: db);
     } catch (e, st) {
       if (kDebugMode) {
         debugPrint('[BACKUP_REPO_ERROR] restoreBackup failed: $e\n$st');
       }
       rethrow;
+    } finally {
+      _isRestoring = false;
+    }
+  }
+
+  /// Fetches up to 3 rolling historical backup metadata snapshots from Firestore.
+  Future<List<BackupHistoryEntry>> getHistoryMetas(String uid) async {
+    final remote = _remoteDataSource;
+    if (remote is BackupHistoryRemoteDataSource) {
+      return (remote as BackupHistoryRemoteDataSource).getHistoryMetas(uid);
+    }
+    return const [];
+  }
+
+  /// Restores a specific rolling history slot (1..3) after saving a local pre-restore snapshot.
+  Future<void> restoreFromHistorySlot({
+    required String uid,
+    required int slot,
+    required BackupMeta historyMeta,
+    required AppDatabase db,
+  }) async {
+    final remote = _remoteDataSource;
+    if (remote is! BackupHistoryRemoteDataSource) {
+      throw const BackupNotFoundException();
+    }
+    final historyRemote = remote as BackupHistoryRemoteDataSource;
+    if (_isRestoring) return;
+    _isRestoring = true;
+    try {
+      if (historyMeta.chunkCount == 0) {
+        throw const BackupNotFoundException();
+      }
+      final chunks = await historyRemote.getHistoryChunks(uid, slot, historyMeta.chunkCount);
+      if (chunks.length != historyMeta.chunkCount) {
+        throw const CorruptedBackupException('Chunk count mismatch');
+      }
+      final snapshot = await compute(_isolateReassembleAndDecompress, (
+        chunks: chunks,
+        expectedHash: historyMeta.contentHash,
+      ));
+      if (await hasUserData(db)) {
+        final localSnapshot = await exportSnapshot(db);
+        await _preRestoreStorage.save(uid: uid, snapshot: localSnapshot);
+      }
+      await restoreFromSnapshot(snapshot: snapshot, db: db);
+    } finally {
+      _isRestoring = false;
+    }
+  }
+
+  Future<bool> hasPreRestoreBackup(String uid) =>
+      _preRestoreStorage.hasValidBackup(uid);
+
+  Future<bool> undoLastRestore({
+    required String uid,
+    required AppDatabase db,
+  }) async {
+    if (_isRestoring) return false;
+    _isRestoring = true;
+    try {
+      final snapshot = await _preRestoreStorage.load(uid);
+      if (snapshot == null) return false;
+      await restoreFromSnapshot(snapshot: snapshot, db: db);
+      await _preRestoreStorage.clear(uid);
+      return true;
     } finally {
       _isRestoring = false;
     }

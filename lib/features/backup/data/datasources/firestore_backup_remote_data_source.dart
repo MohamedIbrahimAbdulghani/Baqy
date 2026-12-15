@@ -4,25 +4,54 @@ import 'package:flutter/foundation.dart';
 import '../../domain/models/backup_meta.dart';
 import 'backup_remote_data_source.dart';
 
-class FirestoreBackupRemoteDataSource implements BackupRemoteDataSource {
+class FirestoreBackupRemoteDataSource
+    implements BackupRemoteDataSource, BackupHistoryRemoteDataSource {
   final FirebaseFirestore _firestore;
+  final String _collectionName;
 
-  FirestoreBackupRemoteDataSource([FirebaseFirestore? firestore])
-      : _firestore = firestore ?? FirebaseFirestore.instance {
+  FirestoreBackupRemoteDataSource([
+    FirebaseFirestore? firestore,
+    String? collectionName,
+  ])  : _firestore = firestore ?? FirebaseFirestore.instance,
+        _collectionName =
+            collectionName ?? (kDebugMode ? 'backup_debug' : 'backup') {
     // Disable local Firestore cache as required: no unencrypted data stored outside encrypted DB
     try {
       _firestore.settings = const Settings(persistenceEnabled: false);
     } catch (_) {}
   }
 
+  CollectionReference<Map<String, dynamic>> _backupCol(String uid) =>
+      _firestore.collection('users').doc(uid).collection(_collectionName);
+
+  BackupMeta _parseMeta(Map<String, dynamic> data) {
+    DateTime parsedDate;
+    final rawUpdated = data['updatedAt'];
+    if (rawUpdated is Timestamp) {
+      parsedDate = rawUpdated.toDate();
+    } else if (rawUpdated is String) {
+      parsedDate = DateTime.tryParse(rawUpdated) ?? DateTime.now();
+    } else {
+      parsedDate = DateTime.now();
+    }
+
+    final rawCounts = data['tableCounts'] as Map<String, dynamic>? ?? {};
+    final tableCounts =
+        rawCounts.map((k, v) => MapEntry(k, (v as num).toInt()));
+
+    return BackupMeta(
+      schemaVersion: (data['schemaVersion'] as num?)?.toInt() ?? 0,
+      chunkCount: (data['chunkCount'] as num?)?.toInt() ?? 0,
+      updatedAt: parsedDate,
+      tableCounts: tableCounts,
+      contentHash: data['contentHash'] as String? ?? '',
+    );
+  }
+
   @override
   Future<BackupMeta?> getMeta(String uid) async {
     try {
-      final docRef = _firestore
-          .collection('users')
-          .doc(uid)
-          .collection('backup')
-          .doc('meta');
+      final docRef = _backupCol(uid).doc('meta');
 
       final snapshot = await docRef.get().timeout(const Duration(seconds: 8));
 
@@ -30,27 +59,7 @@ class FirestoreBackupRemoteDataSource implements BackupRemoteDataSource {
         return null;
       }
 
-      final data = snapshot.data()!;
-      DateTime parsedDate;
-      final rawUpdated = data['updatedAt'];
-      if (rawUpdated is Timestamp) {
-        parsedDate = rawUpdated.toDate();
-      } else if (rawUpdated is String) {
-        parsedDate = DateTime.tryParse(rawUpdated) ?? DateTime.now();
-      } else {
-        parsedDate = DateTime.now();
-      }
-
-      final rawCounts = data['tableCounts'] as Map<String, dynamic>? ?? {};
-      final tableCounts = rawCounts.map((k, v) => MapEntry(k, (v as num).toInt()));
-
-      return BackupMeta(
-        schemaVersion: (data['schemaVersion'] as num?)?.toInt() ?? 0,
-        chunkCount: (data['chunkCount'] as num?)?.toInt() ?? 0,
-        updatedAt: parsedDate,
-        tableCounts: tableCounts,
-        contentHash: data['contentHash'] as String? ?? '',
-      );
+      return _parseMeta(snapshot.data()!);
     } catch (e, st) {
       if (kDebugMode) {
         debugPrint('[FIRESTORE_REMOTE_ERROR] getMeta failed: $e\n$st');
@@ -61,37 +70,13 @@ class FirestoreBackupRemoteDataSource implements BackupRemoteDataSource {
 
   @override
   Stream<BackupMeta?> watchMeta(String uid) {
-    final docRef = _firestore
-        .collection('users')
-        .doc(uid)
-        .collection('backup')
-        .doc('meta');
+    final docRef = _backupCol(uid).doc('meta');
 
     return docRef.snapshots().map((snapshot) {
       if (!snapshot.exists || snapshot.data() == null) {
         return null;
       }
-      final data = snapshot.data()!;
-      DateTime parsedDate;
-      final rawUpdated = data['updatedAt'];
-      if (rawUpdated is Timestamp) {
-        parsedDate = rawUpdated.toDate();
-      } else if (rawUpdated is String) {
-        parsedDate = DateTime.tryParse(rawUpdated) ?? DateTime.now();
-      } else {
-        parsedDate = DateTime.now();
-      }
-
-      final rawCounts = data['tableCounts'] as Map<String, dynamic>? ?? {};
-      final tableCounts = rawCounts.map((k, v) => MapEntry(k, (v as num).toInt()));
-
-      return BackupMeta(
-        schemaVersion: (data['schemaVersion'] as num?)?.toInt() ?? 0,
-        chunkCount: (data['chunkCount'] as num?)?.toInt() ?? 0,
-        updatedAt: parsedDate,
-        tableCounts: tableCounts,
-        contentHash: data['contentHash'] as String? ?? '',
-      );
+      return _parseMeta(snapshot.data()!);
     }).handleError((e, st) {
       if (kDebugMode) {
         debugPrint('[FIRESTORE_REMOTE_ERROR] watchMeta error: $e\n$st');
@@ -102,14 +87,23 @@ class FirestoreBackupRemoteDataSource implements BackupRemoteDataSource {
 
   @override
   Future<List<Uint8List>> getChunks(String uid, int chunkCount) async {
-    final backupCol =
-        _firestore.collection('users').doc(uid).collection('backup');
+    return _fetchChunksWithPrefix(
+      backupCol: _backupCol(uid),
+      prefix: 'chunk_',
+      chunkCount: chunkCount,
+    );
+  }
 
+  Future<List<Uint8List>> _fetchChunksWithPrefix({
+    required CollectionReference<Map<String, dynamic>> backupCol,
+    required String prefix,
+    required int chunkCount,
+  }) async {
     final docSnaps = await Future.wait([
       for (int i = 0; i < chunkCount; i++)
-        backupCol.doc('chunk_$i').get().timeout(
+        backupCol.doc('$prefix$i').get().timeout(
           const Duration(seconds: 15),
-          onTimeout: () => throw TimeoutException('Timed out fetching chunk_$i from Firestore'),
+          onTimeout: () => throw TimeoutException('Timed out fetching $prefix$i from Firestore'),
         ),
     ]);
 
@@ -117,7 +111,7 @@ class FirestoreBackupRemoteDataSource implements BackupRemoteDataSource {
     for (int i = 0; i < chunkCount; i++) {
       final docSnap = docSnaps[i];
       if (!docSnap.exists || docSnap.data() == null) {
-        throw Exception('Missing chunk chunk_$i in Firestore');
+        throw Exception('Missing chunk $prefix$i in Firestore');
       }
       final data = docSnap.data()!;
       final blob = data['data'];
@@ -128,11 +122,104 @@ class FirestoreBackupRemoteDataSource implements BackupRemoteDataSource {
       } else if (blob is List) {
         chunks.add(Uint8List.fromList(blob.cast<int>()));
       } else {
-        throw Exception('Invalid chunk data format for chunk_$i: ${blob?.runtimeType}');
+        throw Exception('Invalid chunk data format for $prefix$i: ${blob?.runtimeType}');
       }
     }
 
     return chunks;
+  }
+
+  @override
+  Future<List<BackupHistoryEntry>> getHistoryMetas(String uid) async {
+    final backupCol = _backupCol(uid);
+    final entries = <BackupHistoryEntry>[];
+    for (int slot = 1; slot <= BackupHistoryRemoteDataSource.maxHistorySlots; slot++) {
+      try {
+        final snap = await backupCol
+            .doc('hist_${slot}_meta')
+            .get()
+            .timeout(const Duration(seconds: 6));
+        if (snap.exists && snap.data() != null) {
+          entries.add(
+            BackupHistoryEntry(slot: slot, meta: _parseMeta(snap.data()!)),
+          );
+        }
+      } catch (_) {}
+    }
+    return entries;
+  }
+
+  @override
+  Future<List<Uint8List>> getHistoryChunks(
+    String uid,
+    int slot,
+    int chunkCount,
+  ) {
+    return _fetchChunksWithPrefix(
+      backupCol: _backupCol(uid),
+      prefix: 'hist_${slot}_chunk_',
+      chunkCount: chunkCount,
+    );
+  }
+
+  Future<void> _rotateHistoryBeforeOverwrite({
+    required CollectionReference<Map<String, dynamic>> backupCol,
+    required DocumentSnapshot<Map<String, dynamic>> existingMetaSnap,
+    required String incomingHash,
+  }) async {
+    try {
+      final data = existingMetaSnap.data();
+      if (!existingMetaSnap.exists || data == null) return;
+      final existingHash = data['contentHash'] as String? ?? '';
+      if (existingHash.isEmpty || existingHash == incomingHash) return;
+      final existingChunkCount = (data['chunkCount'] as num?)?.toInt() ?? 0;
+      if (existingChunkCount <= 0) return;
+
+      for (int slot = BackupHistoryRemoteDataSource.maxHistorySlots - 1;
+          slot >= 1;
+          slot--) {
+        final srcMeta = await backupCol
+            .doc('hist_${slot}_meta')
+            .get()
+            .timeout(const Duration(seconds: 6));
+        if (!srcMeta.exists || srcMeta.data() == null) continue;
+        final srcData = srcMeta.data()!;
+        final srcChunksCount = (srcData['chunkCount'] as num?)?.toInt() ?? 0;
+        if (srcChunksCount <= 0) continue;
+        final srcChunks = await _fetchChunksWithPrefix(
+          backupCol: backupCol,
+          prefix: 'hist_${slot}_chunk_',
+          chunkCount: srcChunksCount,
+        );
+        final dstSlot = slot + 1;
+        final batch = _firestore.batch();
+        batch.set(backupCol.doc('hist_${dstSlot}_meta'), srcData);
+        for (int i = 0; i < srcChunks.length; i++) {
+          batch.set(backupCol.doc('hist_${dstSlot}_chunk_$i'), {
+            'data': Blob(srcChunks[i]),
+          });
+        }
+        await batch.commit().timeout(const Duration(seconds: 10));
+      }
+
+      final currentChunks = await _fetchChunksWithPrefix(
+        backupCol: backupCol,
+        prefix: 'chunk_',
+        chunkCount: existingChunkCount,
+      );
+      final batch = _firestore.batch();
+      batch.set(backupCol.doc('hist_1_meta'), data);
+      for (int i = 0; i < currentChunks.length; i++) {
+        batch.set(backupCol.doc('hist_1_chunk_$i'), {
+          'data': Blob(currentChunks[i]),
+        });
+      }
+      await batch.commit().timeout(const Duration(seconds: 10));
+    } catch (e) {
+      if (kDebugMode) {
+        debugPrint('[FIRESTORE_REMOTE] History rotation skipped: $e');
+      }
+    }
   }
 
   static const int maxChunkCleanupLimit = 500;
@@ -184,8 +271,7 @@ class FirestoreBackupRemoteDataSource implements BackupRemoteDataSource {
     required BackupMeta meta,
     required List<Uint8List> chunks,
   }) async {
-    final backupCol =
-        _firestore.collection('users').doc(uid).collection('backup');
+    final backupCol = _backupCol(uid);
 
     final metaRef = backupCol.doc('meta');
     final metaData = <String, dynamic>{
@@ -202,6 +288,11 @@ class FirestoreBackupRemoteDataSource implements BackupRemoteDataSource {
     try {
       final existingMetaSnap =
           await metaRef.get().timeout(const Duration(seconds: 8));
+      await _rotateHistoryBeforeOverwrite(
+        backupCol: backupCol,
+        existingMetaSnap: existingMetaSnap,
+        incomingHash: meta.contentHash,
+      );
       if (existingMetaSnap.exists && existingMetaSnap.data() != null) {
         final previousChunkCount =
             (existingMetaSnap.data()!['chunkCount'] as num?)?.toInt() ?? 0;
@@ -279,8 +370,7 @@ class FirestoreBackupRemoteDataSource implements BackupRemoteDataSource {
   @override
   Future<void> deleteBackup(String uid) async {
     try {
-      final backupCol =
-          _firestore.collection('users').doc(uid).collection('backup');
+      final backupCol = _backupCol(uid);
       final metaRef = backupCol.doc('meta');
       final metaSnap = await metaRef.get().timeout(const Duration(seconds: 8));
 
@@ -316,8 +406,7 @@ class FirestoreBackupRemoteDataSource implements BackupRemoteDataSource {
 
   @override
   Future<void> deleteBackupStrict(String uid) async {
-    final backupCol =
-        _firestore.collection('users').doc(uid).collection('backup');
+    final backupCol = _backupCol(uid);
     final metaRef = backupCol.doc('meta');
     final refsToDelete = <DocumentReference<Map<String, dynamic>>>[];
 
@@ -364,11 +453,7 @@ class FirestoreBackupRemoteDataSource implements BackupRemoteDataSource {
   @override
   Future<bool> cleanupLegacyMeta(String uid) async {
     try {
-      final docRef = _firestore
-          .collection('users')
-          .doc(uid)
-          .collection('backup')
-          .doc('meta');
+      final docRef = _backupCol(uid).doc('meta');
 
       final snap = await docRef
           .get(const GetOptions(source: Source.server))
