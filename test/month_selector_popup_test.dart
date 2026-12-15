@@ -57,7 +57,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Switch to year 2027
-      await tester.tap(find.text('٢٠٢٧'));
+      await tester.tap(find.text('2027'));
       await tester.pumpAndSettle();
 
       // Current month (يناير 2027) is immediately active and tappable
@@ -103,7 +103,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('٢٠٢٧'));
+      await tester.tap(find.text('2027'));
       await tester.pumpAndSettle();
 
       // Tapping December (which only had data in 2026 and is future in March 2027) must NOT trigger
@@ -163,8 +163,8 @@ void main() {
       await tester.pumpAndSettle();
 
       // 2027 must NOT even appear while in 2026
-      expect(find.text('٢٠٢٦'), findsOneWidget);
-      expect(find.text('٢٠٢٧'), findsNothing);
+      expect(find.text('2026'), findsOneWidget);
+      expect(find.text('2027'), findsNothing);
       expect(picked, isNull);
     },
   );
@@ -206,7 +206,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('٢٠٢٨'));
+      await tester.tap(find.text('2028'));
       await tester.pumpAndSettle();
 
       // Current month in 2028 (فبراير ٢٠٢٨) is active and opens

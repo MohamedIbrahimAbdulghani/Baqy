@@ -432,7 +432,7 @@ void main() {
       () {
         final largeData = MonthExportData(
           yearMonth: '2026-12',
-          monthTitle: 'ديسمبر ٢٠٢٦',
+          monthTitle: 'ديسمبر 2026',
           expenses: 100000 * 100,
           income: 50000 * 100,
           budget: 100000 * 100,
@@ -460,9 +460,9 @@ void main() {
           transactions: [
             MonthExportTransaction(
               id: 1,
-              dateText: '٢٠٢٦/١٢/٠٢',
+              dateText: '2026/12/02',
               dayName: 'الأربعاء',
-              timeText: '١٠:٣٠ ص',
+              timeText: '10:30 ص',
               categoryName: 'أكل',
               categoryColorHex: '#4E8B7A',
               description: 'تجهيزات',

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../constants/voice_limits.dart';
 import '../utils/cairo_time_helper.dart';
@@ -41,11 +42,23 @@ class VoiceDailyLimitService {
         ? prefs.getString('$_dateKeyPrefix$uid')
         : _memoryFallback['$_dateKeyPrefix$uid'] as String?;
     if (storedDate != today) {
+      if (kDebugMode) {
+        debugPrint(
+          '[VOICE_LIMIT] event=read used=0 remaining=$dailyVoiceLimit dayKey=$today',
+        );
+      }
       return 0;
     }
-    return prefs != null
+    final used = prefs != null
         ? (prefs.getInt('$_countKeyPrefix$uid') ?? 0)
         : (_memoryFallback['$_countKeyPrefix$uid'] as int? ?? 0);
+    if (kDebugMode) {
+      final rem = (dailyVoiceLimit - used).clamp(0, dailyVoiceLimit);
+      debugPrint(
+        '[VOICE_LIMIT] event=read used=$used remaining=$rem dayKey=$today',
+      );
+    }
+    return used;
   }
 
   Future<int> getRemainingToday(String uid) async {
@@ -76,6 +89,12 @@ class VoiceDailyLimitService {
       _memoryFallback['$_dateKeyPrefix$uid'] = today;
       _memoryFallback['$_countKeyPrefix$uid'] = next;
     }
+    if (kDebugMode) {
+      final rem = (dailyVoiceLimit - next).clamp(0, dailyVoiceLimit);
+      debugPrint(
+        '[VOICE_LIMIT] event=count used=$next remaining=$rem dayKey=$today',
+      );
+    }
     await _sync(today, next);
     return next;
   }
@@ -95,7 +114,13 @@ class VoiceDailyLimitService {
       _memoryFallback.remove('$_dateKeyPrefix$uid');
       _memoryFallback.remove('$_countKeyPrefix$uid');
     }
-    await _sync(_todayCairo(), 0);
+    final today = _todayCairo();
+    if (kDebugMode) {
+      debugPrint(
+        '[VOICE_LIMIT] event=reset used=0 remaining=$dailyVoiceLimit dayKey=$today',
+      );
+    }
+    await _sync(today, 0);
   }
 
   Future<void> _sync(String cairoDate, int count) async {

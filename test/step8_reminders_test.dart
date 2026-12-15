@@ -245,7 +245,7 @@ void main() {
         occurrenceDueDate: DateTime(2026, 11, 10), // Tuesday
       );
       expect(n1.title, equals('Baqy'));
-      expect(n1.body, equals('فاتورة النت هيتدفع كمان يوم\n٣٥٠ جنيه · الثلاثاء ١٠ نوفمبر'));
+      expect(n1.body, equals('فاتورة النت هيتدفع كمان يوم\n350 جنيه · الثلاثاء 10 نوفمبر'));
 
       // Lead 2: "يومين" (matching Screenshot 3)
       final n2 = ReminderDateCalculator.formatNotificationContent(
@@ -255,7 +255,7 @@ void main() {
         occurrenceDueDate: DateTime(2026, 11, 11), // Wednesday
       );
       expect(n2.title, equals('Baqy'));
-      expect(n2.body, equals('اشتراك جيم هيتدفع كمان يومين\n٦٠٠ جنيه · الأربعاء ١١ نوفمبر'));
+      expect(n2.body, equals('اشتراك جيم هيتدفع كمان يومين\n600 جنيه · الأربعاء 11 نوفمبر'));
 
       // Lead 3: "٣ أيام"
       final n3 = ReminderDateCalculator.formatNotificationContent(
@@ -265,7 +265,7 @@ void main() {
         occurrenceDueDate: DateTime(2026, 11, 20), // Friday
       );
       expect(n3.title, equals('Baqy'));
-      expect(n3.body, equals('جمعية هيتدفع كمان ٣ أيام\n١,٥٠٠ جنيه · الجمعة ٢٠ نوفمبر'));
+      expect(n3.body, equals('جمعية هيتدفع كمان 3 أيام\n1,500 جنيه · الجمعة 20 نوفمبر'));
     });
 
     test('ReminderIconHelper automatically matches appropriate icon to reminder name', () {
@@ -519,9 +519,9 @@ void main() {
 
       expect(find.text('المواعيد'), findsOneWidget);
       expect(find.text('اشتراك كلود'), findsOneWidget);
-      expect(find.text('٩٠٠ جنيه'), findsOneWidget);
+      expect(find.text('900 جنيه'), findsOneWidget);
       expect(find.text('موعد منتهي قديم'), findsOneWidget);
-      expect(find.text('٢٠٠ جنيه'), findsOneWidget);
+      expect(find.text('200 جنيه'), findsOneWidget);
 
       // Verify that past one-time reminder card is rendered with Opacity (faded)
       expect(find.byType(Opacity), findsOneWidget);
@@ -564,7 +564,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('تم حفظ الموعد بنجاح'), findsOneWidget);
-      expect(find.text('٦٠٠ جنيه'), findsOneWidget);
+      expect(find.text('600 جنيه'), findsOneWidget);
       expect(find.text('اشتراك جيم'), findsOneWidget);
       expect(find.text('تمام'), findsOneWidget);
 

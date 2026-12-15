@@ -284,9 +284,9 @@ class _ReceiveExpectedIncomeSheetState
   }
 
   String _formatDateLabel(DateTime date, bool isArabic) {
-    final dayStr = isArabic ? date.day.toArabicDigits() : '${date.day}';
+    final dayStr = NumberFormatter.formatDigits(date.day);
     final monthStr = ArabicDateHelper.getMonthName(date.month);
-    final yearStr = isArabic ? date.year.toArabicDigits() : '${date.year}';
+    final yearStr = NumberFormatter.formatDigits(date.year);
     return '$dayStr $monthStr $yearStr';
   }
 

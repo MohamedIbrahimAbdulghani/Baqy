@@ -191,7 +191,7 @@ class _AddGamaeyaScreenState extends ConsumerState<AddGamaeyaScreen> {
     if (totalMonths == null || totalMonths < 1) {
       setState(() {
         _monthsError =
-            l10n?.gamaeyaMonthsInvalid ?? 'عدد الشهور يجب أن يكون ١ على الأقل';
+            l10n?.gamaeyaMonthsInvalid ?? 'عدد الشهور يجب أن يكون 1 على الأقل';
       });
       return;
     }
@@ -203,7 +203,7 @@ class _AddGamaeyaScreenState extends ConsumerState<AddGamaeyaScreen> {
           GamaeyaFormatHelper.formatPlainInt(totalMonths, isArabic: isArabic);
       setState(() {
         _turnError = l10n?.gamaeyaPayoutTurnInvalid(totalStr) ??
-            'دور القبض يجب أن يكون بين ١ و $totalStr';
+            'دور القبض يجب أن يكون بين 1 و $totalStr';
       });
       return;
     }
@@ -790,7 +790,7 @@ class _AddGamaeyaScreenState extends ConsumerState<AddGamaeyaScreen> {
                           Expanded(
                             child: _ReminderPillChip(
                               label: l10n?.expectedIncomeOffsetThreeDays ??
-                                  'قبلها بـ ٣ أيام',
+                                  'قبلها بـ 3 أيام',
                               selected: _reminderOffsetDays == 3,
                               onTap: _isPayoutTurnLocked
                                   ? () {}

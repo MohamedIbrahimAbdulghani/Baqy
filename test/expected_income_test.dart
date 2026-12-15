@@ -1005,7 +1005,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('إيجار الشقة'), findsOneWidget);
-      expect(find.text('المتبقي هيبقى من ١٠,٠٠٠ جنيه إلى ١٤,٠٠٠ جنيه'), findsOneWidget);
+      expect(find.text('المتبقي هيبقى من 10,000 جنيه إلى 14,000 جنيه'), findsOneWidget);
       expect(find.text('تأكيد الاستلام'), findsOneWidget);
       expect(find.text('لسه'), findsOneWidget);
 
@@ -1609,7 +1609,7 @@ void main() {
         typeExpenseLabel: 'مصروف',
         typeIncomeLabel: 'دخل',
         typeSavingLabel: 'تحويش',
-        monthTitle: 'أغسطس ٢٠٢٦',
+        monthTitle: 'أغسطس 2026',
         categoryIncomeLabel: 'دخل',
       );
 

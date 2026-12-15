@@ -18,35 +18,65 @@ extension ArabicIndicDigits on Object {
 abstract final class NumberFormatter {
   static final NumberFormat _thousands = NumberFormat('#,##0', 'en_US');
 
-  /// Global locale tracking for numeric formatting ('ar' for Arabic-Indic digits, 'en' for Western digits)
+  static const List<String> _arabicDigits = [
+    '٠',
+    '١',
+    '٢',
+    '٣',
+    '٤',
+    '٥',
+    '٦',
+    '٧',
+    '٨',
+    '٩',
+  ];
+  static const List<String> _englishDigits = [
+    '0',
+    '1',
+    '2',
+    '3',
+    '4',
+    '5',
+    '6',
+    '7',
+    '8',
+    '9',
+  ];
+
+  /// Global locale tracking for numeric formatting ('ar' or 'en')
   static String currentLocaleCode = 'ar';
 
-  /// Formats an integer amount (in EGP) with thousands separators in English digits.
+  /// Converts any Arabic-Indic digits (٠-٩) in [input] to Western digits (0-9).
+  static String toWesternDigits(String input) {
+    var result = input;
+    for (var i = 0; i < _arabicDigits.length; i++) {
+      result = result.replaceAll(_arabicDigits[i], _englishDigits[i]);
+    }
+    return result;
+  }
+
+  /// Central display helper: formats any number or string using Western digits (0-9).
+  static String formatDigits(Object value) {
+    return toWesternDigits(value.toString());
+  }
+
+  /// Formats an integer amount (in EGP) with thousands separators in Western digits.
   /// Example: 10000 -> "10,000", 1000000 -> "1,000,000"
   static String formatWithCommas(int amount) {
     return _thousands.format(amount);
   }
 
-  /// Formats an integer amount (in EGP) with thousands separators.
-  /// Uses Arabic-Indic digits if locale is 'ar', or Western digits if 'en'.
-  /// Example: 9000 -> "٩,٠٠٠" (ar) or "9,000" (en).
+  /// Formats an integer amount (in EGP) with thousands separators using Western digits (0-9).
+  /// Example: 9000 -> "9,000".
   static String formatCurrency(int amount, {bool? isArabic}) {
-    final formatted = _thousands.format(amount);
-    final useArabic = isArabic ?? (currentLocaleCode == 'ar');
-    return useArabic ? formatted.toArabicDigits() : formatted;
+    return _thousands.format(amount);
   }
 
   /// Parses an Arabic or English digits string, removing commas and validating positive integer.
   /// Returns null if input is empty, invalid, or <= 0.
   static int? parsePositiveInteger(String input) {
-    var s = input.trim();
+    var s = toWesternDigits(input.trim());
     if (s.isEmpty) return null;
-
-    const arabicDigits = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
-    const englishDigits = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'];
-    for (var i = 0; i < arabicDigits.length; i++) {
-      s = s.replaceAll(arabicDigits[i], englishDigits[i]);
-    }
 
     s = s.replaceAll(',', '').replaceAll('،', '');
     final val = int.tryParse(s);
@@ -77,12 +107,7 @@ class ThousandsSeparatorInputFormatter extends TextInputFormatter {
     }
 
     // 1. Convert Arabic-Indic digits to ASCII 0-9
-    var cleanText = newValue.text;
-    const arabicDigits = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
-    const englishDigits = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'];
-    for (var i = 0; i < arabicDigits.length; i++) {
-      cleanText = cleanText.replaceAll(arabicDigits[i], englishDigits[i]);
-    }
+    final cleanText = NumberFormatter.toWesternDigits(newValue.text);
 
     final selectionEnd = newValue.selection.end >= 0
         ? newValue.selection.end.clamp(0, cleanText.length)

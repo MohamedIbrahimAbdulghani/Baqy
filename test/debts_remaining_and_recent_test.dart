@@ -767,7 +767,7 @@ void main() {
 
         // Partial lend sheet opens with helperText showing total available beside input label
         expect(find.text('المبلغ بالجنيه'), findsOneWidget);
-        expect(find.text('المتوفر معاك: ٥,٠٠٠ جنيه'), findsOneWidget);
+        expect(find.text('المتوفر معاك: 5,000 جنيه'), findsOneWidget);
 
         // Entering 5500 (> 5000) shows error and refuses to save
         final sheetField = find.byType(TextField).last;
@@ -775,7 +775,7 @@ void main() {
         await tester.tap(find.text('حفظ').last);
         await tester.pumpAndSettle();
         expect(
-          find.text('المبلغ أكبر من المتوفر معاك (٥,٠٠٠ جنيه)'),
+          find.text('المبلغ أكبر من المتوفر معاك (5,000 جنيه)'),
           findsOneWidget,
         );
         expect(await debtRepo.getDebts(), isEmpty);

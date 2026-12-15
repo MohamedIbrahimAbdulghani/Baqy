@@ -73,10 +73,10 @@ class GamaeyaRepositoryImpl implements GamaeyaRepository {
       throw ArgumentError('المبلغ يتجاوز الحد الأقصى');
     }
     if (totalMonths < 1) {
-      throw ArgumentError('عدد الشهور يجب أن يكون ١ على الأقل');
+      throw ArgumentError('عدد الشهور يجب أن يكون 1 على الأقل');
     }
     if (payoutTurn < 1 || payoutTurn > totalMonths) {
-      throw ArgumentError('دور القبض يجب أن يكون بين ١ و $totalMonths');
+      throw ArgumentError('دور القبض يجب أن يكون بين 1 و $totalMonths');
     }
     if (payoutAmount <= 0 || payoutAmount.isNaN || payoutAmount.isInfinite) {
       throw ArgumentError('مبلغ القبض يجب أن يكون أكبر من الصفر');
@@ -406,7 +406,7 @@ class GamaeyaRepositoryImpl implements GamaeyaRepository {
         }
         if (payoutTurn < 1 || payoutTurn > existing.totalMonths) {
           throw ArgumentError(
-            'دور القبض يجب أن يكون بين ١ و ${existing.totalMonths}',
+            'دور القبض يجب أن يكون بين 1 و ${existing.totalMonths}',
           );
         }
 

@@ -124,8 +124,8 @@ void main() {
       expect(find.text('تحصيل من سارة'), findsOneWidget);
 
       // Amounts
-      expect(find.text('١٥٠ جنيه'), findsOneWidget);
-      expect(find.text('٥٠٠ جنيه'), findsOneWidget);
+      expect(find.text('150 جنيه'), findsOneWidget);
+      expect(find.text('500 جنيه'), findsOneWidget);
 
       // Badges: withdrawal and deposit
       expect(find.text('سحب (مخصومة)'), findsOneWidget);

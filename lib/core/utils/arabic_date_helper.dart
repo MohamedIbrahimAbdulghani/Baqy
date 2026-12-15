@@ -40,45 +40,45 @@ abstract final class ArabicDateHelper {
     return weekdayNames[weekday - 1];
   }
 
-  /// Formats date into `"<weekday> <day> <month>"`, e.g. "الأربعاء ٤ نوفمبر"
+  /// Formats date into `"<weekday> <day> <month>"`, e.g. "الأربعاء 4 نوفمبر"
   static String formatWeekdayDayMonth(DateTime date) {
     final weekday = getWeekdayName(date.weekday);
-    final day = date.day.toArabicDigits();
+    final day = NumberFormatter.formatDigits(date.day);
     final month = getMonthName(date.month);
     return '$weekday $day $month';
   }
 
-  /// Formats time into 12-hour Arabic format with period, e.g. "٩:٢٠ ص" or "٥:٤٠ م"
+  /// Formats time into 12-hour Arabic format with period, e.g. "9:20 ص" or "5:40 م"
   static String formatTime(DateTime dateTime) {
     final local = dateTime.toLocal();
     final hour12 = local.hour % 12 == 0 ? 12 : local.hour % 12;
     final minute = local.minute.toString().padLeft(2, '0');
     final period = local.hour < 12 ? 'ص' : 'م';
-    return '${hour12.toArabicDigits()}:${minute.toArabicDigits()} $period';
+    return '${NumberFormatter.formatDigits(hour12)}:${NumberFormatter.formatDigits(minute)} $period';
   }
 
-  /// Formats date and time into `"<day> <month> - <time>"`, e.g. "٤ نوفمبر - ٩:٢٠ ص"
+  /// Formats date and time into `"<day> <month> - <time>"`, e.g. "4 نوفمبر - 9:20 ص"
   static String formatDateTime(DateTime dateTime) {
     final local = dateTime.toLocal();
-    final day = local.day.toArabicDigits();
+    final day = NumberFormatter.formatDigits(local.day);
     final month = getMonthName(local.month);
     final time = formatTime(local);
     return '$day $month - $time';
   }
 
-  /// Formats transaction count into Arabic text, e.g. "مرة واحدة", "٢ مرات", "٣ مرات"
+  /// Formats transaction count into Arabic text, e.g. "مرة واحدة", "2 مرات", "3 مرات"
   static String formatCount(int count) {
     if (count == 1) {
       return 'مرة واحدة';
     }
-    return '${count.toArabicDigits()} مرات';
+    return '${NumberFormatter.formatDigits(count)} مرات';
   }
 
-  /// Formats year and month into display string, e.g. "نوفمبر ٢٠٢٦"
+  /// Formats year and month into display string, e.g. "نوفمبر 2026"
   static String formatMonthYear(int year, int month) {
     final name = getMonthName(month);
-    final yearArabic = year.toArabicDigits();
-    return '$name $yearArabic';
+    final yearDisplay = NumberFormatter.formatDigits(year);
+    return '$name $yearDisplay';
   }
 
   /// Converts year and month to standardized database key "YYYY-MM" (e.g. "2026-11")
@@ -112,13 +112,13 @@ abstract final class ArabicDateHelper {
     }
   }
 
-  /// Returns display title from a "YYYY-MM" string, e.g. "2026-11" -> "نوفمبر ٢٠٢٦"
+  /// Returns display title from a "YYYY-MM" string, e.g. "2026-11" -> "نوفمبر 2026"
   static String formatYearMonthKeyToDisplay(String yearMonth) {
     final (year, month) = parseYearMonthKey(yearMonth);
     return formatMonthYear(year, month);
   }
 
-  /// Tries to parse a display title like "نوفمبر ٢٠٢٦" back into "YYYY-MM"
+  /// Tries to parse a display title like "نوفمبر 2026" or "نوفمبر ٢٠٢٦" back into "YYYY-MM"
   static String? tryParseDisplayToYearMonth(String display) {
     final trimmed = display.trim();
     if (RegExp(r'^\d{4}-(0[1-9]|1[0-2])$').hasMatch(trimmed)) {
@@ -128,17 +128,7 @@ abstract final class ArabicDateHelper {
       final name = monthNames[m];
       if (trimmed.startsWith(name)) {
         final rest = trimmed.substring(name.length).trim();
-        final englishYear = rest
-            .replaceAll('٠', '0')
-            .replaceAll('١', '1')
-            .replaceAll('٢', '2')
-            .replaceAll('٣', '3')
-            .replaceAll('٤', '4')
-            .replaceAll('٥', '5')
-            .replaceAll('٦', '6')
-            .replaceAll('٧', '7')
-            .replaceAll('٨', '8')
-            .replaceAll('٩', '9');
+        final englishYear = NumberFormatter.toWesternDigits(rest);
         final year = int.tryParse(englishYear);
         if (year != null) {
           return formatYearMonthKey(year, m + 1);

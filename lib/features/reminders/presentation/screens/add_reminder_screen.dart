@@ -141,7 +141,7 @@ class _AddReminderScreenState extends ConsumerState<AddReminderScreen> {
     if (sanitizedName.isEmpty) {
       nameErr = 'من فضلك اكتب اسم الموعد';
     } else if (sanitizedName.length > 40) {
-      nameErr = 'اسم الموعد يجب ألا يتجاوز ٤٠ حرفاً';
+      nameErr = 'اسم الموعد يجب ألا يتجاوز 40 حرفاً';
     }
 
     final rawAmount = _amountController.text;
@@ -150,7 +150,7 @@ class _AddReminderScreenState extends ConsumerState<AddReminderScreen> {
     if (amountEgp == null || amountEgp <= 0) {
       amountErr = 'من فضلك اكتب المبلغ';
     } else if (amountEgp > 100000000) {
-      amountErr = 'الحد الأقصى للمبلغ ١٠٠,٠٠٠,٠٠٠ جنيه';
+      amountErr = 'الحد الأقصى للمبلغ 100,000,000 جنيه';
     }
 
     if (nameErr != null || amountErr != null) {
@@ -466,7 +466,7 @@ class _AddReminderScreenState extends ConsumerState<AddReminderScreen> {
                           ),
                         ),
                         child: Text(
-                          '${_selectedDate.day.toArabicDigits()} ${ArabicDateHelper.getMonthName(_selectedDate.month)}',
+                          '${NumberFormatter.formatDigits(_selectedDate.day)} ${ArabicDateHelper.getMonthName(_selectedDate.month)}',
                           style: TextStyle(
                             fontFamily: AppTheme.fontFamily,
                             fontSize: 16.0,
@@ -525,7 +525,7 @@ class _AddReminderScreenState extends ConsumerState<AddReminderScreen> {
                       children: [
                         Expanded(
                           child: _SegmentButton(
-                            label: '٣ أيام',
+                            label: '3 أيام',
                             isSelected: _leadDays == 3,
                             onTap: () => setState(() => _leadDays = 3),
                           ),

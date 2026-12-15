@@ -85,7 +85,7 @@ class GoalCard extends StatelessWidget {
                               ),
                               const SizedBox(width: 8.0),
                               Text(
-                                '${goal.percentage.toArabicDigits()}٪',
+                                '${NumberFormatter.formatDigits(goal.percentage)}٪',
                                 style: const TextStyle(
                                   fontFamily: AppTheme.fontFamily,
                                   fontSize: 13.0,

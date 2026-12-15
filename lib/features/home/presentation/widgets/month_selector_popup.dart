@@ -110,7 +110,7 @@ class _MonthSelectorPopupState extends ConsumerState<MonthSelectorPopup> {
                 else
                   const SizedBox(width: 20.0),
                 Text(
-                  year.toArabicDigits(),
+                  NumberFormatter.formatDigits(year),
                   style: TextStyle(
                     fontFamily: AppTheme.fontFamily,
                     fontSize: 18.0,
@@ -159,7 +159,7 @@ class _MonthSelectorPopupState extends ConsumerState<MonthSelectorPopup> {
                   size: 22.0,
                 ),
                 Text(
-                  _activeYear.toArabicDigits(),
+                  NumberFormatter.formatDigits(_activeYear),
                   style: TextStyle(
                     fontFamily: AppTheme.fontFamily,
                     fontSize: 18.0,

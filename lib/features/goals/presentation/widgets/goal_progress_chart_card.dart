@@ -116,7 +116,7 @@ class GoalProgressChartCard extends StatelessWidget {
                                 opacity: 0,
                                 child: Column(
                                   children: [
-                                    Text('${goal.percentage.toArabicDigits()}٪ من الهدف'),
+                                    Text('${NumberFormatter.formatDigits(goal.percentage)}٪ من الهدف'),
                                     const Text('المبلغ المطلوب'),
                                     Text('${NumberFormatter.formatCurrency(goal.targetEgp)} جنيه'),
                                   ],

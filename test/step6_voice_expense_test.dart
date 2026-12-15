@@ -662,7 +662,7 @@ void main() {
 
         // Home screen "آخر المصاريف" displays "غدا" and "١٥٠ جنيه"
         expect(find.text('غدا'), findsOneWidget);
-        expect(find.text('١٥٠ جنيه'), findsWidgets);
+        expect(find.text('150 جنيه'), findsWidgets);
 
         await tester.pumpWidget(const SizedBox.shrink());
         await tester.pump(const Duration(milliseconds: 50));

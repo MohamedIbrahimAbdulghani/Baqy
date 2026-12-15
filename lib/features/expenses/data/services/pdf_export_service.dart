@@ -959,13 +959,7 @@ class PdfExportService {
   }
 
   static String _toEnglishDigits(String input) {
-    const arabic = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
-    const english = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'];
-    var result = input;
-    for (int i = 0; i < 10; i++) {
-      result = result.replaceAll(arabic[i], english[i]);
-    }
-    return result;
+    return NumberFormatter.toWesternDigits(input);
   }
 
   static PdfColor _parsePdfColor(String hex) {

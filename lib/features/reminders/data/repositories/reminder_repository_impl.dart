@@ -125,7 +125,7 @@ class ReminderRepositoryImpl implements ReminderRepository {
       throw ArgumentError('الاسم مطلوب ولا يمكن تركه فارغاً');
     }
     if (stripped.length > 40) {
-      throw ArgumentError('اسم الموعد يجب ألا يتجاوز ٤٠ حرفاً');
+      throw ArgumentError('اسم الموعد يجب ألا يتجاوز 40 حرفاً');
     }
     return stripped;
   }
@@ -136,7 +136,7 @@ class ReminderRepositoryImpl implements ReminderRepository {
     }
     const maxPiastres = 100000000 * 100; // 100,000,000 EGP in piastres
     if (amountPiastres > maxPiastres) {
-      throw ArgumentError('الحد الأقصى للمبلغ ١٠٠,٠٠٠,٠٠٠ جنيه');
+      throw ArgumentError('الحد الأقصى للمبلغ 100,000,000 جنيه');
     }
   }
 
@@ -148,7 +148,7 @@ class ReminderRepositoryImpl implements ReminderRepository {
 
   void _validateLeadDays(int leadDays) {
     if (leadDays != 1 && leadDays != 2 && leadDays != 3) {
-      throw ArgumentError('أيام التنبيه يجب أن تكون ١ أو ٢ أو ٣ أيام');
+      throw ArgumentError('أيام التنبيه يجب أن تكون 1 أو 2 أو 3 أيام');
     }
   }
 }

@@ -502,11 +502,11 @@ void main() {
         expect(contentOwe.title, equals('Baqy'));
         expect(
           contentOwe.body.split('\n')[0],
-          equals('عليك ٤,٠٠٠ جنيه لـ أحمد كمان يومين'),
+          equals('عليك 4,000 جنيه لـ أحمد كمان يومين'),
         );
         expect(
           contentOwe.body.split('\n')[1],
-          contains('٤,٠٠٠ جنيه · الجمعة ٢٠ نوفمبر'),
+          contains('4,000 جنيه · الجمعة 20 نوفمبر'),
         );
 
         // 4. Exact wording for "ليا"
@@ -520,11 +520,11 @@ void main() {
         expect(contentOwed.title, equals('Baqy'));
         expect(
           contentOwed.body.split('\n')[0],
-          equals('ليك ١,٥٠٠ جنيه عند سارة كمان يومين'),
+          equals('ليك 1,500 جنيه عند سارة كمان يومين'),
         );
         expect(
           contentOwed.body.split('\n')[1],
-          contains('١,٥٠٠ جنيه · الجمعة ٢٠ نوفمبر'),
+          contains('1,500 جنيه · الجمعة 20 نوفمبر'),
         );
       },
     );
@@ -662,7 +662,7 @@ void main() {
         // Updates instantly without reload!
         expect(find.text('وليد'), findsOneWidget);
         expect(find.text('إجمالي اللي عليك'), findsOneWidget);
-        expect(find.text('٥,٠٠٠ جنيه'), findsWidgets);
+        expect(find.text('5,000 جنيه'), findsWidgets);
       },
     );
 
@@ -897,7 +897,7 @@ void main() {
 
       // Header row with "تم تحقيقها" and count "١"
       expect(find.text('تم تحقيقها'), findsOneWidget);
-      expect(find.text('١'), findsOneWidget);
+      expect(find.text('1'), findsOneWidget);
 
       // Expand accordion
       await tester.tap(find.text('تم تحقيقها'));

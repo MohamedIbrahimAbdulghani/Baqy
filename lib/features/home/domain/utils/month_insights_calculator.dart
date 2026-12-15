@@ -4,13 +4,7 @@ import '../models/month_insights.dart';
 /// and period-over-period financial insights without any Flutter dependencies.
 abstract final class MonthInsightsCalculator {
   static String _formatDigits(Object value) {
-    const englishDigits = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'];
-    const arabicDigits = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
-    var result = value.toString();
-    for (var i = 0; i < englishDigits.length; i++) {
-      result = result.replaceAll(englishDigits[i], arabicDigits[i]);
-    }
-    return result;
+    return value.toString();
   }
 
   static String _formatWithThousands(int amount) {
@@ -113,7 +107,7 @@ abstract final class MonthInsightsCalculator {
       // Active current month:
       final int remainingDays = (daysInMonth - current.day + 1);
       if (remainingDays <= 0 || remainingEgp <= 0) {
-        dailyAllowanceText = 'المتوسط اليومي المسموح لحد آخر الشهر:\n٠ جنيه';
+        dailyAllowanceText = 'المتوسط اليومي المسموح لحد آخر الشهر:\n0 جنيه';
       } else {
         final int allowance = (remainingEgp / remainingDays).round();
         dailyAllowanceText =

@@ -57,7 +57,7 @@ void main() {
         child: MaterialApp(
           home: Scaffold(
             body: HomeTopBar(
-              selectedMonthText: 'نوفمبر ٢٠٢٦',
+              selectedMonthText: 'نوفمبر 2026',
               onTapMonthSelector: () {},
             ),
           ),
@@ -111,7 +111,7 @@ void main() {
           supportedLocales: AppLocalizations.supportedLocales,
           home: Scaffold(
             body: HomeTopBar(
-              selectedMonthText: 'ديسمبر ٢٠٢٦',
+              selectedMonthText: 'ديسمبر 2026',
               onTapMonthSelector: () {},
               clock: () => fakeNow,
             ),

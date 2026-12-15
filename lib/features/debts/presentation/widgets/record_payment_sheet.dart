@@ -204,7 +204,7 @@ class _RecordPaymentSheetState extends State<RecordPaymentSheet> {
                 ),
                 decoration: InputDecoration(
                   border: InputBorder.none,
-                  hintText: '٠',
+                  hintText: '0',
                   hintStyle: TextStyle(
                     fontFamily: AppTheme.fontFamily,
                     color: AppColors.secondaryText,

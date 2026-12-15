@@ -505,7 +505,7 @@ void main() {
         // Verify exact confirmation message
         expect(
           find.text(
-            'تسجيل قسط شهر ١ بمبلغ ١,٠٠٠ جنيه؟ مش هتقدر تعدّله أو تمسحه بعد كده.',
+            'تسجيل قسط شهر 1 بمبلغ 1,000 جنيه؟ مش هتقدر تعدّله أو تمسحه بعد كده.',
           ),
           findsOneWidget,
         );
@@ -1419,7 +1419,7 @@ void main() {
         );
         expect(payFinderDec, findsOneWidget);
         expect(tester.widget<ElevatedButton>(payFinderDec).onPressed, isNull);
-        expect(find.text('يتفعل في شهر يناير ٢٠٢٧'), findsNWidgets(2));
+        expect(find.text('يتفعل في شهر يناير 2027'), findsNWidgets(2));
 
         final payoutFinderDec = find.ancestor(
           of: find.text('قبضت الجمعية'),
@@ -1747,9 +1747,9 @@ void main() {
         expect(find.text('ذكّرني قبل القبض'), findsOneWidget);
         expect(find.text('يوم الميعاد'), findsOneWidget);
         expect(find.text('قبلها بيوم'), findsOneWidget);
-        expect(find.text('قبلها بـ ٣ أيام'), findsOneWidget);
+        expect(find.text('قبلها بـ 3 أيام'), findsOneWidget);
 
-        final threeDaysPill = find.text('قبلها بـ ٣ أيام');
+        final threeDaysPill = find.text('قبلها بـ 3 أيام');
         await tester.ensureVisible(threeDaysPill);
         await tester.tap(threeDaysPill);
         await tester.pumpAndSettle();
@@ -2202,8 +2202,8 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text('تأكيد قبض الجمعية'), findsOneWidget);
-        expect(find.textContaining('٣,٠٠٠'), findsWidgets);
-        expect(find.textContaining('ديسمبر ٢٠٢٦'), findsWidgets);
+        expect(find.textContaining('3,000'), findsWidgets);
+        expect(find.textContaining('ديسمبر 2026'), findsWidgets);
         expect(find.text('تأكيد القبض'), findsOneWidget);
         expect(find.text('لسه'), findsOneWidget);
 
@@ -3106,7 +3106,7 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(find.text('لسه عليك ٣ قسط (٣,٠٠٠ جنيه)'), findsOneWidget);
+        expect(find.text('لسه عليك 3 قسط (3,000 جنيه)'), findsOneWidget);
         final cancelBtnFinder = find.ancestor(
           of: find.text('إلغاء الجمعية'),
           matching: find.byWidgetPredicate((w) => w is ButtonStyleButton),
@@ -3125,7 +3125,7 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        expect(find.text('لسه عليك ٣ قسط (٣,٠٠٠ جنيه)'), findsOneWidget);
+        expect(find.text('لسه عليك 3 قسط (3,000 جنيه)'), findsOneWidget);
 
         await tester.pumpWidget(const SizedBox.shrink());
         container.dispose();
@@ -3429,7 +3429,7 @@ void main() {
         await tester.tap(find.text('قبضت الجمعية'));
         await tester.pumpAndSettle();
 
-        expect(find.text('لسه عليك ٢ قسط، ادفعهم الأول'), findsOneWidget);
+        expect(find.text('لسه عليك 2 قسط، ادفعهم الأول'), findsOneWidget);
         await tester.tap(find.text('دفعت القسط').last);
         await tester.pumpAndSettle();
 
@@ -4106,7 +4106,7 @@ void main() {
           prevMonthName: 'نوفمبر',
           now: decClock,
         );
-        expect(insights.comparisonText, contains('٤٠٪'));
+        expect(insights.comparisonText, contains('40٪'));
 
         // Month with no refunds (Nov 2026) is completely unchanged
         await expenseRepo.setMonthBudget(yearMonth: '2026-11', amount: 100000);
@@ -4162,7 +4162,7 @@ void main() {
           typeExpenseLabel: 'مصروف',
           typeIncomeLabel: 'دخل',
           typeSavingLabel: 'تحويش',
-          monthTitle: 'ديسمبر ٢٠٢٦',
+          monthTitle: 'ديسمبر 2026',
           categoryIncomeLabel: 'دخل',
         );
         expect(exportData, isNotNull);

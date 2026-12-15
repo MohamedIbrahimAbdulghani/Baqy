@@ -2,7 +2,6 @@ import 'package:baqy/core/database/app_database.dart';
 import 'package:baqy/core/utils/arabic_date_helper.dart';
 import 'package:baqy/core/utils/cairo_time_helper.dart';
 import 'package:baqy/core/utils/category_matcher.dart';
-import 'package:baqy/core/utils/number_formatter.dart';
 import 'package:baqy/core/widgets/action_feedback_dialog.dart';
 import 'package:baqy/features/expenses/data/repositories/expense_repository_impl.dart';
 import 'package:baqy/features/expenses/data/services/gemini_expense_parser.dart';
@@ -363,8 +362,8 @@ void main() {
       expect(find.text('مواصلات'), findsWidgets);
       expect(find.text('فطار'), findsWidgets);
 
-      // Verify Live Total is 170 جنيه (in Arabic digits)
-      expect(find.textContaining(170.toArabicDigits()), findsOneWidget);
+      // Verify Live Total is 170 جنيه (in Western digits)
+      expect(find.textContaining('170'), findsOneWidget);
 
       // Tap save
       final saveBtn = find.text('حفظ الكل');

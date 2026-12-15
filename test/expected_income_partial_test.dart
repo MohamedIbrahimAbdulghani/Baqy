@@ -781,7 +781,7 @@ void main() {
       // Enter 15000 > 14000 -> shows validation error & blocks save
       await tester.enterText(find.byType(TextFormField), '15000');
       await tester.pumpAndSettle();
-      expect(find.text('المبلغ أكبر من المتبقي (١٤,٠٠٠ جنيه)'), findsOneWidget);
+      expect(find.text('المبلغ أكبر من المتبقي (14,000 جنيه)'), findsOneWidget);
       await tester.tap(find.text('تأكيد الاستلام'));
       await tester.pumpAndSettle();
       expect(await expectedRepo.getAllReceipts(), isEmpty);
@@ -789,7 +789,7 @@ void main() {
       // Enter 7000 -> shows "الباقي ٧,٠٠٠ جنيه، هتستلمه إمتى؟" and "مش دلوقتي"
       await tester.enterText(find.byType(TextFormField), '7000');
       await tester.pumpAndSettle();
-      expect(find.text('الباقي ٧,٠٠٠ جنيه، هتستلمه إمتى؟'), findsOneWidget);
+      expect(find.text('الباقي 7,000 جنيه، هتستلمه إمتى؟'), findsOneWidget);
       expect(find.text('مش دلوقتي'), findsOneWidget);
 
       await tester.tap(find.text('تأكيد الاستلام'));
@@ -838,7 +838,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(LinearProgressIndicator), findsOneWidget);
-      expect(find.text('الباقي ١٥ ديسمبر'), findsOneWidget);
+      expect(find.text('الباقي 15 ديسمبر'), findsOneWidget);
       expect(find.textContaining('استلمت'), findsWidgets);
 
       // Tap the partial card -> opens ExpectedIncomePartsScreen
@@ -847,10 +847,10 @@ void main() {
 
       expect(find.byType(ExpectedIncomePartsScreen), findsOneWidget);
       expect(find.text('الأجزاء'), findsOneWidget);
-      expect(find.text('١٤,٠٠٠ جنيه'), findsOneWidget);
-      expect(find.text('+٧,٠٠٠ جنيه'), findsOneWidget);
-      expect(find.text('متبقي ٧,٠٠٠ جنيه'), findsOneWidget);
-      expect(find.text('الميعاد ١٥ ديسمبر ٢٠٢٦'), findsOneWidget);
+      expect(find.text('14,000 جنيه'), findsOneWidget);
+      expect(find.text('+7,000 جنيه'), findsOneWidget);
+      expect(find.text('متبقي 7,000 جنيه'), findsOneWidget);
+      expect(find.text('الميعاد 15 ديسمبر 2026'), findsOneWidget);
 
       // Complete the remainder via repository -> Parts screen updates to show "اكتمل"
       await expectedRepo.confirmReceipt(
@@ -987,7 +987,7 @@ void main() {
           isA<ArgumentError>().having(
             (e) => e.message,
             'message',
-            equals('استلمت منه ٧,٠٠٠ جنيه، مينفعش يتحذف'),
+            equals('استلمت منه 7,000 جنيه، مينفعش يتحذف'),
           ),
         ),
       );
@@ -1211,7 +1211,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(
-        find.text('هيتقفل على اللي استلمته (٧,٠٠٠ جنيه) ومينفعش يتغيّر'),
+        find.text('هيتقفل على اللي استلمته (7,000 جنيه) ومينفعش يتغيّر'),
         findsOneWidget,
       );
 

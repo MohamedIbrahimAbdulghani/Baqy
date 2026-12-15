@@ -4,7 +4,7 @@ import '../../../../l10n/app_localizations.dart';
 
 abstract final class GamaeyaFormatHelper {
   static String formatPlainInt(int value, {required bool isArabic}) {
-    return isArabic ? value.toArabicDigits() : value.toString();
+    return NumberFormatter.formatDigits(value);
   }
 
   static String formatAmount(double amount, {required bool isArabic}) {
@@ -22,7 +22,7 @@ abstract final class GamaeyaFormatHelper {
     if (frac.isEmpty) {
       return intFormatted;
     }
-    final formattedFrac = isArabic ? frac.toArabicDigits() : frac;
+    final formattedFrac = NumberFormatter.formatDigits(frac);
     return '$intFormatted.$formattedFrac';
   }
 
@@ -44,14 +44,9 @@ abstract final class GamaeyaFormatHelper {
   }
 
   static double? parsePositiveDouble(String input) {
-    var s = input.trim();
+    var s = NumberFormatter.toWesternDigits(input.trim());
     if (s.isEmpty) return null;
 
-    const arabicDigits = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
-    const englishDigits = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'];
-    for (var i = 0; i < arabicDigits.length; i++) {
-      s = s.replaceAll(arabicDigits[i], englishDigits[i]);
-    }
     s = s.replaceAll(',', '').replaceAll('،', '');
     final val = double.tryParse(s);
     if (val != null && !val.isNaN && !val.isInfinite && val > 0) {

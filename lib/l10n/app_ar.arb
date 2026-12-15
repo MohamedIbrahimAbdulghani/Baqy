@@ -251,8 +251,8 @@
   "expectedIncomeAmountLabel": "المبلغ",
   "expectedIncomeFrequencyLabel": "بيجي كل",
   "expectedIncomeFreqMonthly": "كل شهر",
-  "expectedIncomeFreqQuarterly": "كل ٣ شهور",
-  "expectedIncomeFreqSemiannual": "كل ٦ شهور",
+  "expectedIncomeFreqQuarterly": "كل 3 شهور",
+  "expectedIncomeFreqSemiannual": "كل 6 شهور",
   "expectedIncomeFreqYearly": "كل سنة",
   "expectedIncomeFreqOnce": "مرة واحدة",
   "expectedIncomeFirstDueLabel": "ميعاد الاستلام",
@@ -260,7 +260,7 @@
   "expectedIncomeRemindOptional": "اختياري، تقدر تقفله",
   "expectedIncomeOffsetOnDay": "يوم الميعاد",
   "expectedIncomeOffsetOneDay": "قبلها بيوم",
-  "expectedIncomeOffsetThreeDays": "قبلها بـ ٣ أيام",
+  "expectedIncomeOffsetThreeDays": "قبلها بـ 3 أيام",
   "expectedIncomeMenuEdit": "تعديل",
   "expectedIncomeMenuSkip": "تخطّي هذه المرة",
   "expectedIncomeMenuDelete": "حذف",
@@ -411,8 +411,8 @@
   "gamaeyaPayoutAmountLabel": "مبلغ القبض",
   "gamaeyaNameRequired": "برجاء إدخال اسم الجمعية",
   "gamaeyaAmountInvalid": "برجاء إدخال مبلغ صحيح أكبر من الصفر",
-  "gamaeyaMonthsInvalid": "عدد الشهور يجب أن يكون ١ على الأقل",
-  "gamaeyaPayoutTurnInvalid": "دور القبض يجب أن يكون بين ١ و {total}",
+  "gamaeyaMonthsInvalid": "عدد الشهور يجب أن يكون 1 على الأقل",
+  "gamaeyaPayoutTurnInvalid": "دور القبض يجب أن يكون بين 1 و {total}",
   "@gamaeyaPayoutTurnInvalid": {
     "placeholders": {
       "total": {
@@ -708,11 +708,11 @@
   "gamaeyaPaidFieldsLockedNote": "اتقفلوا بعد ما دفعت أول قسط علشان حساباتك ماتتلخبطش.",
   "gamaeyaPayoutReceivedTurnLockedNote": "القبض اتسجّل كدخل فعلي، فمينفعش تغيّر دوره.",
   "voiceServiceBusyError": "الخدمة مشغولة دلوقتي. جرّب بعد شوية، أو سجّل يدوي.",
-  "voiceRemainingFifteenSeconds": "باقي ١٥ ثانية",
+  "voiceRemainingFifteenSeconds": "باقي 15 ثانية",
   "voiceStoppedAtTwoMinutes": "وقفنا التسجيل عند دقيقتين",
   "voiceDailyLimitReached": "خلّصت تسجيلاتك الصوتية النهارده 🎙️ تقدر تسجّل يدوي دلوقتي، والصوت بيرجع بكره.",
   "voiceAddManuallyButton": "سجّل يدوي",
   "voiceOkButton": "موافق",
-  "voiceRemainingTwoHint": "باقيلك ٢ تسجيل صوتي النهارده",
+  "voiceRemainingTwoHint": "باقيلك 2 تسجيل صوتي النهارده",
   "voiceRemainingOneHint": "باقيلك تسجيل صوتي واحد النهارده"
 }

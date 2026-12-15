@@ -536,10 +536,10 @@ class AppLocalizationsAr extends AppLocalizations {
   String get expectedIncomeFreqMonthly => 'كل شهر';
 
   @override
-  String get expectedIncomeFreqQuarterly => 'كل ٣ شهور';
+  String get expectedIncomeFreqQuarterly => 'كل 3 شهور';
 
   @override
-  String get expectedIncomeFreqSemiannual => 'كل ٦ شهور';
+  String get expectedIncomeFreqSemiannual => 'كل 6 شهور';
 
   @override
   String get expectedIncomeFreqYearly => 'كل سنة';
@@ -563,7 +563,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get expectedIncomeOffsetOneDay => 'قبلها بيوم';
 
   @override
-  String get expectedIncomeOffsetThreeDays => 'قبلها بـ ٣ أيام';
+  String get expectedIncomeOffsetThreeDays => 'قبلها بـ 3 أيام';
 
   @override
   String get expectedIncomeMenuEdit => 'تعديل';
@@ -776,11 +776,11 @@ class AppLocalizationsAr extends AppLocalizations {
   String get gamaeyaAmountInvalid => 'برجاء إدخال مبلغ صحيح أكبر من الصفر';
 
   @override
-  String get gamaeyaMonthsInvalid => 'عدد الشهور يجب أن يكون ١ على الأقل';
+  String get gamaeyaMonthsInvalid => 'عدد الشهور يجب أن يكون 1 على الأقل';
 
   @override
   String gamaeyaPayoutTurnInvalid(String total) {
-    return 'دور القبض يجب أن يكون بين ١ و $total';
+    return 'دور القبض يجب أن يكون بين 1 و $total';
   }
 
   @override
@@ -1165,7 +1165,7 @@ class AppLocalizationsAr extends AppLocalizations {
       'الخدمة مشغولة دلوقتي. جرّب بعد شوية، أو سجّل يدوي.';
 
   @override
-  String get voiceRemainingFifteenSeconds => 'باقي ١٥ ثانية';
+  String get voiceRemainingFifteenSeconds => 'باقي 15 ثانية';
 
   @override
   String get voiceStoppedAtTwoMinutes => 'وقفنا التسجيل عند دقيقتين';
@@ -1181,7 +1181,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get voiceOkButton => 'موافق';
 
   @override
-  String get voiceRemainingTwoHint => 'باقيلك ٢ تسجيل صوتي النهارده';
+  String get voiceRemainingTwoHint => 'باقيلك 2 تسجيل صوتي النهارده';
 
   @override
   String get voiceRemainingOneHint => 'باقيلك تسجيل صوتي واحد النهارده';

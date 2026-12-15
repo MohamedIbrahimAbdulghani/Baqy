@@ -300,10 +300,10 @@ void main() {
 
       // Verify notification content
       expect(find.text('ترحيل متبقي الشهر السابق'), findsOneWidget);
-      expect(find.text('٢,٥٠٠ جنيه'), findsOneWidget);
+      expect(find.text('2,500 جنيه'), findsOneWidget);
       expect(find.text('متبقي من شهر أكتوبر'), findsOneWidget);
       expect(
-        find.textContaining('فيه مبلغ ٢,٥٠٠ جنيه من الشهر اللي فات (أكتوبر) هيتم نقلهم للشهر الجديد (نوفمبر)'),
+        find.textContaining('فيه مبلغ 2,500 جنيه من الشهر اللي فات (أكتوبر) هيتم نقلهم للشهر الجديد (نوفمبر)'),
         findsOneWidget,
       );
 

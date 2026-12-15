@@ -89,9 +89,9 @@ void main() {
   group('MonthOverviewCard Widget Tests', () {
     testWidgets('Renders all 3 insight rows and title', (tester) async {
       const sampleInsights = MonthInsights(
-        burnRateText: 'على معدل صرفك، الميزانية هتخلص خلال يومين (يوم ٢٩)',
-        dailyAllowanceText: 'المتوسط اليومي المسموح لحد آخر الشهر:\n٢٣٣ جنيه',
-        comparisonText: 'صرفك في شهر نوفمبر أقل من شهر أكتوبر بنسبة ٨٪',
+        burnRateText: 'على معدل صرفك، الميزانية هتخلص خلال يومين (يوم 29)',
+        dailyAllowanceText: 'المتوسط اليومي المسموح لحد آخر الشهر:\n233 جنيه',
+        comparisonText: 'صرفك في شهر نوفمبر أقل من شهر أكتوبر بنسبة 8٪',
         isBurnRateWarning: true,
         isSpendingLess: true,
       );
@@ -108,9 +108,9 @@ void main() {
       expect(find.text('نظرة على شهرك'), findsOneWidget);
 
       // Verify Rows
-      expect(find.text('على معدل صرفك، الميزانية هتخلص خلال يومين (يوم ٢٩)'), findsOneWidget);
-      expect(find.text('المتوسط اليومي المسموح لحد آخر الشهر:\n٢٣٣ جنيه'), findsOneWidget);
-      expect(find.text('صرفك في شهر نوفمبر أقل من شهر أكتوبر بنسبة ٨٪'), findsOneWidget);
+      expect(find.text('على معدل صرفك، الميزانية هتخلص خلال يومين (يوم 29)'), findsOneWidget);
+      expect(find.text('المتوسط اليومي المسموح لحد آخر الشهر:\n233 جنيه'), findsOneWidget);
+      expect(find.text('صرفك في شهر نوفمبر أقل من شهر أكتوبر بنسبة 8٪'), findsOneWidget);
 
       // Verify Icons
       expect(find.byIcon(Icons.error_outline_rounded), findsOneWidget);

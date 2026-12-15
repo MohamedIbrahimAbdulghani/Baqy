@@ -192,8 +192,8 @@ void main() {
       // Food (أكل): "٢٢٠ جنيه", "مرة واحدة"
       expect(find.text('أكل'), findsWidgets); // 1 in chart, 1 in list
       expect(find.text('مواصلات'), findsWidgets); // 1 in chart, 1 in list
-      expect(find.text('٢٢٠ جنيه'), findsOneWidget);
-      expect(find.text('١٥٠ جنيه'), findsOneWidget);
+      expect(find.text('220 جنيه'), findsOneWidget);
+      expect(find.text('150 جنيه'), findsOneWidget);
     });
 
     testWidgets('Tapping previous-day arrow changes day and updates list without opening new screen',
@@ -237,8 +237,8 @@ void main() {
       await tester.pumpAndSettle();
 
       // Day 15 shows food (150 جنيه), does NOT show bills
-      expect(find.text('١٥٠ جنيه'), findsOneWidget);
-      expect(find.text('٣٠٠ جنيه'), findsNothing);
+      expect(find.text('150 جنيه'), findsOneWidget);
+      expect(find.text('300 جنيه'), findsNothing);
 
       // Tap previous day arrow (the right arrow in the day selector card)
       // The day selector right arrow is the second arrow_forward icon on screen (first is top back arrow)
@@ -251,7 +251,7 @@ void main() {
       expect(find.text(ArabicDateHelper.formatWeekdayDayMonth(day14)), findsOneWidget);
 
       // Day 14 shows bills (300 جنيه), food is not in day 14's list
-      expect(find.text('٣٠٠ جنيه'), findsOneWidget);
+      expect(find.text('300 جنيه'), findsOneWidget);
     });
 
     testWidgets('Chart displays total month expenses and never shows categories with 0 operations or fake أخرى',
@@ -328,7 +328,7 @@ void main() {
 
       // Total month expenses is displayed in the card header
       expect(find.text('إجمالي المصاريف'), findsOneWidget);
-      expect(find.text('٢٤,٥٠٠ جنيه'), findsOneWidget);
+      expect(find.text('24,500 جنيه'), findsOneWidget);
 
       // The small category (catCafe) must be displayed directly as itself, NOT grouped into 'أخرى'
       expect(find.text(catCafe.name), findsWidgets);
@@ -389,15 +389,15 @@ void main() {
       expect(find.text('مواصلات'), findsOneWidget);
       expect(find.text(ArabicDateHelper.formatWeekdayDayMonth(day)), findsOneWidget);
 
-      // "الإجمالي" label and total "١٥٠ جنيه"
+      // "الإجمالي" label and total "150 جنيه"
       expect(find.text('الإجمالي'), findsOneWidget);
-      expect(find.text('١٥٠ جنيه'), findsOneWidget);
+      expect(find.text('150 جنيه'), findsOneWidget);
 
       // Transactions
       expect(find.text('رجعت الشرقية'), findsOneWidget);
       expect(find.text('رحت القاهرة'), findsOneWidget);
-      expect(find.text('١٠٠ جنيه'), findsOneWidget);
-      expect(find.text('٥٠ جنيه'), findsOneWidget);
+      expect(find.text('100 جنيه'), findsOneWidget);
+      expect(find.text('50 جنيه'), findsOneWidget);
     });
 
     testWidgets('CategoryDetailsScreen for whole month shows date and time for each transaction',
@@ -445,11 +445,11 @@ void main() {
       expect(find.text(monthYearTitle), findsOneWidget);
 
       // Total "٤٠٠ جنيه" (250 + 150)
-      expect(find.text('٤٠٠ جنيه'), findsOneWidget);
+      expect(find.text('400 جنيه'), findsOneWidget);
       expect(find.text('عزومة'), findsOneWidget);
-      expect(find.text('٢٥٠ جنيه'), findsOneWidget);
+      expect(find.text('250 جنيه'), findsOneWidget);
       expect(find.text('سوبرماركت'), findsOneWidget);
-      expect(find.text('١٥٠ جنيه'), findsOneWidget);
+      expect(find.text('150 جنيه'), findsOneWidget);
 
       // Subtitle contains both day/month and time
       expect(find.textContaining(monthName), findsWidgets);

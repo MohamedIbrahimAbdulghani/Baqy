@@ -597,7 +597,7 @@ class _AddDebtScreenState extends ConsumerState<AddDebtScreen> {
                                     const SizedBox(width: 10.0),
                                     Text(
                                       _dueDate != null
-                                          ? '${_dueDate!.day.toArabicDigits()} ${ArabicDateHelper.getMonthName(_dueDate!.month)}'
+                                          ? '${NumberFormatter.formatDigits(_dueDate!.day)} ${ArabicDateHelper.getMonthName(_dueDate!.month)}'
                                           : 'بدون تاريخ سداد (غير محدد)',
                                       style: TextStyle(
                                         fontFamily: AppTheme.fontFamily,
@@ -693,7 +693,7 @@ class _AddDebtScreenState extends ConsumerState<AddDebtScreen> {
                             children: [
                               Expanded(
                                 child: _LeadDaysChip(
-                                  label: '٣ أيام',
+                                  label: '3 أيام',
                                   isSelected: _leadDays == 3,
                                   onTap: () => setState(() => _leadDays = 3),
                                 ),

@@ -690,7 +690,7 @@ class ExpectedIncomeRepositoryImpl implements ExpectedIncomeRepository {
       throw ArgumentError('الاسم مطلوب ولا يمكن تركه فارغاً');
     }
     if (stripped.length > 40) {
-      throw ArgumentError('الاسم يجب ألا يتجاوز ٤٠ حرفاً');
+      throw ArgumentError('الاسم يجب ألا يتجاوز 40 حرفاً');
     }
     return stripped;
   }
@@ -701,13 +701,13 @@ class ExpectedIncomeRepositoryImpl implements ExpectedIncomeRepository {
     }
     const maxPiastres = 100000000 * 100;
     if (amountPiastres > maxPiastres) {
-      throw ArgumentError('الحد الأقصى للمبلغ ١٠٠,٠٠٠,٠٠٠ جنيه');
+      throw ArgumentError('الحد الأقصى للمبلغ 100,000,000 جنيه');
     }
   }
 
   void _validateOffsetDays(int offsetDays) {
     if (offsetDays != 0 && offsetDays != 1 && offsetDays != 3) {
-      throw ArgumentError('أيام التنبيه يجب أن تكون ٠ أو ١ أو ٣ أيام');
+      throw ArgumentError('أيام التنبيه يجب أن تكون 0 أو 1 أو 3 أيام');
     }
   }
 }

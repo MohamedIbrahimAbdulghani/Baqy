@@ -559,13 +559,13 @@ void main() {
       final container = ProviderScope.containerOf(capturedCtx);
       container.read(voiceRecordingDurationProvider.notifier).setVal(40);
       await tester.pump();
-      expect(find.text('٠٠:٤٠'), findsOneWidget);
-      expect(find.text('باقي ١٥ ثانية'), findsNothing);
+      expect(find.text('00:40'), findsOneWidget);
+      expect(find.text('باقي 15 ثانية'), findsNothing);
 
       container.read(voiceRecordingDurationProvider.notifier).setVal(105);
       await tester.pump();
-      expect(find.text('٠١:٤٥'), findsOneWidget);
-      expect(find.text('باقي ١٥ ثانية'), findsOneWidget);
+      expect(find.text('01:45'), findsOneWidget);
+      expect(find.text('باقي 15 ثانية'), findsOneWidget);
     });
 
     testWidgets('9. At 120 seconds recording stops, processes audio normally (not discarded), and shows note', (tester) async {
@@ -984,17 +984,48 @@ void main() {
       );
     });
 
-    testWidgets('16. Remaining-count hint appears ONLY when 2 or fewer remain (2 and 1)', (tester) async {
+    testWidgets('16. Nothing counter-related while idle; tapping mic shows short-lived chip per remaining count (5..1) and fades after ~3s', (tester) async {
       final db = AppDatabase(NativeDatabase.memory());
       addTearDown(db.close);
+      tester.view.physicalSize = const Size(360, 800);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
 
-      Future<void> pumpFabWithRemaining(int remaining) async {
+      final audioFile = createTempAudioFile('chip_test.m4a');
+      final fakeAudio = _FakeAudioRecordingService(audioFilePath: audioFile.path);
+      final transport = _FakeAudioTransport(({
+        required model,
+        required systemPrompt,
+        required audioBytes,
+        required userText,
+        required responseSchema,
+        required timeout,
+        required includeThinking,
+      }) async =>
+          '{"transcript":"قهوة","is_multi_expense":false,"operations":[]}');
+      final parser = GeminiExpenseParser(audioTransport: transport);
+
+      final expectedChipTexts = <int, String>{
+        5: 'لسه ليك 5 تسجيلات النهارده',
+        4: 'لسه ليك 4 تسجيلات النهارده',
+        3: 'لسه ليك 3 تسجيلات النهارده',
+        2: 'لسه ليك تسجيلين النهارده',
+        1: 'ده آخر تسجيل ليك النهارده',
+      };
+
+      for (final remaining in [5, 4, 3, 2, 1, 0]) {
+        SharedPreferences.setMockInitialValues({});
+        final uid = 'chip_user_$remaining';
+
         await tester.pumpWidget(
           ProviderScope(
             key: ValueKey(remaining),
             overrides: [
               appDatabaseProvider.overrideWithValue(db),
-              voiceRemainingTodayProvider.overrideWith((ref) async => remaining),
+              expenseRepositoryProvider.overrideWithValue(ExpenseRepositoryImpl(db)),
+              audioRecordingServiceProvider.overrideWithValue(fakeAudio),
+              geminiExpenseParserProvider.overrideWithValue(parser),
+              activeUserIdProvider.overrideWith(() => _FakeActiveUserIdNotifier(uid)),
             ],
             child: MaterialApp(
               locale: const Locale('ar'),
@@ -1010,28 +1041,53 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        // Open speed dial
+
+        final fabContext = tester.element(find.byType(HomeSpeedDialFab));
+        final container = ProviderScope.containerOf(fabContext);
+        final limitService = container.read(voiceDailyLimitServiceProvider);
+        for (int i = 0; i < dailyVoiceLimit - remaining; i++) {
+          await limitService.incrementUsedToday(uid);
+        }
+        container.invalidate(voiceRemainingTodayProvider);
+        await tester.pumpAndSettle();
+
+        // Open speed dial (idle) -> nothing counter-related shown
         await tester.tap(find.byIcon(Icons.add));
         await tester.pumpAndSettle();
+
+        expect(find.textContaining('متبقي'), findsNothing);
+        expect(find.textContaining('لسه ليك'), findsNothing);
+        expect(find.textContaining('آخر تسجيل'), findsNothing);
+        expect(find.textContaining('باقيلك'), findsNothing);
+
+        // Tap mic to start recording
+        await tester.tap(find.byIcon(Icons.mic_none_rounded));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 50));
+
+        if (remaining == 0) {
+          expect(find.textContaining('لسه ليك'), findsNothing);
+          expect(find.textContaining('آخر تسجيل'), findsNothing);
+          expect(find.text('سجّل يدوي'), findsOneWidget);
+          // Dismiss dialog
+          await tester.tap(find.text('موافق'));
+          await tester.pumpAndSettle();
+        } else {
+          final expectedText = expectedChipTexts[remaining]!;
+          expect(find.text(expectedText), findsOneWidget);
+          // Recording started immediately without counting yet
+          expect(await limitService.getRemainingToday(uid), remaining);
+
+          // Wait ~3s + fade duration -> chip fades out and is removed
+          await tester.pump(const Duration(seconds: 3));
+          await tester.pump(const Duration(milliseconds: 350));
+          expect(find.text(expectedText), findsNothing);
+
+          // Clean up active recording state before next iteration
+          await container.read(voiceRecordingProvider.notifier).cancelRecording();
+          await tester.pumpAndSettle();
+        }
       }
-
-      // 3 remaining -> no hint
-      await pumpFabWithRemaining(3);
-      expect(find.text('باقيلك ٢ تسجيل صوتي النهارده'), findsNothing);
-      expect(find.text('باقيلك تسجيل صوتي واحد النهارده'), findsNothing);
-
-      // 2 remaining -> shows 2 hint
-      await pumpFabWithRemaining(2);
-      expect(find.text('باقيلك ٢ تسجيل صوتي النهارده'), findsOneWidget);
-
-      // 1 remaining -> shows 1 hint
-      await pumpFabWithRemaining(1);
-      expect(find.text('باقيلك تسجيل صوتي واحد النهارده'), findsOneWidget);
-
-      // 0 remaining -> no remaining hint
-      await pumpFabWithRemaining(0);
-      expect(find.text('باقيلك ٢ تسجيل صوتي النهارده'), findsNothing);
-      expect(find.text('باقيلك تسجيل صوتي واحد النهارده'), findsNothing);
     });
 
     testWidgets('18. Goal voice mode shares the daily counter', (tester) async {
@@ -1291,6 +1347,357 @@ void main() {
 
       final limitService = container.read(voiceDailyLimitServiceProvider);
       expect(await limitService.getUsedToday('user_bad_req'), 0);
+    });
+  });
+
+  group('Voice Daily Limit Single-Count Regression Tests', () {
+    testWidgets('22. One successful normal-mic recording via review sheet leaves 4 remaining', (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final db = AppDatabase(NativeDatabase.memory());
+      addTearDown(db.close);
+      final repo = ExpenseRepositoryImpl(db);
+      final now = DateTime.now();
+      await repo.setMonthBudget(
+        yearMonth: '${now.year}-${now.month.toString().padLeft(2, '0')}',
+        amount: 1000000,
+      );
+
+      final audioFile = createTempAudioFile('single_ok.m4a');
+      final fakeAudio = _FakeAudioRecordingService(audioFilePath: audioFile.path);
+      final transport = _FakeAudioTransport(({
+        required model,
+        required systemPrompt,
+        required audioBytes,
+        required userText,
+        required responseSchema,
+        required timeout,
+        required includeThinking,
+      }) async =>
+          '{"transcript":"قهوة 50","is_multi_expense":false,"operations":[{"type":"expense","amount":50,"category":"أكل","description":"قهوة","source_text":"قهوة 50","confidence":0.95,"needs_review":false}]}');
+      final parser = GeminiExpenseParser(audioTransport: transport);
+
+      late BuildContext capturedCtx;
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            appDatabaseProvider.overrideWithValue(db),
+            expenseRepositoryProvider.overrideWithValue(ExpenseRepositoryImpl(db)),
+            audioRecordingServiceProvider.overrideWithValue(fakeAudio),
+            geminiExpenseParserProvider.overrideWithValue(parser),
+            activeUserIdProvider.overrideWith(() => _FakeActiveUserIdNotifier('user_single_ok')),
+          ],
+          child: MaterialApp(
+            locale: const Locale('ar'),
+            localizationsDelegates: const [
+              AppLocalizations.delegate,
+              GlobalMaterialLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+            ],
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Consumer(
+              builder: (context, ref, _) {
+                capturedCtx = context;
+                return const Scaffold(body: HomeSpeedDialFab());
+              },
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final container = ProviderScope.containerOf(capturedCtx);
+      final limitService = container.read(voiceDailyLimitServiceProvider);
+      expect(await limitService.getRemainingToday('user_single_ok'), 5);
+
+      await tester.runAsync(() async {
+        unawaited(
+          container.read(voiceRecordingProvider.notifier).processAudioFile(
+                audioFile.path,
+                context: capturedCtx,
+              ),
+        );
+        for (int i = 0; i < 40; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 50));
+          if (find.text('حفظ الكل').evaluate().isNotEmpty) break;
+        }
+      });
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('حفظ الكل'));
+      await tester.pumpAndSettle();
+
+      expect(await limitService.getUsedToday('user_single_ok'), 1);
+      expect(await limitService.getRemainingToday('user_single_ok'), 4);
+
+      // Next mic tap shows 4 remaining in the chip before counting
+      await tester.tap(find.byIcon(Icons.add));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.mic_none_rounded));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(find.text('لسه ليك 4 تسجيلات النهارده'), findsOneWidget);
+
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pump(const Duration(milliseconds: 350));
+      await container.read(voiceRecordingProvider.notifier).cancelRecording();
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('23. Failed recording (or cancelled review) leaves remaining count unchanged at 5', (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final db = AppDatabase(NativeDatabase.memory());
+      addTearDown(db.close);
+      final repo = ExpenseRepositoryImpl(db);
+      final now = DateTime.now();
+      await repo.setMonthBudget(
+        yearMonth: '${now.year}-${now.month.toString().padLeft(2, '0')}',
+        amount: 1000000,
+      );
+
+      final audioFile = createTempAudioFile('failed_rec.m4a');
+      final transport = _FakeAudioTransport(({
+        required model,
+        required systemPrompt,
+        required audioBytes,
+        required userText,
+        required responseSchema,
+        required timeout,
+        required includeThinking,
+      }) async =>
+          throw Exception('network_failure'));
+      final parser = GeminiExpenseParser(audioTransport: transport);
+
+      late BuildContext capturedCtx;
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            appDatabaseProvider.overrideWithValue(db),
+            expenseRepositoryProvider.overrideWithValue(ExpenseRepositoryImpl(db)),
+            audioRecordingServiceProvider.overrideWithValue(_FakeAudioRecordingService()),
+            geminiExpenseParserProvider.overrideWithValue(parser),
+            activeUserIdProvider.overrideWith(() => _FakeActiveUserIdNotifier('user_failed_rec')),
+          ],
+          child: MaterialApp(
+            locale: const Locale('ar'),
+            localizationsDelegates: const [
+              AppLocalizations.delegate,
+              GlobalMaterialLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+            ],
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Consumer(
+              builder: (context, ref, _) {
+                capturedCtx = context;
+                return const Scaffold(body: SizedBox());
+              },
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final container = ProviderScope.containerOf(capturedCtx);
+      await tester.runAsync(() async {
+        unawaited(
+          container.read(voiceRecordingProvider.notifier).processAudioFile(
+                audioFile.path,
+                context: capturedCtx,
+              ),
+        );
+        for (int i = 0; i < 30; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 50));
+          if (!container.read(voiceIsAnalyzingProvider) && i >= 2) break;
+        }
+      });
+      await tester.pumpAndSettle();
+
+      final limitService = container.read(voiceDailyLimitServiceProvider);
+      expect(await limitService.getUsedToday('user_failed_rec'), 0);
+      expect(await limitService.getRemainingToday('user_failed_rec'), 5);
+    });
+
+    testWidgets('24. Recording with several expenses counts only once', (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final db = AppDatabase(NativeDatabase.memory());
+      addTearDown(db.close);
+      final repo = ExpenseRepositoryImpl(db);
+      final now = DateTime.now();
+      await repo.setMonthBudget(
+        yearMonth: '${now.year}-${now.month.toString().padLeft(2, '0')}',
+        amount: 1000000,
+      );
+
+      final audioFile = createTempAudioFile('multi_ops.m4a');
+      final transport = _FakeAudioTransport(({
+        required model,
+        required systemPrompt,
+        required audioBytes,
+        required userText,
+        required responseSchema,
+        required timeout,
+        required includeThinking,
+      }) async =>
+          '{"transcript":"غدا 100 ومواصلات 50 وقهوة 30","is_multi_expense":true,"operations":['
+          '{"type":"expense","amount":100,"category":"أكل","description":"غدا","source_text":"غدا 100","confidence":0.95,"needs_review":false},'
+          '{"type":"expense","amount":50,"category":"مواصلات","description":"مواصلات","source_text":"مواصلات 50","confidence":0.95,"needs_review":false},'
+          '{"type":"expense","amount":30,"category":"أكل","description":"قهوة","source_text":"قهوة 30","confidence":0.95,"needs_review":false}'
+          ']}');
+      final parser = GeminiExpenseParser(audioTransport: transport);
+
+      late BuildContext capturedCtx;
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            appDatabaseProvider.overrideWithValue(db),
+            expenseRepositoryProvider.overrideWithValue(ExpenseRepositoryImpl(db)),
+            audioRecordingServiceProvider.overrideWithValue(_FakeAudioRecordingService()),
+            geminiExpenseParserProvider.overrideWithValue(parser),
+            activeUserIdProvider.overrideWith(() => _FakeActiveUserIdNotifier('user_multi_ops')),
+          ],
+          child: MaterialApp(
+            locale: const Locale('ar'),
+            localizationsDelegates: const [
+              AppLocalizations.delegate,
+              GlobalMaterialLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+            ],
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Consumer(
+              builder: (context, ref, _) {
+                capturedCtx = context;
+                return const Scaffold(body: SizedBox());
+              },
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final container = ProviderScope.containerOf(capturedCtx);
+      await tester.runAsync(() async {
+        unawaited(
+          container.read(voiceRecordingProvider.notifier).processAudioFile(
+                audioFile.path,
+                context: capturedCtx,
+              ),
+        );
+        for (int i = 0; i < 40; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 50));
+          if (find.text('حفظ الكل').evaluate().isNotEmpty) break;
+        }
+      });
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('حفظ الكل'));
+      await tester.pumpAndSettle();
+
+      final limitService = container.read(voiceDailyLimitServiceProvider);
+      expect(await limitService.getUsedToday('user_multi_ops'), 1);
+      expect(await limitService.getRemainingToday('user_multi_ops'), 4);
+    });
+
+    testWidgets('25. Retry of a pending recording counts only once when saved', (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final db = AppDatabase(NativeDatabase.memory());
+      addTearDown(db.close);
+      final repo = ExpenseRepositoryImpl(db);
+      final now = DateTime.now();
+      await repo.setMonthBudget(
+        yearMonth: '${now.year}-${now.month.toString().padLeft(2, '0')}',
+        amount: 1000000,
+      );
+
+      final audioFile = createTempAudioFile('pending_retry.m4a');
+      int callCount = 0;
+      final transport = _FakeAudioTransport(({
+        required model,
+        required systemPrompt,
+        required audioBytes,
+        required userText,
+        required responseSchema,
+        required timeout,
+        required includeThinking,
+      }) async {
+        callCount++;
+        if (callCount <= 2) {
+          throw Exception('temporary_error');
+        }
+        return '{"transcript":"فطار 40","is_multi_expense":false,"operations":[{"type":"expense","amount":40,"category":"أكل","description":"فطار","source_text":"فطار 40","confidence":0.95,"needs_review":false}]}';
+      });
+      final parser = GeminiExpenseParser(audioTransport: transport);
+
+      late BuildContext capturedCtx;
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            appDatabaseProvider.overrideWithValue(db),
+            expenseRepositoryProvider.overrideWithValue(ExpenseRepositoryImpl(db)),
+            audioRecordingServiceProvider.overrideWithValue(_FakeAudioRecordingService()),
+            geminiExpenseParserProvider.overrideWithValue(parser),
+            activeUserIdProvider.overrideWith(() => _FakeActiveUserIdNotifier('user_pending_retry')),
+          ],
+          child: MaterialApp(
+            locale: const Locale('ar'),
+            localizationsDelegates: const [
+              AppLocalizations.delegate,
+              GlobalMaterialLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+            ],
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Consumer(
+              builder: (context, ref, _) {
+                capturedCtx = context;
+                return const Scaffold(body: SizedBox());
+              },
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final container = ProviderScope.containerOf(capturedCtx);
+      final limitService = container.read(voiceDailyLimitServiceProvider);
+
+      // First attempt fails -> 0 used, 5 remaining
+      await tester.runAsync(() async {
+        unawaited(
+          container.read(voiceRecordingProvider.notifier).processAudioFile(
+                audioFile.path,
+                context: capturedCtx,
+              ),
+        );
+        for (int i = 0; i < 30; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 50));
+          if (!container.read(voiceIsAnalyzingProvider) && i >= 2) break;
+        }
+      });
+      await tester.pumpAndSettle();
+      expect(await limitService.getUsedToday('user_pending_retry'), 0);
+
+      // Retry pending recording -> succeeds & saves -> 1 used, 4 remaining
+      await tester.runAsync(() async {
+        unawaited(
+          container.read(voiceRecordingProvider.notifier).processAudioFile(
+                audioFile.path,
+                context: capturedCtx,
+              ),
+        );
+        for (int i = 0; i < 40; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 50));
+          if (find.text('حفظ الكل').evaluate().isNotEmpty) break;
+        }
+      });
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('حفظ الكل'));
+      await tester.pumpAndSettle();
+
+      expect(await limitService.getUsedToday('user_pending_retry'), 1);
+      expect(await limitService.getRemainingToday('user_pending_retry'), 4);
     });
   });
 }

@@ -56,11 +56,11 @@ class _ExpectedIncomeYearSummaryCardState
     if (isArabic && egp >= 1000) {
       final thousands = egp / 1000.0;
       if (egp % 1000 == 0) {
-        return '${(egp ~/ 1000).toArabicDigits()} ألف';
+        return '${NumberFormatter.formatDigits(egp ~/ 1000)} ألف';
       }
       if (egp % 100 == 0) {
-        final formatted = thousands.toStringAsFixed(1).replaceAll('.', '٫');
-        return '${formatted.toArabicDigits()} ألف';
+        final formatted = thousands.toStringAsFixed(1);
+        return '${NumberFormatter.formatDigits(formatted)} ألف';
       }
     }
     return NumberFormatter.formatCurrency(egp, isArabic: isArabic);
@@ -70,9 +70,7 @@ class _ExpectedIncomeYearSummaryCardState
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final isArabic = Localizations.localeOf(context).languageCode == 'ar';
-    final yearStr = isArabic
-        ? widget.summary.year.toArabicDigits()
-        : widget.summary.year.toString();
+    final yearStr = NumberFormatter.formatDigits(widget.summary.year);
     final totalEgp = widget.summary.totalExpectedPiastres ~/ 100;
     final totalFormatted = NumberFormatter.formatCurrency(
       totalEgp,
@@ -83,9 +81,9 @@ class _ExpectedIncomeYearSummaryCardState
     final sourcesText = sourcesCount == 1
         ? (l10n?.expectedIncomeSourcesCountOne ?? 'مصدر واحد')
         : (l10n?.expectedIncomeSourcesCount(
-              isArabic ? sourcesCount.toArabicDigits() : '$sourcesCount',
+              NumberFormatter.formatDigits(sourcesCount),
             ) ??
-            '${sourcesCount.toArabicDigits()} مصادر');
+            '${NumberFormatter.formatDigits(sourcesCount)} مصادر');
 
     final months = widget.summary.monthlyTotalsPiastres;
     final maxAmount = months.fold<int>(0, math.max);
@@ -210,9 +208,7 @@ class _ExpectedIncomeYearSummaryCardState
                   barColor = AppColors.mainGreen.withValues(alpha: 0.22);
                 }
 
-                final monthNumberStr = isArabic
-                    ? (index + 1).toArabicDigits()
-                    : '${index + 1}';
+                final monthNumberStr = NumberFormatter.formatDigits(index + 1);
 
                 final topLabel = isHighlighted && amount > 0
                     ? _formatBarTopAmount(amount, isArabic)

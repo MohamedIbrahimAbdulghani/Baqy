@@ -129,13 +129,9 @@ class _ArchiveEntryRow extends StatelessWidget {
           ? (entry.receipt.receivedAt ?? entry.receipt.dueDate)
           : entry.receipt.dueDate,
     );
-    final dayStr = isArabic
-        ? effectiveDate.day.toArabicDigits()
-        : '${effectiveDate.day}';
+    final dayStr = NumberFormatter.formatDigits(effectiveDate.day);
     final monthStr = ArabicDateHelper.getMonthName(effectiveDate.month);
-    final yearStr = isArabic
-        ? effectiveDate.year.toArabicDigits()
-        : '${effectiveDate.year}';
+    final yearStr = NumberFormatter.formatDigits(effectiveDate.year);
     final dateStr = '$dayStr $monthStr $yearStr';
 
     final iconData = ExpectedIncomeIconHelper.resolveIcon(entry.planName);

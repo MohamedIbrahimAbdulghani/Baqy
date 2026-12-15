@@ -28,7 +28,7 @@ class _CompletedGoalsSectionState extends State<CompletedGoalsSection> {
       return const SizedBox.shrink();
     }
 
-    final countStr = widget.completedGoals.length.toArabicDigits();
+    final countStr = NumberFormatter.formatDigits(widget.completedGoals.length);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,

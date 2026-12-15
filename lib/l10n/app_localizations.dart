@@ -1091,13 +1091,13 @@ abstract class AppLocalizations {
   /// No description provided for @expectedIncomeFreqQuarterly.
   ///
   /// In ar, this message translates to:
-  /// **'كل ٣ شهور'**
+  /// **'كل 3 شهور'**
   String get expectedIncomeFreqQuarterly;
 
   /// No description provided for @expectedIncomeFreqSemiannual.
   ///
   /// In ar, this message translates to:
-  /// **'كل ٦ شهور'**
+  /// **'كل 6 شهور'**
   String get expectedIncomeFreqSemiannual;
 
   /// No description provided for @expectedIncomeFreqYearly.
@@ -1145,7 +1145,7 @@ abstract class AppLocalizations {
   /// No description provided for @expectedIncomeOffsetThreeDays.
   ///
   /// In ar, this message translates to:
-  /// **'قبلها بـ ٣ أيام'**
+  /// **'قبلها بـ 3 أيام'**
   String get expectedIncomeOffsetThreeDays;
 
   /// No description provided for @expectedIncomeMenuEdit.
@@ -1511,13 +1511,13 @@ abstract class AppLocalizations {
   /// No description provided for @gamaeyaMonthsInvalid.
   ///
   /// In ar, this message translates to:
-  /// **'عدد الشهور يجب أن يكون ١ على الأقل'**
+  /// **'عدد الشهور يجب أن يكون 1 على الأقل'**
   String get gamaeyaMonthsInvalid;
 
   /// No description provided for @gamaeyaPayoutTurnInvalid.
   ///
   /// In ar, this message translates to:
-  /// **'دور القبض يجب أن يكون بين ١ و {total}'**
+  /// **'دور القبض يجب أن يكون بين 1 و {total}'**
   String gamaeyaPayoutTurnInvalid(String total);
 
   /// No description provided for @gamaeyaMonthsLessThanPaid.
@@ -2141,7 +2141,7 @@ abstract class AppLocalizations {
   /// No description provided for @voiceRemainingFifteenSeconds.
   ///
   /// In ar, this message translates to:
-  /// **'باقي ١٥ ثانية'**
+  /// **'باقي 15 ثانية'**
   String get voiceRemainingFifteenSeconds;
 
   /// No description provided for @voiceStoppedAtTwoMinutes.
@@ -2171,7 +2171,7 @@ abstract class AppLocalizations {
   /// No description provided for @voiceRemainingTwoHint.
   ///
   /// In ar, this message translates to:
-  /// **'باقيلك ٢ تسجيل صوتي النهارده'**
+  /// **'باقيلك 2 تسجيل صوتي النهارده'**
   String get voiceRemainingTwoHint;
 
   /// No description provided for @voiceRemainingOneHint.

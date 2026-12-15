@@ -132,7 +132,7 @@ abstract final class ReminderDateCalculator {
   /// Formats lead days into standard Arabic text:
   /// 1 -> "يوم"
   /// 2 -> "يومين"
-  /// 3 -> "٣ أيام"
+  /// 3 -> "3 أيام"
   static String formatLeadDaysText(int leadDays) {
     switch (leadDays) {
       case 1:
@@ -140,7 +140,7 @@ abstract final class ReminderDateCalculator {
       case 2:
         return 'يومين';
       case 3:
-        return '٣ أيام';
+        return '3 أيام';
       default:
         return '$leadDays أيام';
     }
@@ -149,7 +149,7 @@ abstract final class ReminderDateCalculator {
   /// Formats notification title and multi-line body exactly matching the specification:
   /// Title: "باقي"
   /// Body:
-  /// "`<name>` هيتدفع كمان `<يوم|يومين|٣ أيام>`"
+  /// "`<name>` هيتدفع كمان `<يوم|يومين|3 أيام>`"
   /// "`<amount>` جنيه · `<weekday>` `<date>`"
   static ({String title, String body}) formatNotificationContent({
     required String name,
@@ -163,7 +163,7 @@ abstract final class ReminderDateCalculator {
     final int amountEgp = amountPiastres ~/ 100;
     final amountStr = NumberFormatter.formatCurrency(amountEgp);
     final weekday = ArabicDateHelper.getWeekdayName(occurrenceDueDate.weekday);
-    final day = occurrenceDueDate.day.toArabicDigits();
+    final day = NumberFormatter.formatDigits(occurrenceDueDate.day);
     final month = ArabicDateHelper.getMonthName(occurrenceDueDate.month);
     final line2 = '$amountStr جنيه · $weekday $day $month';
 
@@ -190,7 +190,7 @@ abstract final class ReminderDateCalculator {
     final int remainingEgp = remainingPiastres ~/ 100;
     final remainingStr = NumberFormatter.formatCurrency(remainingEgp);
     final weekday = ArabicDateHelper.getWeekdayName(dueDate.weekday);
-    final day = dueDate.day.toArabicDigits();
+    final day = NumberFormatter.formatDigits(dueDate.day);
     final month = ArabicDateHelper.getMonthName(dueDate.month);
 
     final line1 = direction == 'owe'

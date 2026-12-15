@@ -239,7 +239,7 @@ class WidgetRecordingService : Service() {
             showNotice(
                 this,
                 "باقي – تسجيل صوتي",
-                "باقي ١٥ ثانية",
+                "باقي 15 ثانية",
                 NOTIFICATION_ID
             )
         }

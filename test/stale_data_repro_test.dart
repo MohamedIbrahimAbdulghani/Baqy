@@ -66,9 +66,9 @@ void main() {
       await tester.pumpAndSettle();
 
       // Verify Home initially shows 10,000 remaining and 0 spent (current BudgetRing design)
-      expect(find.text('١٠,٠٠٠ جنيه'), findsOneWidget);
-      expect(find.text('٠ جنيه'), findsOneWidget);
-      expect(find.text('١٠,٠٠٠'), findsOneWidget);
+      expect(find.text('10,000 جنيه'), findsOneWidget);
+      expect(find.text('0 جنيه'), findsOneWidget);
+      expect(find.text('10,000'), findsOneWidget);
       expect(find.text('جنيه متبقي'), findsOneWidget);
 
       // Navigate to MonthDetailsScreen
@@ -76,7 +76,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Verify we are on MonthDetailsScreen (shows "نوفمبر ٢٠٢٦" header)
-      expect(find.text('نوفمبر ٢٠٢٦'), findsWidgets);
+      expect(find.text('نوفمبر 2026'), findsWidgets);
 
       // Now insert 2 transactions through the repository on the same day in the same category:
       // Category 1 is 'أكل' (Food)
@@ -106,7 +106,7 @@ void main() {
       // Month chart & Day list must reflect the new total of 220 EGP (22,000 piastres)
       // and NOT stale 0 EGP!
       expect(
-        find.text('٢٢٠ جنيه'),
+        find.text('220 جنيه'),
         findsAtLeastNWidgets(1),
         reason: 'Month details should show 220 EGP after inserting 150 + 70 EGP',
       );
@@ -117,7 +117,7 @@ void main() {
 
       // Category Details should show total 220 EGP and both transactions
       expect(
-        find.text('٢٢٠ جنيه'),
+        find.text('220 جنيه'),
         findsAtLeastNWidgets(1),
         reason: 'Category details should show 220 EGP total',
       );
@@ -135,13 +135,13 @@ void main() {
       // In Home screen:
       // Remaining must be updated to 9,780 EGP (10,000 - 220) and spent to 220
       expect(
-        find.text('٩,٧٨٠'),
+        find.text('9,780'),
         findsOneWidget,
         reason: 'Home ring should immediately show 9,780 EGP remaining',
       );
       expect(find.text('جنيه متبقي'), findsOneWidget);
       expect(
-        find.text('٢٢٠ جنيه'),
+        find.text('220 جنيه'),
         findsOneWidget,
         reason: 'Home ring should show spent 220 EGP',
       );

@@ -281,10 +281,10 @@ void main() {
         // Closed state: ONE "حركة الديون" row-card with 4-movement subtitle & +100 net
         expect(find.text('حركة الديون'), findsOneWidget);
         expect(
-          find.text('٤ حركات · مش داخلة في إجمالي المصاريف'),
+          find.text('4 حركات · مش داخلة في إجمالي المصاريف'),
           findsOneWidget,
         );
-        expect(find.text('+١٠٠ جنيه'), findsOneWidget);
+        expect(find.text('+100 جنيه'), findsOneWidget);
         expect(find.text('سلّفت'), findsNothing);
         expect(find.text('استلفت'), findsNothing);
         expect(find.text('سدّدت'), findsNothing);
@@ -297,14 +297,14 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text('سلّفت'), findsOneWidget);
-        expect(find.text('-٣٠٠ جنيه'), findsOneWidget);
+        expect(find.text('-300 جنيه'), findsOneWidget);
         expect(find.text('استلفت'), findsOneWidget);
-        expect(find.text('+٥٠٠ جنيه'), findsOneWidget);
+        expect(find.text('+500 جنيه'), findsOneWidget);
         expect(find.text('سدّدت'), findsOneWidget);
-        expect(find.text('-٢٠٠ جنيه'), findsOneWidget);
+        expect(find.text('-200 جنيه'), findsOneWidget);
         expect(find.text('اتسدّد لي'), findsOneWidget);
         expect(find.text('الصافي'), findsOneWidget);
-        expect(find.text('+١٠٠ جنيه'), findsNWidgets(3)); // header, اتسدّد لي, الصافي
+        expect(find.text('+100 جنيه'), findsNWidgets(3)); // header, اتسدّد لي, الصافي
         expect(find.text('افتح صفحة الديون'), findsOneWidget);
 
         // Tap row header again to collapse in place
@@ -399,7 +399,7 @@ void main() {
         expect(find.text('سدّدت'), findsNothing);
         expect(find.text('اتسدّد لي'), findsNothing);
         expect(find.text('الصافي'), findsOneWidget);
-        expect(find.text('+٢٠٠ جنيه'), findsNWidgets(2));
+        expect(find.text('+200 جنيه'), findsNWidgets(2));
         expect(find.text('افتح صفحة الديون'), findsOneWidget);
       },
     );
@@ -434,7 +434,7 @@ void main() {
           find.text('حركة واحدة · مش داخلة في إجمالي المصاريف'),
           findsOneWidget,
         );
-        expect(find.text('+٢٥٠ جنيه'), findsOneWidget);
+        expect(find.text('+250 جنيه'), findsOneWidget);
       },
     );
 
@@ -512,7 +512,7 @@ void main() {
         typeExpenseLabel: 'مصروف',
         typeIncomeLabel: 'دخل',
         typeSavingLabel: 'تحويش',
-        monthTitle: 'أغسطس ٢٠٢٦',
+        monthTitle: 'أغسطس 2026',
       );
 
       expect(data, isNotNull);
@@ -626,7 +626,7 @@ void main() {
     test('5b. PDF export renders all amounts with commas and English digits (e.g. 100,000)', () async {
       final exportData = MonthExportData(
         yearMonth: '2026-12',
-        monthTitle: 'ديسمبر ٢٠٢٦',
+        monthTitle: 'ديسمبر 2026',
         expenses: 100000 * 100,
         income: 50000 * 100,
         budget: 200000 * 100,
@@ -654,9 +654,9 @@ void main() {
         transactions: [
           MonthExportTransaction(
             id: 1,
-            dateText: '٢٠٢٦/١٢/٠٢',
+            dateText: '2026/12/02',
             dayName: 'WED',
-            timeText: '١٠:٣٠',
+            timeText: '10:30',
             categoryName: 'CAT_A',
             categoryColorHex: '#4E8B7A',
             description: 'ITEM_DESC',

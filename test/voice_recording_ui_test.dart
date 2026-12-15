@@ -3,6 +3,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:baqy/features/expenses/presentation/providers/expense_providers.dart';
 import 'package:baqy/features/home/presentation/widgets/home_speed_dial_fab.dart';
 import 'package:baqy/l10n/app_localizations.dart';
 
@@ -42,7 +43,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 350));
 
       expect(find.text('تسجيل المصاريف بالصوت'), findsOneWidget);
-      expect(find.text('٠٠:٠٠'), findsOneWidget);
+      expect(find.text('00:00'), findsOneWidget);
       expect(find.text('إلغاء'), findsOneWidget);
       expect(find.text('تم، احسبها'), findsOneWidget);
       expect(find.byIcon(Icons.close_rounded), findsWidgets);
@@ -117,6 +118,43 @@ void main() {
       expect(find.byType(CircularProgressIndicator), findsOneWidget);
       // Cancel button is hidden while analyzing
       expect(find.text('إلغاء'), findsNothing);
+    });
+
+    testWidgets('Shows nothing counter-related inside recording screen for any remaining count', (tester) async {
+      for (final remaining in [5, 4, 3, 2, 1, 0]) {
+        await tester.pumpWidget(
+          ProviderScope(
+            key: ValueKey(remaining),
+            overrides: [
+              voiceRemainingTodayProvider.overrideWith((ref) async => remaining),
+            ],
+            child: MaterialApp(
+              locale: const Locale('ar'),
+              localizationsDelegates: const [
+                AppLocalizations.delegate,
+                GlobalMaterialLocalizations.delegate,
+                GlobalWidgetsLocalizations.delegate,
+                GlobalCupertinoLocalizations.delegate,
+              ],
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: Scaffold(
+                body: VoiceRecordingFocusedOverlay(
+                  onStop: () {},
+                  onCancel: () {},
+                ),
+              ),
+            ),
+          ),
+        );
+
+        await tester.pump(const Duration(milliseconds: 350));
+
+        expect(find.textContaining('متبقي'), findsNothing);
+        expect(find.textContaining('لسه ليك'), findsNothing);
+        expect(find.textContaining('آخر تسجيل'), findsNothing);
+        expect(find.textContaining('باقيلك'), findsNothing);
+        expect(find.textContaining('تسجيلة واحدة'), findsNothing);
+      }
     });
   });
 }

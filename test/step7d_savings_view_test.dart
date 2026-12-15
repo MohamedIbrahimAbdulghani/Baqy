@@ -383,8 +383,8 @@ void main() {
         ),
       );
 
-      // Pre-filled with monthly saving value 4,000 in Arabic digits
-      expect(find.text(NumberFormatter.formatCurrency(4000)), findsOneWidget);
+      // Pre-filled with monthly saving value 4,000 in Western digits
+      expect(find.text(NumberFormatter.formatCurrency(4000)), findsWidgets);
       expect(find.text('حوّشت في ايفون'), findsOneWidget);
 
       // Tap "حفظ" directly
@@ -506,7 +506,7 @@ void main() {
         ),
       );
       expect(find.text('آخر المصاريف'), findsOneWidget);
-      expect(find.text('-٥٠٠ جنيه'), findsOneWidget);
+      expect(find.text('-500 جنيه'), findsOneWidget);
       expect(find.text('ايفون'), findsOneWidget);
       expect(find.text('سحب من الهدف'), findsOneWidget);
 
@@ -556,7 +556,7 @@ void main() {
 
       // Verify header icon and name
       expect(find.text('ماك بوك'), findsOneWidget);
-      expect(find.text('٠٪ من الهدف'), findsOneWidget);
+      expect(find.text('0٪ من الهدف'), findsOneWidget);
 
       // Tap "حوّشت" -> opens bottom sheet
       await tester.tap(find.widgetWithText(ElevatedButton, 'حوّشت'));

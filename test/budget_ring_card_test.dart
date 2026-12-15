@@ -239,8 +239,8 @@ void main() {
         );
 
         expect(find.text('الميزانية'), findsOneWidget);
-        expect(find.text('١,٠٠٠ جنيه'), findsOneWidget);
-        expect(find.text('١٤٩,٢٠٠'), findsOneWidget);
+        expect(find.text('1,000 جنيه'), findsOneWidget);
+        expect(find.text('149,200'), findsOneWidget);
         expect(find.text('جنيه متبقي'), findsOneWidget);
       },
     );

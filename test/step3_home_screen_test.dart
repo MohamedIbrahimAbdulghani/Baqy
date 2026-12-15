@@ -29,10 +29,10 @@ class _FakeSelectedYearMonthNotifier extends SelectedYearMonthNotifier {
 void main() {
   group('Step 3 Unit Tests: NumberFormatter & ArabicDateHelper', () {
     test('NumberFormatter formats currency with Arabic-Indic digits and commas', () {
-      expect(NumberFormatter.formatCurrency(9000), equals('٩,٠٠٠'));
-      expect(NumberFormatter.formatCurrency(10000), equals('١٠,٠٠٠'));
-      expect(NumberFormatter.formatCurrency(150), equals('١٥٠'));
-      expect(NumberFormatter.formatCurrency(0), equals('٠'));
+      expect(NumberFormatter.formatCurrency(9000), equals('9,000'));
+      expect(NumberFormatter.formatCurrency(10000), equals('10,000'));
+      expect(NumberFormatter.formatCurrency(150), equals('150'));
+      expect(NumberFormatter.formatCurrency(0), equals('0'));
     });
 
     test('NumberFormatter parses positive integers safely from Arabic and English input', () {
@@ -50,7 +50,7 @@ void main() {
     test('ArabicDateHelper formats and parses dates correctly', () {
       expect(ArabicDateHelper.getMonthName(11), equals('نوفمبر'));
       expect(ArabicDateHelper.getMonthName(1), equals('يناير'));
-      expect(ArabicDateHelper.formatMonthYear(2026, 11), equals('نوفمبر ٢٠٢٦'));
+      expect(ArabicDateHelper.formatMonthYear(2026, 11), equals('نوفمبر 2026'));
       expect(ArabicDateHelper.formatYearMonthKey(2026, 11), equals('2026-11'));
       expect(ArabicDateHelper.getPreviousYearMonth('2026-11'), equals('2026-10'));
       expect(ArabicDateHelper.getPreviousYearMonth('2026-01'), equals('2025-12'));
@@ -245,21 +245,21 @@ void main() {
 
       // Verify Center Ring content (current BudgetRing design):
       expect(find.text('الميزانية'), findsOneWidget);
-      expect(find.text('١٠,٠٠٠ جنيه'), findsOneWidget);
+      expect(find.text('10,000 جنيه'), findsOneWidget);
       expect(find.text('صرفت'), findsOneWidget);
-      expect(find.text('٣٢٠ جنيه'), findsOneWidget);
-      expect(find.text('٩,٦٨٠'), findsOneWidget);
+      expect(find.text('320 جنيه'), findsOneWidget);
+      expect(find.text('9,680'), findsOneWidget);
       expect(find.text('جنيه متبقي'), findsOneWidget);
       expect(find.byIcon(Icons.edit_outlined), findsWidgets);
 
       // Verify "آخر المصاريف" section:
       expect(find.text('آخر المصاريف'), findsOneWidget);
       expect(find.text('غدا'), findsOneWidget);
-      expect(find.text('١٥٠ جنيه'), findsOneWidget);
+      expect(find.text('150 جنيه'), findsOneWidget);
       expect(find.text('مواصلات'), findsOneWidget);
-      expect(find.text('١٢٠ جنيه'), findsOneWidget);
+      expect(find.text('120 جنيه'), findsOneWidget);
       expect(find.text('صدقة'), findsOneWidget);
-      expect(find.text('٥٠ جنيه'), findsOneWidget);
+      expect(find.text('50 جنيه'), findsOneWidget);
 
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump(const Duration(milliseconds: 50));
@@ -322,11 +322,11 @@ void main() {
       await tester.pumpAndSettle();
 
       // Years popup opens: shows previous year and current year
-      expect(find.text(prevYear.toString().toArabicDigits()), findsOneWidget);
-      expect(find.text(now.year.toString().toArabicDigits()), findsOneWidget);
+      expect(find.text(prevYear.toString()), findsOneWidget);
+      expect(find.text(now.year.toString()), findsOneWidget);
 
       // Tap current year to open months grid
-      await tester.tap(find.text(now.year.toString().toArabicDigits()));
+      await tester.tap(find.text(now.year.toString()));
       await tester.pumpAndSettle();
 
       // Months popup: shows grid with 12 months
@@ -396,8 +396,8 @@ void main() {
       // Bottom sheet dismissed, ring now shows 8,000 EGP budget
       final budget = await repository.getMonthBudget(currentYm);
       expect(budget, equals(800000));
-      expect(find.text('٨,٠٠٠ جنيه'), findsOneWidget);
-      expect(find.text('٨,٠٠٠'), findsOneWidget);
+      expect(find.text('8,000 جنيه'), findsOneWidget);
+      expect(find.text('8,000'), findsOneWidget);
 
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump(const Duration(milliseconds: 50));

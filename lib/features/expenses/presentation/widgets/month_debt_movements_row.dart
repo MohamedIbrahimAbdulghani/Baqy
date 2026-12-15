@@ -57,8 +57,7 @@ class _MonthDebtMovementsRowState extends State<MonthDebtMovementsRow> {
     if (count == 1) return l10n.monthDebtSubtitleOne;
     if (count == 2) return l10n.monthDebtSubtitleTwo;
 
-    final countText =
-        isArabic ? count.toArabicDigits() : count.toString();
+    final countText = NumberFormatter.formatDigits(count);
     final mod100 = count % 100;
     if (mod100 >= 3 && mod100 <= 10) {
       return l10n.monthDebtSubtitleFew(countText);

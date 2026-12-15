@@ -37,9 +37,9 @@ class ExpectedIncomePartsScreen extends ConsumerWidget {
 
   String _formatDate(DateTime utcDate, bool isArabic) {
     final cal = ExpectedIncomeCalculator.toCairoCalendarDate(utcDate);
-    final dayStr = isArabic ? cal.day.toArabicDigits() : '${cal.day}';
+    final dayStr = NumberFormatter.formatDigits(cal.day);
     final monthStr = ArabicDateHelper.getMonthName(cal.month);
-    final yearStr = isArabic ? cal.year.toArabicDigits() : '${cal.year}';
+    final yearStr = NumberFormatter.formatDigits(cal.year);
     return '$dayStr $monthStr $yearStr';
   }
 
@@ -116,10 +116,9 @@ class ExpectedIncomePartsScreen extends ConsumerWidget {
         ? (receivedPiastres / totalPiastres).clamp(0.0, 1.0)
         : 0.0;
     final percentInt = (progress * 100).round();
-    final percentStr = isArabic ? percentInt.toArabicDigits() : '$percentInt';
+    final percentStr = NumberFormatter.formatDigits(percentInt);
 
-    final yearStr =
-        isArabic ? targetDue.year.toArabicDigits() : '${targetDue.year}';
+    final yearStr = NumberFormatter.formatDigits(targetDue.year);
     final totalStr = NumberFormatter.formatCurrency(
       totalPiastres ~/ 100,
       isArabic: isArabic,

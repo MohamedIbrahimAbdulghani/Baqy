@@ -37,9 +37,9 @@ class ExpectedIncomeUpcomingCard extends StatelessWidget {
       case ExpectedIncomeFrequency.monthly:
         return l10n?.expectedIncomeFreqMonthly ?? 'كل شهر';
       case ExpectedIncomeFrequency.quarterly:
-        return l10n?.expectedIncomeFreqQuarterly ?? 'كل ٣ شهور';
+        return l10n?.expectedIncomeFreqQuarterly ?? 'كل 3 شهور';
       case ExpectedIncomeFrequency.semiannual:
-        return l10n?.expectedIncomeFreqSemiannual ?? 'كل ٦ شهور';
+        return l10n?.expectedIncomeFreqSemiannual ?? 'كل 6 شهور';
       case ExpectedIncomeFrequency.yearly:
         return l10n?.expectedIncomeFreqYearly ?? 'كل سنة';
       case ExpectedIncomeFrequency.once:
@@ -164,7 +164,7 @@ class _UpcomingRow extends StatelessWidget {
     }
 
     if (overdueDays > 0) {
-      final daysStr = isArabic ? overdueDays.toArabicDigits() : '$overdueDays';
+      final daysStr = NumberFormatter.formatDigits(overdueDays);
       final String text;
       if (overdueDays == 1) {
         text = l10n?.expectedIncomeOverdueOneDay ?? 'متأخر يوم';
@@ -200,7 +200,7 @@ class _UpcomingRow extends StatelessWidget {
     }
 
     if (daysUntil <= 7) {
-      final daysStr = isArabic ? daysUntil.toArabicDigits() : '$daysUntil';
+      final daysStr = NumberFormatter.formatDigits(daysUntil);
       return (
         text: l10n?.expectedIncomeDueInDays(daysStr) ?? 'بعد $daysStr أيام',
         bg: AppColors.lightGreen,
@@ -209,9 +209,9 @@ class _UpcomingRow extends StatelessWidget {
     }
 
     final due = item.dueDate;
-    final dayStr = isArabic ? due.day.toArabicDigits() : '${due.day}';
+    final dayStr = NumberFormatter.formatDigits(due.day);
     final monthStr = ArabicDateHelper.getMonthName(due.month);
-    final yearStr = isArabic ? due.year.toArabicDigits() : '${due.year}';
+    final yearStr = NumberFormatter.formatDigits(due.year);
     return (
       text: '$dayStr $monthStr $yearStr',
       bg: AppColors.subtleBox,
@@ -251,7 +251,7 @@ class _UpcomingRow extends StatelessWidget {
     String? remainingChipText;
     if (isPartial && item.remainingDueDate != null) {
       final rd = item.remainingDueDate!;
-      final dStr = isArabic ? rd.day.toArabicDigits() : '${rd.day}';
+      final dStr = NumberFormatter.formatDigits(rd.day);
       final mStr = ArabicDateHelper.getMonthName(rd.month);
       remainingChipText = 'الباقي $dStr $mStr';
     }

@@ -698,7 +698,7 @@ class DebtDetailsScreen extends ConsumerWidget {
                                   final pAmountStr = NumberFormatter.formatCurrency(pAmountEgp);
                                   final pDate = p.paidAt.toLocal();
                                   final dateStr =
-                                      '${pDate.day.toArabicDigits()} ${ArabicDateHelper.getMonthName(pDate.month)}';
+                                      '${NumberFormatter.formatDigits(pDate.day)} ${ArabicDateHelper.getMonthName(pDate.month)}';
 
                                   return Container(
                                     padding: const EdgeInsets.symmetric(

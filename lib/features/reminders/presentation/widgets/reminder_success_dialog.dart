@@ -102,7 +102,7 @@ class _ReminderSuccessDialogState extends State<ReminderSuccessDialog> {
     final String formattedAmount =
         NumberFormatter.formatCurrency(widget.reminder.amountEgp);
 
-    final dayStr = widget.reminder.dueDate.day.toArabicDigits();
+    final dayStr = NumberFormatter.formatDigits(widget.reminder.dueDate.day);
     final monthStr =
         ArabicDateHelper.getMonthName(widget.reminder.dueDate.month);
     final leadText =
@@ -214,7 +214,7 @@ class _ReminderSuccessDialogState extends State<ReminderSuccessDialog> {
             Text(
               widget.isEdit
                   ? 'تم تحديث الموعد والإشعار بتاعه بنجاح'
-                  : 'الاستحقاق: $dayStr $monthStr · تذكير قبلها بـ $leadText في ٩:٠٠ ص',
+                  : 'الاستحقاق: $dayStr $monthStr · تذكير قبلها بـ $leadText في 9:00 ص',
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontFamily: AppTheme.fontFamily,

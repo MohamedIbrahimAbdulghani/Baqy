@@ -245,8 +245,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('آيفون'), findsOneWidget);
-      expect(find.text('الهدف: ١٠٠,٠٠٠ جنيه'), findsOneWidget);
-      expect(find.text('٠٪'), findsOneWidget);
+      expect(find.text('الهدف: 100,000 جنيه'), findsOneWidget);
+      expect(find.text('0٪'), findsOneWidget);
 
       final progressFinder = find.byType(LinearProgressIndicator);
       expect(progressFinder, findsOneWidget);
@@ -379,18 +379,18 @@ void main() {
       // Goal name and target card
       expect(find.text('آيفون'), findsOneWidget);
       expect(find.text('المبلغ المطلوب'), findsOneWidget);
-      expect(find.text('١٠٠,٠٠٠ جنيه'), findsOneWidget);
+      expect(find.text('100,000 جنيه'), findsOneWidget);
 
       // Live remaining card: المتبقي معاك الشهر ده -> 9,000 جنيه
       expect(find.text('المتبقي معاك الشهر ده'), findsOneWidget);
-      expect(find.text('٩,٠٠٠ جنيه'), findsOneWidget);
+      expect(find.text('9,000 جنيه'), findsWidgets);
 
       // Action buttons: "حوّشت" and "سحب"
       expect(find.text('حوّشت'), findsOneWidget);
       expect(find.text('سحب'), findsOneWidget);
 
       // Progress bar and percent show 0%
-      expect(find.text('٠٪ من الهدف'), findsOneWidget);
+      expect(find.text('0٪ من الهدف'), findsOneWidget);
     });
   });
 }

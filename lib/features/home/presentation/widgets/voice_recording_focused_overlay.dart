@@ -65,7 +65,7 @@ class _VoiceRecordingFocusedOverlayState
   String _formatDuration(int totalSeconds) {
     final m = (totalSeconds ~/ 60).toString().padLeft(2, '0');
     final s = (totalSeconds % 60).toString().padLeft(2, '0');
-    return '$m:$s'.toArabicDigits();
+    return NumberFormatter.formatDigits('$m:$s');
   }
 
   @override
@@ -332,7 +332,7 @@ class _VoiceRecordingFocusedOverlayState
                   ),
                   child: Text(
                     AppLocalizations.of(context)?.voiceRemainingFifteenSeconds ??
-                        'باقي ١٥ ثانية',
+                        'باقي 15 ثانية',
                     style: TextStyle(
                       fontFamily: 'Cairo',
                       fontSize: 13.0,

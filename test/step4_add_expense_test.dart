@@ -381,7 +381,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Verify initial ring displays 10,000 EGP
-      expect(find.textContaining('١٠,٠٠٠'), findsWidgets);
+      expect(find.textContaining('10,000'), findsWidgets);
 
       // Tap FAB "+"
       await tester.tap(find.byIcon(Icons.add));
@@ -411,7 +411,7 @@ void main() {
 
       // Home updates: remaining is now 9,850 EGP, spent is 150 EGP, and "غدا" is in last expenses!
       expect(find.text('غدا'), findsOneWidget);
-      expect(find.textContaining('١٥٠'), findsWidgets);
+      expect(find.textContaining('150'), findsWidgets);
 
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump(const Duration(milliseconds: 50));

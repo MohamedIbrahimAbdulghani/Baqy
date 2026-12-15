@@ -190,7 +190,7 @@ class MonthExpensesChartCard extends StatelessWidget {
                           6.0,
                         );
                         final int amountEgp = item.totalAmount ~/ 100;
-                        final amountText = amountEgp.toArabicDigits();
+                        final amountText = NumberFormatter.formatDigits(amountEgp);
 
                         // Multi-line word splitting for longer labels
                         String formattedName = item.category.name;

@@ -30,7 +30,7 @@ class ReminderCard extends StatelessWidget {
       repeat: reminder.repeat,
     );
 
-    final dayStr = nextDue.day.toArabicDigits();
+    final dayStr = NumberFormatter.formatDigits(nextDue.day);
     final monthStr = ArabicDateHelper.getMonthName(nextDue.month);
     final dateDisplay = '$dayStr $monthStr';
     final amountDisplay =

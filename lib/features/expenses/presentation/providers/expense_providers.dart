@@ -15,6 +15,7 @@ import '../../../../core/services/notification_service.dart';
 import '../../../../core/services/voice_daily_limit_service.dart';
 import '../../../../core/services/widget_recording_service.dart';
 import '../../../auth/presentation/providers/auth_providers.dart';
+import '../../../home/presentation/widgets/home_speed_dial_fab.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/arabic_date_helper.dart';
 import '../../../../core/utils/cairo_time_helper.dart';
@@ -827,7 +828,8 @@ class VoiceRecordingNotifier extends Notifier<bool> {
     if (service == null) return;
 
     final limitService = ref.read(voiceDailyLimitServiceProvider);
-    if (await limitService.isAtLimit(_currentLimitUid)) {
+    final remainingBefore = await limitService.getRemainingToday(_currentLimitUid);
+    if (remainingBefore <= 0) {
       if (context.mounted) {
         await _showDailyLimitDialog(context);
       }
@@ -851,6 +853,10 @@ class VoiceRecordingNotifier extends Notifier<bool> {
         );
       }
       return;
+    }
+
+    if (context.mounted) {
+      showVoiceRemainingChipOverlay(context, remainingBefore);
     }
 
     // Light haptic feedback on start
@@ -901,7 +907,7 @@ class VoiceRecordingNotifier extends Notifier<bool> {
           _showVoiceFeedbackSnackBar(
             context: ctx,
             message: AppLocalizations.of(ctx)?.voiceRemainingFifteenSeconds ??
-                'باقي ١٥ ثانية',
+                'باقي 15 ثانية',
           );
         }
       },
@@ -1537,8 +1543,6 @@ class VoiceRecordingNotifier extends Notifier<bool> {
       }
     } else if (activeContext != null && activeContext.mounted) {
       // Any operation needing review or normal microphone flow: ALWAYS show review sheet
-      await _recordDailyLimitUse();
-      if (!activeContext.mounted) return;
       await VoiceExpenseReviewSheet.show(
         context: activeContext,
         initialExpenses: supportedOps,

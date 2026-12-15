@@ -27,7 +27,7 @@ class _SettledDebtsSectionState extends State<SettledDebtsSection> {
       return const SizedBox.shrink();
     }
 
-    final countStr = widget.settledDebts.length.toArabicDigits();
+    final countStr = NumberFormatter.formatDigits(widget.settledDebts.length);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,

@@ -207,7 +207,7 @@ class _AddExpectedIncomeScreenState
     if (sanitizedName.isEmpty) {
       nameErr = l10n?.expectedIncomeNameRequired ?? 'من فضلك اكتب الاسم';
     } else if (sanitizedName.length > 40) {
-      nameErr = 'الاسم يجب ألا يتجاوز ٤٠ حرفاً';
+      nameErr = 'الاسم يجب ألا يتجاوز 40 حرفاً';
     }
 
     if (parsedEgp == null || parsedEgp <= 0 || parsedEgp > 100000000) {
@@ -314,18 +314,16 @@ class _AddExpectedIncomeScreenState
     );
     final currencyLabel = l10n?.currencyEgp ?? 'جنيه';
     final monthName = ArabicDateHelper.getMonthName(_firstDueDate.month);
-    final yearStr = isArabic
-        ? _firstDueDate.year.toArabicDigits()
-        : '${_firstDueDate.year}';
+    final yearStr = NumberFormatter.formatDigits(_firstDueDate.year);
 
     final String freqPhrase;
     switch (_frequency) {
       case ExpectedIncomeFrequency.monthly:
         freqPhrase = 'وبعدها كل شهر';
       case ExpectedIncomeFrequency.quarterly:
-        freqPhrase = 'وبعدها كل ٣ شهور';
+        freqPhrase = 'وبعدها كل 3 شهور';
       case ExpectedIncomeFrequency.semiannual:
-        freqPhrase = 'وبعدها كل ٦ شهور';
+        freqPhrase = 'وبعدها كل 6 شهور';
       case ExpectedIncomeFrequency.yearly:
         freqPhrase = 'وبعدها كل سنة';
       case ExpectedIncomeFrequency.once:
@@ -345,13 +343,9 @@ class _AddExpectedIncomeScreenState
     final l10n = AppLocalizations.of(context);
     final isArabic = Localizations.localeOf(context).languageCode == 'ar';
 
-    final dayStr = isArabic
-        ? _firstDueDate.day.toArabicDigits()
-        : '${_firstDueDate.day}';
+    final dayStr = NumberFormatter.formatDigits(_firstDueDate.day);
     final monthStr = ArabicDateHelper.getMonthName(_firstDueDate.month);
-    final yearStr = isArabic
-        ? _firstDueDate.year.toArabicDigits()
-        : '${_firstDueDate.year}';
+    final yearStr = NumberFormatter.formatDigits(_firstDueDate.year);
 
     return Directionality(
       textDirection: TextDirection.rtl,
@@ -558,14 +552,14 @@ class _AddExpectedIncomeScreenState
                                   }),
                                 ),
                                 _OptionPillChip(
-                                  label: l10n?.expectedIncomeFreqQuarterly ?? 'كل ٣ شهور',
+                                  label: l10n?.expectedIncomeFreqQuarterly ?? 'كل 3 شهور',
                                   selected: _frequency == ExpectedIncomeFrequency.quarterly,
                                   onTap: () => setState(() {
                                     _frequency = ExpectedIncomeFrequency.quarterly;
                                   }),
                                 ),
                                 _OptionPillChip(
-                                  label: l10n?.expectedIncomeFreqSemiannual ?? 'كل ٦ شهور',
+                                  label: l10n?.expectedIncomeFreqSemiannual ?? 'كل 6 شهور',
                                   selected: _frequency == ExpectedIncomeFrequency.semiannual,
                                   onTap: () => setState(() {
                                     _frequency = ExpectedIncomeFrequency.semiannual;
@@ -665,7 +659,7 @@ class _AddExpectedIncomeScreenState
                                     children: [
                                       Text(
                                         _partialNextDueDate != null
-                                            ? '${isArabic ? _partialNextDueDate!.day.toArabicDigits() : _partialNextDueDate!.day} ${ArabicDateHelper.getMonthName(_partialNextDueDate!.month)} ${isArabic ? _partialNextDueDate!.year.toArabicDigits() : _partialNextDueDate!.year}'
+                                            ? '${NumberFormatter.formatDigits(_partialNextDueDate!.day)} ${ArabicDateHelper.getMonthName(_partialNextDueDate!.month)} ${NumberFormatter.formatDigits(_partialNextDueDate!.year)}'
                                             : 'مش دلوقتي (بدون ميعاد)',
                                         style: TextStyle(
                                           fontFamily: AppTheme.fontFamily,
@@ -792,7 +786,7 @@ class _AddExpectedIncomeScreenState
                                   Expanded(
                                     child: _OptionPillChip(
                                       label: l10n?.expectedIncomeOffsetThreeDays ??
-                                          'قبلها بـ ٣ أيام',
+                                          'قبلها بـ 3 أيام',
                                       selected: _reminderOffsetDays == 3,
                                       onTap: () => setState(() {
                                         _reminderOffsetDays = 3;

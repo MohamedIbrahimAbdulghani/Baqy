@@ -1,14 +1,165 @@
+import 'dart:async';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/constants/voice_limits.dart';
 import '../../../../core/theme/app_theme.dart';
-import '../../../../l10n/app_localizations.dart';
+import '../../../../core/utils/cairo_time_helper.dart';
+import '../../../../core/utils/number_formatter.dart';
 import '../../../expenses/presentation/providers/expense_providers.dart';
 import 'voice_recording_focused_overlay.dart';
 
 export 'voice_recording_focused_overlay.dart';
+
+OverlayEntry? _activeVoiceRemainingChipEntry;
+
+/// Shows a short-lived, non-interactive remaining-recordings chip above the mic
+/// position when a voice recording starts, then fades it out after ~3 seconds.
+void showVoiceRemainingChipOverlay(BuildContext context, int remaining) {
+  if (remaining <= 0 || !context.mounted) return;
+  final overlay = Overlay.maybeOf(context, rootOverlay: true);
+  if (overlay == null) return;
+
+  if (kDebugMode) {
+    final used = (dailyVoiceLimit - remaining).clamp(0, dailyVoiceLimit);
+    final dayKey = CairoTimeHelper.formatCairoDate(DateTime.now());
+    debugPrint(
+      '[VOICE_LIMIT] event=chip used=$used remaining=$remaining dayKey=$dayKey',
+    );
+  }
+
+  _activeVoiceRemainingChipEntry?.remove();
+  _activeVoiceRemainingChipEntry = null;
+
+  late final OverlayEntry entry;
+  entry = OverlayEntry(
+    builder: (ctx) => _VoiceRemainingChipOverlay(
+      remaining: remaining,
+      onDismissed: () {
+        if (entry.mounted) {
+          entry.remove();
+        }
+        if (identical(_activeVoiceRemainingChipEntry, entry)) {
+          _activeVoiceRemainingChipEntry = null;
+        }
+      },
+    ),
+  );
+  _activeVoiceRemainingChipEntry = entry;
+  overlay.insert(entry);
+}
+
+String _formatRemainingChipLabel(int remaining) {
+  if (remaining == 1) {
+    return 'ده آخر تسجيل ليك النهارده';
+  }
+  if (remaining == 2) {
+    return 'لسه ليك تسجيلين النهارده';
+  }
+  return 'لسه ليك ${NumberFormatter.formatDigits(remaining)} تسجيلات النهارده';
+}
+
+class _VoiceRemainingChipOverlay extends StatefulWidget {
+  const _VoiceRemainingChipOverlay({
+    required this.remaining,
+    required this.onDismissed,
+  });
+
+  final int remaining;
+  final VoidCallback onDismissed;
+
+  @override
+  State<_VoiceRemainingChipOverlay> createState() =>
+      _VoiceRemainingChipOverlayState();
+}
+
+class _VoiceRemainingChipOverlayState
+    extends State<_VoiceRemainingChipOverlay> {
+  bool _visible = true;
+  Timer? _fadeTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    _fadeTimer = Timer(const Duration(seconds: 3), () {
+      if (mounted) {
+        setState(() => _visible = false);
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _fadeTimer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark =
+        Theme.of(context).brightness == Brightness.dark || AppColors.isDark;
+    final backgroundColor =
+        isDark ? AppColors.darkLightGreen : AppColors.lightLightGreen;
+    final textColor =
+        isDark ? AppColors.darkDarkGreen : AppColors.lightDarkGreen;
+    final bottomPadding = MediaQuery.viewPaddingOf(context).bottom;
+
+    return Positioned(
+      left: 16.0,
+      right: 16.0,
+      bottom: bottomPadding + 148.0,
+      child: IgnorePointer(
+        child: Material(
+          type: MaterialType.transparency,
+          child: Center(
+            child: AnimatedOpacity(
+              opacity: _visible ? 1.0 : 0.0,
+              duration: const Duration(milliseconds: 300),
+              onEnd: () {
+                if (!_visible) {
+                  widget.onDismissed();
+                }
+              },
+              child: Directionality(
+                textDirection: TextDirection.rtl,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 328.0),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12.0,
+                      vertical: 6.0,
+                    ),
+                    decoration: BoxDecoration(
+                      color: backgroundColor,
+                      borderRadius: BorderRadius.circular(16.0),
+                    ),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        _formatRemainingChipLabel(widget.remaining),
+                        maxLines: 1,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontFamily: AppTheme.fontFamily,
+                          fontSize: 14.0,
+                          fontWeight: FontWeight.w600,
+                          color: textColor,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
 
 class HomeSpeedDialFab extends ConsumerStatefulWidget {
   const HomeSpeedDialFab({super.key});
@@ -70,20 +221,6 @@ class _HomeSpeedDialFabState extends ConsumerState<HomeSpeedDialFab>
     final isAnalyzing = ref.watch(voiceIsAnalyzingProvider);
     final pendingAudio = ref.watch(pendingVoiceAudioPathProvider);
     final isViewingPastMonth = ref.watch(isViewingPastMonthProvider);
-    final remainingAsync = ref.watch(voiceRemainingTodayProvider);
-    final remaining = remainingAsync.asData?.value;
-    final l10n = AppLocalizations.of(context);
-    final isDark =
-        Theme.of(context).brightness == Brightness.dark || AppColors.isDark;
-    final hintBackgroundColor =
-        isDark ? AppColors.darkLightGreen : AppColors.lightLightGreen;
-    final hintTextColor =
-        isDark ? AppColors.darkDarkGreen : AppColors.lightDarkGreen;
-    final String? remainingHint = remaining == 2
-        ? (l10n?.voiceRemainingTwoHint ?? 'باقيلك ٢ تسجيل صوتي النهارده')
-        : (remaining == 1
-            ? (l10n?.voiceRemainingOneHint ?? 'باقيلك تسجيل صوتي واحد النهارده')
-            : null);
 
     if (isRecording || isAnalyzing) {
       return const SizedBox.shrink();
@@ -199,38 +336,6 @@ class _HomeSpeedDialFabState extends ConsumerState<HomeSpeedDialFab>
                       },
                     ),
                   ),
-
-                  // Remaining hint (only when <= 2)
-                  if (remainingHint != null)
-                    IgnorePointer(
-                      child: Padding(
-                        padding: const EdgeInsets.only(bottom: 10.0),
-                        child: Directionality(
-                          textDirection: TextDirection.rtl,
-                          child: Container(
-                            constraints: const BoxConstraints(maxWidth: 280.0),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12.0,
-                              vertical: 6.0,
-                            ),
-                            decoration: BoxDecoration(
-                              color: hintBackgroundColor,
-                              borderRadius: BorderRadius.circular(16.0),
-                            ),
-                            child: Text(
-                              remainingHint,
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                fontFamily: AppTheme.fontFamily,
-                                fontSize: 14.0,
-                                fontWeight: FontWeight.w600,
-                                color: hintTextColor,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
 
                   // Button 1 (Mic - middle)
                   Padding(
