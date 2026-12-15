@@ -63,19 +63,8 @@ class DeleteAccountUseCase {
       );
     }
 
-    // d. Delete Firebase Auth user (with 1 re-auth retry on requires-recent-login)
-    var authDeleteStatus = await _authRepository.deleteCurrentAccount();
-    if (authDeleteStatus == AuthDeleteStatus.requiresRecentLogin) {
-      final retryReauth = await _authRepository.reauthenticateWithGoogle();
-      if (retryReauth != GoogleReauthStatus.success) {
-        return const DeleteAccountResult(
-          status: DeleteAccountStatus.authDeletionFailed,
-          canRetry: true,
-        );
-      }
-      authDeleteStatus = await _authRepository.deleteCurrentAccount();
-    }
-
+    // d. Delete Firebase Auth user (re-auth already happened in step b)
+    final authDeleteStatus = await _authRepository.deleteCurrentAccount();
     if (authDeleteStatus != AuthDeleteStatus.success) {
       return const DeleteAccountResult(
         status: DeleteAccountStatus.authDeletionFailed,

@@ -278,7 +278,7 @@ void main() {
       expect(authRepo.signOutCalls, equals(1));
     });
 
-    test('requires-recent-login triggers one re-auth and one retry', () async {
+    test('requires-recent-login does not trigger a second re-auth prompt', () async {
       final authRepo = _FakeAuthRepository(
         deleteSequence: [
           AuthDeleteStatus.requiresRecentLogin,
@@ -298,10 +298,11 @@ void main() {
 
       final result = await useCase.execute();
 
-      expect(result.status, equals(DeleteAccountStatus.success));
-      expect(authRepo.reauthCalls, equals(2));
-      expect(authRepo.deleteCalls, equals(2));
-      expect(wipeCalls, equals(1));
+      expect(result.status, equals(DeleteAccountStatus.authDeletionFailed));
+      expect(result.canRetry, isTrue);
+      expect(authRepo.reauthCalls, equals(1));
+      expect(authRepo.deleteCalls, equals(1));
+      expect(wipeCalls, equals(0));
     });
 
     test('auto-backup listener is stopped BEFORE local wipe on full success', () async {

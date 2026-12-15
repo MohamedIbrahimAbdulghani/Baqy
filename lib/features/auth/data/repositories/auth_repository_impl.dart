@@ -188,7 +188,8 @@ class AuthRepositoryImpl implements AuthRepository {
       }
 
       final credential = GoogleAuthProvider.credential(idToken: idToken);
-      await user.reauthenticateWithCredential(credential);
+      final userCredential = await user.reauthenticateWithCredential(credential);
+      await (userCredential.user ?? user).getIdToken(true);
       return GoogleReauthStatus.success;
     } on FirebaseAuthException catch (e) {
       if (e.code == 'user-mismatch') {

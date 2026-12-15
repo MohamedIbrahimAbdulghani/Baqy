@@ -70,7 +70,7 @@ class BaqyVoiceWidget : AppWidgetProvider() {
             } else {
                 // Idle state: show mic icon (green)
                 views.setImageViewResource(R.id.widget_mic_button, R.drawable.ic_widget_mic)
-                views.setTextViewText(R.id.widget_label, "باقي")
+                views.setTextViewText(R.id.widget_label, context.getString(R.string.app_name))
                 views.setTextViewText(R.id.widget_status, "اضغط للتسجيل")
             }
 
