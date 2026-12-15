@@ -50,5 +50,9 @@ app.*.map.json
 # Firebase Google Services configuration
 google-services.json
 
+# Android signing keys
+key.properties
+*.jks
+*.keystore
 
 run.bat

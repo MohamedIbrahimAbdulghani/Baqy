@@ -11,7 +11,6 @@ import 'package:path_provider_platform_interface/path_provider_platform_interfac
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'package:speech_to_text/speech_recognition_error.dart';
 import 'package:baqy/core/database/app_database.dart';
 import 'package:baqy/core/services/app_shortcut_service.dart';
 import 'package:baqy/features/auth/domain/models/account_status.dart';
@@ -23,7 +22,6 @@ import 'package:baqy/features/backup/domain/models/backup_meta.dart';
 import 'package:baqy/features/backup/presentation/providers/backup_providers.dart';
 import 'package:baqy/features/expenses/data/services/audio_recording_service.dart';
 import 'package:baqy/features/expenses/data/services/gemini_expense_parser.dart';
-import 'package:baqy/features/expenses/data/services/speech_recognition_service.dart';
 import 'package:baqy/features/expenses/domain/models/category_item.dart';
 import 'package:baqy/features/expenses/domain/models/parsed_expense.dart';
 import 'package:baqy/features/expenses/presentation/providers/expense_providers.dart';
@@ -89,39 +87,6 @@ class FakeBackupRemoteDataSource implements BackupRemoteDataSource {
 
   @override
   Stream<BackupMeta?> watchMeta(String uid) => Stream.value(storedMeta);
-}
-
-class FakeSpeechRecognitionService implements SpeechRecognitionService {
-  bool _isListening = false;
-  @override
-  bool get isListening => _isListening;
-  @override
-  Future<bool> get hasPermission async => true;
-  @override
-  bool get isAvailable => true;
-  @override
-  Future<bool> initialize({
-    void Function(String status)? onStatus,
-    void Function(SpeechRecognitionError error)? onError,
-  }) async => true;
-  @override
-  Future<void> listen({
-    required void Function(String recognizedWords, {bool isFinal}) onResult,
-    Duration? listenFor,
-    Duration? pauseFor,
-  }) async {
-    _isListening = true;
-  }
-
-  @override
-  Future<void> stop() async {
-    _isListening = false;
-  }
-
-  @override
-  Future<void> cancel() async {
-    _isListening = false;
-  }
 }
 
 class FakeSecurityRepository extends Fake implements SecurityRepository {
@@ -450,7 +415,6 @@ void main() {
     late AppDatabase db;
     late FakeAuthRepository fakeAuth;
     late FakeAudioRecordingService fakeAudio;
-    late FakeSpeechRecognitionService fakeSpeech;
     late FakeGeminiExpenseParser fakeParser;
     late FakeBackupRemoteDataSource fakeBackupSource;
     late FakeSecurityRepository fakeSecurity;
@@ -475,7 +439,6 @@ void main() {
       );
       defaultAudioFile.writeAsBytesSync(List.filled(100, 0));
       fakeAudio.recordPath = defaultAudioFile.path;
-      fakeSpeech = FakeSpeechRecognitionService();
       fakeParser = FakeGeminiExpenseParser();
       fakeBackupSource = FakeBackupRemoteDataSource();
       fakeSecurity = FakeSecurityRepository();
@@ -527,7 +490,6 @@ void main() {
         appDatabaseProvider.overrideWithValue(db),
         authRepositoryProvider.overrideWithValue(fakeAuth),
         audioRecordingServiceProvider.overrideWithValue(fakeAudio),
-        speechRecognitionServiceProvider.overrideWithValue(fakeSpeech),
         geminiExpenseParserProvider.overrideWithValue(fakeParser),
         backupRemoteDataSourceProvider.overrideWithValue(fakeBackupSource),
         backupSyncControllerProvider.overrideWithValue(null),

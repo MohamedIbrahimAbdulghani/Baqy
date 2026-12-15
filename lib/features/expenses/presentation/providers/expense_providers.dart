@@ -25,7 +25,6 @@ import '../../../../l10n/app_localizations.dart';
 import '../../data/repositories/expense_repository_impl.dart';
 import '../../data/services/audio_recording_service.dart';
 import '../../data/services/gemini_expense_parser.dart';
-import '../../data/services/speech_recognition_service.dart';
 import '../../data/services/voice_timing_tracker.dart';
 import '../../domain/parser/egyptian_expense_parser.dart';
 import '../../domain/models/category_item.dart';
@@ -542,12 +541,6 @@ final hasAutoOpenedBudgetForMonthProvider =
 
 // Voice Recognition & Parsing Providers
 
-final speechRecognitionServiceProvider = Provider<SpeechRecognitionService>((
-  ref,
-) {
-  return SpeechToTextServiceImpl();
-});
-
 class LiveVoiceTextNotifier extends Notifier<String> {
   @override
   String build() => '';
@@ -680,7 +673,6 @@ enum VoiceRecordingMode { expense, goal }
 
 class VoiceRecordingNotifier extends Notifier<bool> {
   AudioRecordingService? _audioService;
-  SpeechRecognitionService? _speechService;
   Timer? _durationTimer;
   Timer? _maxDurationTimer;
   StreamSubscription<double>? _amplitudeSubscription;
@@ -693,20 +685,9 @@ class VoiceRecordingNotifier extends Notifier<bool> {
   bool _isFromShortcut = false;
   bool get isFromShortcut => _isFromShortcut;
 
-  // Multi-session text buffers & committed text across sessions
-  String _committedText = '';
-  String _currentPartialText = '';
-  final int _sessionCount = 0;
-
-  /// Public getters for committed text across all sessions
-  String get committedText => _committedText;
-  String get currentPartialText => _currentPartialText;
-  int get sessionCount => _sessionCount;
-
   @override
   bool build() {
     _audioService = ref.watch(audioRecordingServiceProvider);
-    _speechService = ref.watch(speechRecognitionServiceProvider);
 
     _lifecycleListener = AppLifecycleListener(
       onPause: () {
@@ -729,7 +710,6 @@ class VoiceRecordingNotifier extends Notifier<bool> {
       _durationTimer?.cancel();
       _maxDurationTimer?.cancel();
       _amplitudeSubscription?.cancel();
-      _speechService?.cancel();
     });
     return false;
   }
@@ -839,8 +819,6 @@ class VoiceRecordingNotifier extends Notifier<bool> {
     _mode = mode;
     _isFromShortcut = isFromShortcut;
     _currentContext = context;
-    _committedText = '';
-    _currentPartialText = '';
 
     final hasPerm = await service.hasPermission();
     if (!hasPerm) {
@@ -879,26 +857,6 @@ class VoiceRecordingNotifier extends Notifier<bool> {
     _amplitudeSubscription = service.amplitudeStream.listen((amp) {
       ref.read(voiceAmplitudeProvider.notifier).setVal(amp);
     });
-
-    // Only invoke fake speech service in mock/unit test environments
-    if (_speechService != null && _speechService is! SpeechToTextServiceImpl) {
-      try {
-        await _speechService!.listen(
-          onResult: (words, {bool isFinal = false}) {
-            if (isFinal) {
-              if (_committedText.isEmpty) {
-                _committedText = words;
-              } else {
-                _committedText += ' $words';
-              }
-              _currentPartialText = '';
-            } else {
-              _currentPartialText = words;
-            }
-          },
-        );
-      } catch (_) {}
-    }
 
     final path = await service.startRecording(
       onSafetyWarning: () {
@@ -953,15 +911,6 @@ class VoiceRecordingNotifier extends Notifier<bool> {
     _amplitudeSubscription?.cancel();
     _amplitudeSubscription = null;
 
-    if (_speechService != null && _speechService is! SpeechToTextServiceImpl) {
-      try {
-        await _speechService!.stop().timeout(
-          const Duration(milliseconds: 300),
-          onTimeout: () {},
-        );
-      } catch (_) {}
-    }
-
     ref.read(voiceAmplitudeProvider.notifier).setVal(0.0);
     ref.read(voiceRecordingDurationProvider.notifier).setVal(0);
     state = false;
@@ -988,9 +937,6 @@ class VoiceRecordingNotifier extends Notifier<bool> {
       await PendingRecordingStorage.clear();
       ref.read(pendingVoiceAudioPathProvider.notifier).setVal(null);
     } catch (_) {}
-
-    _committedText = '';
-    _currentPartialText = '';
 
     final activeContext = context ?? _currentContext;
     if (activeContext != null && activeContext.mounted) {
@@ -1025,38 +971,21 @@ class VoiceRecordingNotifier extends Notifier<bool> {
 
     _durationTimer?.cancel();
     _amplitudeSubscription?.cancel();
-    if (_speechService != null && _speechService is! SpeechToTextServiceImpl) {
-      try {
-        await _speechService!.stop().timeout(
-          const Duration(milliseconds: 300),
-          onTimeout: () {},
-        );
-      } catch (_) {}
-    }
     ref.read(voiceAmplitudeProvider.notifier).setVal(0.0);
     state = false;
 
     final service = _audioService;
-    final isFakeTest =
-        _speechService != null && _speechService is! SpeechToTextServiceImpl;
-    if (service == null && !isFakeTest) return;
+    if (service == null) return;
 
-    String? savedPath;
-    if (service != null) {
-      savedPath = await service.stopRecording();
-      if (savedPath != null) {
-        final f = File(savedPath);
-        if (f.existsSync()) {
-          final sizeKb = (f.lengthSync() / 1024).toStringAsFixed(1);
-          VoiceTimingTracker.logRaw('AUDIO_READY ($sizeKb KB): ${VoiceTimingTracker.elapsedMs}ms');
-        }
+    final savedPath = await service.stopRecording();
+    if (savedPath != null) {
+      final f = File(savedPath);
+      if (f.existsSync()) {
+        final sizeKb = (f.lengthSync() / 1024).toStringAsFixed(1);
+        VoiceTimingTracker.logRaw('AUDIO_READY ($sizeKb KB): ${VoiceTimingTracker.elapsedMs}ms');
       }
     }
     final stopToRecognizeMs = totalSw.elapsedMilliseconds;
-    final capturedSpeech = '$_committedText $_currentPartialText'.trim();
-    // Buffers cleared at end of session
-    _committedText = '';
-    _currentPartialText = '';
 
     if (_mode == VoiceRecordingMode.goal) {
       if (hitMaxDuration && activeContext != null && activeContext.mounted) {
@@ -1068,7 +997,7 @@ class VoiceRecordingNotifier extends Notifier<bool> {
       }
       await _processGoalVoice(
         savedPath: savedPath,
-        fallbackSpeechText: capturedSpeech,
+        fallbackSpeechText: '',
         context: (activeContext != null && activeContext.mounted)
             ? activeContext
             : null,
@@ -1119,7 +1048,7 @@ class VoiceRecordingNotifier extends Notifier<bool> {
     // Process audio file with Gemini
     await processAudioFile(
       savedPath,
-      fallbackSpeechText: capturedSpeech,
+      fallbackSpeechText: '',
       context: (activeContext != null && activeContext.mounted)
           ? activeContext
           : null,
@@ -1160,11 +1089,8 @@ class VoiceRecordingNotifier extends Notifier<bool> {
     int geminiRequestMs = 0;
     final geminiSw = Stopwatch()..start();
 
-    final isFakeTest =
-        _speechService != null && _speechService is! SpeechToTextServiceImpl;
-
     // 1. Try Gemini Audio Parser if file exists and has content
-    if (!isFakeTest && savedPath != null) {
+    if (savedPath != null) {
       final file = File(savedPath);
       if (await file.exists() && await file.length() >= 100) {
         final parser = ref.read(geminiExpenseParserProvider);
@@ -1780,10 +1706,6 @@ class VoiceRecordingNotifier extends Notifier<bool> {
   }) async {
     final processor = ref.read(processVoiceOperationsUseCaseProvider);
     final now = DateTime.now().toUtc();
-
-    // Clear committed accumulator after save
-    _committedText = '';
-    _currentPartialText = '';
 
     final result = await processor(
       operations: operations,
