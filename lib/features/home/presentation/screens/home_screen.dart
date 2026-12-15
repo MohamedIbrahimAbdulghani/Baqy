@@ -10,6 +10,7 @@ import '../../../../core/widgets/action_feedback_dialog.dart';
 import '../../../../core/widgets/baqy_refresh.dart';
 import '../../../auth/presentation/providers/auth_providers.dart';
 import '../../../backup/presentation/providers/backup_providers.dart';
+import '../../../backup/presentation/widgets/restore_prompt_dialog.dart';
 import '../../../expenses/domain/models/month_remaining.dart';
 import '../../../expenses/presentation/providers/expense_providers.dart';
 import '../../../expenses/presentation/widgets/month_rollover_dialog.dart';
@@ -94,9 +95,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       }
       _isCheckingMonthTransition = true;
       try {
-        // If cloud backup is currently auto-restoring in background, wait
+        // If cloud backup is currently auto-restoring or prompting restore, wait
         final syncController = ref.read(backupSyncControllerProvider);
         if (syncController != null && syncController.isRestoring) return;
+        if (RestorePromptDialog.isShowing) return;
 
         // 1. Check and prompt rollover if previous month had remaining money
         await MonthRolloverHelper.checkAndPromptRollover(
@@ -130,9 +132,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     // Only auto-open for the current ongoing month, never past months
     if (yearMonth != currentYm) return;
 
-    // Never auto-open if cloud restore is currently running
+    // Never auto-open if cloud restore is currently running or prompting
     final syncController = ref.read(backupSyncControllerProvider);
     if (syncController != null && syncController.isRestoring) return;
+    if (RestorePromptDialog.isShowing) return;
 
     // Only auto-open for a completely fresh month with no budget and no activity at all
     if (remaining.budget <= 0 &&

@@ -21,6 +21,17 @@ class BudgetBottomSheet extends StatefulWidget {
   final Future<void> Function(int budgetPiastres) onSave;
 
   /// Helper to display this bottom sheet modally
+  static BuildContext? _activeSheetContext;
+
+  /// Dismisses the currently open [BudgetBottomSheet], if any.
+  static void dismissIfOpen() {
+    final ctx = _activeSheetContext;
+    if (ctx != null && ctx.mounted) {
+      _activeSheetContext = null;
+      Navigator.of(ctx).maybePop();
+    }
+  }
+
   static Future<void> show({
     required BuildContext context,
     required int monthNumber,
@@ -51,6 +62,7 @@ class _BudgetBottomSheetState extends State<BudgetBottomSheet> {
   @override
   void initState() {
     super.initState();
+    BudgetBottomSheet._activeSheetContext = context;
     final initialText = widget.initialBudgetEgp != null && widget.initialBudgetEgp! > 0
         ? NumberFormatter.formatWithCommas(widget.initialBudgetEgp!)
         : '';
@@ -59,6 +71,9 @@ class _BudgetBottomSheetState extends State<BudgetBottomSheet> {
 
   @override
   void dispose() {
+    if (BudgetBottomSheet._activeSheetContext == context) {
+      BudgetBottomSheet._activeSheetContext = null;
+    }
     _controller.dispose();
     super.dispose();
   }

@@ -7,6 +7,7 @@ import '../../../../core/routing/app_router.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../auth/presentation/providers/auth_providers.dart';
+import '../../../home/presentation/widgets/budget_bottom_sheet.dart';
 import '../../data/datasources/backup_remote_data_source.dart';
 import '../../data/datasources/firestore_backup_remote_data_source.dart';
 import '../../data/repositories/backup_repository_impl.dart';
@@ -76,6 +77,7 @@ final backupSyncControllerProvider = Provider<BackupSyncController?>((ref) {
       ref.read(lastBackupTimeProvider.notifier).update(time);
     },
     onSilentRestoreSuccess: () {
+      BudgetBottomSheet.dismissIfOpen();
       final context = rootNavigatorKey.currentContext;
       if (context != null && context.mounted) {
         final l10n = AppLocalizations.of(context);
@@ -102,6 +104,7 @@ final backupSyncControllerProvider = Provider<BackupSyncController?>((ref) {
           uid: uid,
           meta: meta,
           onRestoreConfirmed: () {
+            BudgetBottomSheet.dismissIfOpen();
             if (!completer.isCompleted) completer.complete(true);
           },
           onStartFreshConfirmed: () {
