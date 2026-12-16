@@ -1185,4 +1185,22 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get voiceRemainingOneHint => 'باقيلك تسجيل صوتي واحد النهارده';
+
+  @override
+  String get aboutAppTitle => 'عن التطبيق';
+
+  @override
+  String get aboutDeveloperCredit => 'تطوير: محمد إبراهيم عبد الغني';
+
+  @override
+  String get aboutSupportEmailLabel => 'تواصل مع الدعم';
+
+  @override
+  String get aboutPrivacyPolicy => 'سياسة الخصوصية';
+
+  @override
+  String get aboutDeleteAccountData => 'حذف الحساب والبيانات';
+
+  @override
+  String get aboutOpenLinkError => 'تعذر فتح الرابط';
 }

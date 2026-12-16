@@ -714,5 +714,11 @@
   "voiceAddManuallyButton": "Add Manually",
   "voiceOkButton": "OK",
   "voiceRemainingTwoHint": "2 voice recordings left today",
-  "voiceRemainingOneHint": "1 voice recording left today"
+  "voiceRemainingOneHint": "1 voice recording left today",
+  "aboutAppTitle": "About the app",
+  "aboutDeveloperCredit": "Developed by Mohamed Ibrahim Abdulghani",
+  "aboutSupportEmailLabel": "Support email",
+  "aboutPrivacyPolicy": "Privacy Policy",
+  "aboutDeleteAccountData": "Delete account and data",
+  "aboutOpenLinkError": "Could not open link"
 }

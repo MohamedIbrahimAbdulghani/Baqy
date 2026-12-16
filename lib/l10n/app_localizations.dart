@@ -2179,6 +2179,42 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'باقيلك تسجيل صوتي واحد النهارده'**
   String get voiceRemainingOneHint;
+
+  /// No description provided for @aboutAppTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'عن التطبيق'**
+  String get aboutAppTitle;
+
+  /// No description provided for @aboutDeveloperCredit.
+  ///
+  /// In ar, this message translates to:
+  /// **'تطوير: محمد إبراهيم عبد الغني'**
+  String get aboutDeveloperCredit;
+
+  /// No description provided for @aboutSupportEmailLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'تواصل مع الدعم'**
+  String get aboutSupportEmailLabel;
+
+  /// No description provided for @aboutPrivacyPolicy.
+  ///
+  /// In ar, this message translates to:
+  /// **'سياسة الخصوصية'**
+  String get aboutPrivacyPolicy;
+
+  /// No description provided for @aboutDeleteAccountData.
+  ///
+  /// In ar, this message translates to:
+  /// **'حذف الحساب والبيانات'**
+  String get aboutDeleteAccountData;
+
+  /// No description provided for @aboutOpenLinkError.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذر فتح الرابط'**
+  String get aboutOpenLinkError;
 }
 
 class _AppLocalizationsDelegate

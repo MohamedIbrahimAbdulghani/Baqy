@@ -1198,4 +1198,22 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get voiceRemainingOneHint => '1 voice recording left today';
+
+  @override
+  String get aboutAppTitle => 'About the app';
+
+  @override
+  String get aboutDeveloperCredit => 'Developed by Mohamed Ibrahim Abdulghani';
+
+  @override
+  String get aboutSupportEmailLabel => 'Support email';
+
+  @override
+  String get aboutPrivacyPolicy => 'Privacy Policy';
+
+  @override
+  String get aboutDeleteAccountData => 'Delete account and data';
+
+  @override
+  String get aboutOpenLinkError => 'Could not open link';
 }

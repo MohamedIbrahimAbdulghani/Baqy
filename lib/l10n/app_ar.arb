@@ -714,5 +714,11 @@
   "voiceAddManuallyButton": "سجّل يدوي",
   "voiceOkButton": "موافق",
   "voiceRemainingTwoHint": "باقيلك 2 تسجيل صوتي النهارده",
-  "voiceRemainingOneHint": "باقيلك تسجيل صوتي واحد النهارده"
+  "voiceRemainingOneHint": "باقيلك تسجيل صوتي واحد النهارده",
+  "aboutAppTitle": "عن التطبيق",
+  "aboutDeveloperCredit": "تطوير: محمد إبراهيم عبد الغني",
+  "aboutSupportEmailLabel": "تواصل مع الدعم",
+  "aboutPrivacyPolicy": "سياسة الخصوصية",
+  "aboutDeleteAccountData": "حذف الحساب والبيانات",
+  "aboutOpenLinkError": "تعذر فتح الرابط"
 }

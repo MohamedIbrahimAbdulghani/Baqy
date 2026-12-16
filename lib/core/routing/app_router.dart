@@ -25,6 +25,7 @@ import '../../features/reminders/presentation/screens/add_reminder_screen.dart';
 import '../../features/expected_income/domain/models/expected_income_plan.dart';
 import '../../features/expected_income/presentation/screens/add_expected_income_screen.dart';
 import '../../features/expected_income/presentation/screens/expected_income_parts_screen.dart';
+import '../../features/settings/presentation/screens/about_screen.dart';
 import '../../features/settings/presentation/screens/settings_screen.dart';
 import '../../features/shell/presentation/screens/main_shell_screen.dart';
 import '../../features/splash/presentation/screens/splash_screen.dart';
@@ -401,6 +402,14 @@ final GoRouter appRouter = GoRouter(
           child: GamaeyaDetailsScreen(gamaeyaId: gamaeyaId),
         );
       },
+    ),
+    GoRoute(
+      path: '/about',
+      pageBuilder: (context, state) => buildSmoothPage(
+        key: state.pageKey,
+        style: PageTransitionStyle.slideHorizontal,
+        child: const AboutScreen(),
+      ),
     ),
   ],
 );

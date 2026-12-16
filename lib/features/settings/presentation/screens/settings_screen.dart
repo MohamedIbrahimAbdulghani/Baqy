@@ -1066,6 +1066,66 @@ class SettingsScreen extends ConsumerWidget {
 
               const SizedBox(height: 16),
 
+              // About the App Card
+              Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  onTap: () => context.push('/about'),
+                  borderRadius: BorderRadius.circular(16.0),
+                  child: Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16.0,
+                      vertical: 16.0,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.card,
+                      borderRadius: BorderRadius.circular(16.0),
+                      boxShadow: AppDimensions.cardShadow,
+                    ),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 44.0,
+                          height: 44.0,
+                          decoration: BoxDecoration(
+                            color: AppColors.mainGreen.withValues(alpha: 0.12),
+                            borderRadius: BorderRadius.circular(12.0),
+                          ),
+                          child: const Icon(
+                            Icons.info_outline_rounded,
+                            color: AppColors.mainGreen,
+                            size: 24.0,
+                          ),
+                        ),
+                        const SizedBox(width: 14.0),
+                        Expanded(
+                          child: Text(
+                            l10n?.aboutAppTitle ?? 'عن التطبيق',
+                            style: TextStyle(
+                              fontFamily: AppTheme.fontFamily,
+                              fontSize: 16,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.text,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8.0),
+                        Icon(
+                          isArabic
+                              ? Icons.chevron_left_rounded
+                              : Icons.chevron_right_rounded,
+                          color: AppColors.secondaryText.withValues(alpha: 0.6),
+                          size: 24.0,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+
+              const SizedBox(height: 16),
+
               // Reset Data Card
               Material(
                 color: Colors.transparent,
