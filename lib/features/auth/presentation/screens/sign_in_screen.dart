@@ -271,7 +271,7 @@ class SignInScreen extends ConsumerWidget {
                         const SizedBox(height: 8),
                         Text(
                           l10n?.privacyLine ??
-                              'بياناتك بتتحفظ على موبايلك إنت بس، ومفيش حد في الفريق يقدر يشوفها.',
+                              'بياناتك بتتحفظ في مساحة خاصة بحسابك.',
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             fontFamily: AppTheme.fontFamily,

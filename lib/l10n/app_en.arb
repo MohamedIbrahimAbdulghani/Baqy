@@ -10,7 +10,7 @@
   "signInSubtitle": "Sign in and track your expenses with your voice",
   "signInWithGoogle": "Sign in with Google",
   "signInError": "Couldn't sign you in, try again",
-  "privacyLine": "Your data is securely saved and linked to your Gmail account for protection, and no one saves your voice or speech.",
+  "privacyLine": "Your data is stored in a private area tied to your account.",
   "settingsTitle": "Settings",
   "languageLabel": "Language",
   "langArabic": "عربي",
@@ -18,7 +18,7 @@
   "budgetForMonth": "Budget for",
   "edit": "Edit",
   "privacyTitle": "Your Privacy",
-  "privacyDescription": "Your data and expenses are securely saved and linked to your Gmail account for protection so you can restore them anytime if you change devices, and no one else can access your data.",
+  "privacyDescription": "Your data is stored in a private area tied to your account.",
   "backupCardTitle": "Cloud Backup",
   "backupLastBackup": "Last backup: {dateTime}",
   "@backupLastBackup": {

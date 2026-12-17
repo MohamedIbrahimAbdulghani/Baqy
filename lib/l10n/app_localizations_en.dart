@@ -41,7 +41,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get privacyLine =>
-      'Your data is securely saved and linked to your Gmail account for protection, and no one saves your voice or speech.';
+      'Your data is stored in a private area tied to your account.';
 
   @override
   String get settingsTitle => 'Settings';
@@ -66,7 +66,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get privacyDescription =>
-      'Your data and expenses are securely saved and linked to your Gmail account for protection so you can restore them anytime if you change devices, and no one else can access your data.';
+      'Your data is stored in a private area tied to your account.';
 
   @override
   String get backupCardTitle => 'Cloud Backup';

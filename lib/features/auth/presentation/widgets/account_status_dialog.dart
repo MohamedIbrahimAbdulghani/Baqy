@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/constants/app_links.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/whatsapp_icon.dart';
 import '../../domain/models/account_status.dart';
@@ -26,9 +27,6 @@ class AccountStatusDialog extends StatelessWidget {
   final IconData? buttonIcon;
   final bool showContactOptions;
   final VoidCallback? onDismissed;
-
-  static const String _adminEmail = 'mohamedibrahimabdulghani@gmail.com';
-  static const String _adminWhatsAppNumber = '201205481045';
 
   static bool _isShowing = false;
   static bool get isShowing => _isShowing;
@@ -93,7 +91,8 @@ class AccountStatusDialog extends StatelessWidget {
 
 أرجو من الإدارة التكرم بتفعيل الحساب. شكراً لكم.''';
 
-    final url = 'https://wa.me/$_adminWhatsAppNumber?text=${Uri.encodeComponent(message)}';
+    final url =
+        '${AppLinks.supportWhatsAppUrl}?text=${Uri.encodeComponent(message)}';
     final uri = Uri.parse(url);
     if (await canLaunchUrl(uri)) {
       await launchUrl(uri, mode: LaunchMode.externalApplication);
@@ -117,7 +116,7 @@ class AccountStatusDialog extends StatelessWidget {
 
     final uri = Uri(
       scheme: 'mailto',
-      path: _adminEmail,
+      path: AppLinks.supportEmail,
       query: 'subject=${Uri.encodeComponent(subject)}&body=${Uri.encodeComponent(body)}',
     );
     if (await canLaunchUrl(uri)) {

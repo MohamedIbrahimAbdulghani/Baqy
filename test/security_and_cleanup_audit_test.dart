@@ -469,7 +469,7 @@ void main() {
 
     setUp(() {
       fakeFirestore = _FakeFirebaseFirestore();
-      remote = FirestoreBackupRemoteDataSource(fakeFirestore);
+      remote = FirestoreBackupRemoteDataSource(fakeFirestore, 'backup');
     });
 
     BackupMeta makeMeta(int chunkCount, {String hash = 'h1'}) => BackupMeta(
@@ -546,7 +546,10 @@ void main() {
           chunks: makeChunks(3),
         );
 
-        expect(fakeFirestore.store.length, equals(4)); // meta + chunk_0..2
+        final activeKeys = fakeFirestore.store.keys
+            .where((k) => !k.contains('/hist_'))
+            .toList();
+        expect(activeKeys.length, equals(4)); // meta + chunk_0..2
         expect(
           fakeFirestore.store['users/$uid/backup/meta']?['chunkCount'],
           equals(3),

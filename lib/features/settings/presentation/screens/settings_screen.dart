@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_dimensions.dart';
+import '../../../../core/constants/app_links.dart';
 import '../../../../core/localization/locale_provider.dart';
 import '../../../../core/routing/app_router.dart';
 import '../../../../core/theme/app_theme.dart';
@@ -36,18 +37,15 @@ import '../widgets/delete_account_dialog.dart';
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
 
-  static const String feedbackEmail = 'mohamedibrahimabdulghani@gmail.com';
-  static const String feedbackWhatsApp = 'https://wa.me/201205481045';
-
   Future<void> _launchEmail() async {
-    final uri = Uri.parse('mailto:$feedbackEmail');
+    final uri = Uri(scheme: 'mailto', path: AppLinks.supportEmail);
     if (await canLaunchUrl(uri)) {
       await launchUrl(uri);
     }
   }
 
   Future<void> _launchWhatsApp() async {
-    final uri = Uri.parse(feedbackWhatsApp);
+    final uri = Uri.parse(AppLinks.supportWhatsAppUrl);
     if (await canLaunchUrl(uri)) {
       await launchUrl(uri, mode: LaunchMode.externalApplication);
     }
@@ -632,44 +630,7 @@ class SettingsScreen extends ConsumerWidget {
 
               const SizedBox(height: 16),
 
-              // 3. Privacy Card
-              Container(
-                padding: const EdgeInsets.all(16.0),
-                decoration: BoxDecoration(
-                  color: AppColors.card,
-                  borderRadius: BorderRadius.circular(16.0),
-                  boxShadow: AppDimensions.cardShadow,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      l10n?.privacyTitle ?? 'خصوصيتك',
-                      style: TextStyle(
-                        fontFamily: AppTheme.fontFamily,
-                        fontSize: 16,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.text,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      l10n?.privacyDescription ??
-                          'بياناتك ومصاريفك بتتحفظ بأمان ومرتبطة بحساب الجيميل بتاعك لحمايتها وتقدر تسترجعها في أي وقت، ومفيش حد يقدر يوصلها.',
-                      style: TextStyle(
-                        fontFamily: AppTheme.fontFamily,
-                        fontSize: 13,
-                        color: AppColors.secondaryText,
-                        height: 1.5,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-
-              const SizedBox(height: 16),
-
-              // 4. Security Card (الأمان وقفل التطبيق)
+              // 3. Security Card (الأمان وقفل التطبيق)
               Builder(
                 builder: (context) {
                   final securityAsync = ref.watch(securitySettingsProvider);

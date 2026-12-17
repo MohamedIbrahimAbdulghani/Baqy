@@ -161,7 +161,7 @@ abstract class AppLocalizations {
   /// No description provided for @privacyLine.
   ///
   /// In ar, this message translates to:
-  /// **'بياناتك ومصاريفك بتتحفظ بأمان ومرتبطة بحساب الجيميل بتاعك لحمايتها، ومحدش بيحفظ صوتك أو كلامك.'**
+  /// **'بياناتك بتتحفظ في مساحة خاصة بحسابك.'**
   String get privacyLine;
 
   /// No description provided for @settingsTitle.
@@ -209,7 +209,7 @@ abstract class AppLocalizations {
   /// No description provided for @privacyDescription.
   ///
   /// In ar, this message translates to:
-  /// **'بياناتك ومصاريفك بتتحفظ بأمان ومرتبطة بحساب الجيميل بتاعك لحمايتها وتقدر تسترجعها في أي وقت لو غيرت تليفونك، ومفيش أي حد يقدر يطّلع على بياناتك ومصاريفك.'**
+  /// **'بياناتك بتتحفظ في مساحة خاصة بحسابك.'**
   String get privacyDescription;
 
   /// No description provided for @backupCardTitle.

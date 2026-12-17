@@ -39,8 +39,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get signInError => 'مقدرتش أسجّلك، جرّب تاني';
 
   @override
-  String get privacyLine =>
-      'بياناتك ومصاريفك بتتحفظ بأمان ومرتبطة بحساب الجيميل بتاعك لحمايتها، ومحدش بيحفظ صوتك أو كلامك.';
+  String get privacyLine => 'بياناتك بتتحفظ في مساحة خاصة بحسابك.';
 
   @override
   String get settingsTitle => 'الإعدادات';
@@ -64,8 +63,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get privacyTitle => 'خصوصيتك';
 
   @override
-  String get privacyDescription =>
-      'بياناتك ومصاريفك بتتحفظ بأمان ومرتبطة بحساب الجيميل بتاعك لحمايتها وتقدر تسترجعها في أي وقت لو غيرت تليفونك، ومفيش أي حد يقدر يطّلع على بياناتك ومصاريفك.';
+  String get privacyDescription => 'بياناتك بتتحفظ في مساحة خاصة بحسابك.';
 
   @override
   String get backupCardTitle => 'النسخة الاحتياطية';
