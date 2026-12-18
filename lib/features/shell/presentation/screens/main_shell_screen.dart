@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/constants/app_dimensions.dart';
 import '../../../../core/routing/app_router.dart';
 import '../../../../core/services/app_shortcut_service.dart';
 import '../../../../core/services/notification_service.dart';
@@ -470,7 +471,9 @@ class _MainShellScreenState extends ConsumerState<MainShellScreen>
                                 : (selectedIndex == 3 ? const DebtsFab() : const SizedBox.shrink()))),
                   ),
                 ),
-          floatingActionButtonLocation: const AboveBottomBarFabLocation(gap: 14.0),
+          floatingActionButtonLocation: const AboveBottomBarFabLocation(
+            gap: AppDimensions.fabBottomGap,
+          ),
           bottomNavigationBar: CustomBottomNavBar(
             currentIndex: selectedIndex,
             onTap: (index) {

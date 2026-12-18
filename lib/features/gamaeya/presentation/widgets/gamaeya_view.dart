@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/constants/app_dimensions.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/baqy_refresh.dart';
 import '../../../../core/widgets/empty_state_welcome_card.dart';
@@ -38,7 +39,7 @@ class GamaeyaView extends ConsumerWidget {
                         20.0,
                         8.0,
                         20.0,
-                        110.0,
+                        AppDimensions.tabContentBottomPadding,
                       ),
                       child: EmptyStateWelcomeCard(
                         icon: Icons.groups_rounded,
@@ -69,7 +70,7 @@ class GamaeyaView extends ConsumerWidget {
               left: 20.0,
               right: 20.0,
               top: 4.0,
-              bottom: 110.0,
+              bottom: AppDimensions.tabContentBottomPadding,
             ),
             children: [
               for (int i = 0; i < displayedItems.length; i++) ...[

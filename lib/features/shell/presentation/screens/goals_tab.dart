@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/constants/app_dimensions.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/theme_provider.dart';
 import '../../../../core/widgets/baqy_refresh.dart';
@@ -61,7 +62,12 @@ class GoalsTab extends ConsumerWidget {
                               constraints: BoxConstraints(minHeight: constraints.maxHeight),
                               child: const Center(
                                 child: Padding(
-                                  padding: EdgeInsets.symmetric(horizontal: 4.0),
+                                  padding: EdgeInsets.fromLTRB(
+                                    4.0,
+                                    0.0,
+                                    4.0,
+                                    AppDimensions.tabContentBottomPadding,
+                                  ),
                                   child: EmptyStateWelcomeCard(
                                     icon: Icons.stars_rounded,
                                     title: 'خطوتك الأولى نحو تحقيق أحلامك',
@@ -80,7 +86,9 @@ class GoalsTab extends ConsumerWidget {
 
                       return ListView(
                         physics: const AlwaysScrollableScrollPhysics(),
-                        padding: const EdgeInsets.only(bottom: 90.0),
+                        padding: const EdgeInsets.only(
+                          bottom: AppDimensions.tabContentBottomPadding,
+                        ),
                         children: [
                           // Active Goals
                           ...activeGoals.map((goal) => GoalCard(goal: goal)),

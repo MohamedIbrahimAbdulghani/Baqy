@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/constants/app_dimensions.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/baqy_refresh.dart';
 import '../../../../core/widgets/empty_state_welcome_card.dart';
@@ -83,7 +84,12 @@ class DebtsTabScreen extends ConsumerWidget {
                                   constraints: BoxConstraints(minHeight: constraints.maxHeight),
                                   child: Center(
                                     child: Padding(
-                                      padding: const EdgeInsets.symmetric(horizontal: 20.0),
+                                      padding: const EdgeInsets.fromLTRB(
+                                        20.0,
+                                        0.0,
+                                        20.0,
+                                        AppDimensions.tabContentBottomPadding,
+                                      ),
                                       child: EmptyStateWelcomeCard(
                                         icon: isOwe
                                             ? Icons.handshake_outlined
@@ -108,7 +114,7 @@ class DebtsTabScreen extends ConsumerWidget {
                               left: 20.0,
                               right: 20.0,
                               top: 4.0,
-                              bottom: 110.0, // Space above bottom FAB and nav bar
+                              bottom: AppDimensions.tabContentBottomPadding, // Space above bottom FAB and nav bar
                             ),
                             children: [
                             // Summary Card

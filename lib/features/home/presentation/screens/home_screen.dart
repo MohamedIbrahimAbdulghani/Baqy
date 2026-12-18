@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/constants/app_dimensions.dart';
 import '../../../../core/routing/app_router.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/arabic_date_helper.dart';
@@ -305,7 +306,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
               },
               child: SingleChildScrollView(
                 physics: const AlwaysScrollableScrollPhysics(),
-                padding: const EdgeInsets.only(bottom: 150.0),
+                padding: const EdgeInsets.only(
+                  bottom: AppDimensions.homeScrollBottomPadding,
+                ),
                 child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [

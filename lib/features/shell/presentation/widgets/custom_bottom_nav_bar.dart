@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/constants/app_dimensions.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/theme_provider.dart';
 import '../../../../l10n/app_localizations.dart';
@@ -26,43 +27,42 @@ class CustomBottomNavBar extends ConsumerWidget {
       l10n?.tabDebts ?? 'الديون',
     ];
 
+    final double bottomInset = MediaQuery.viewPaddingOf(context).bottom;
+
     return Container(
-      height: 60.0,
+      height: AppDimensions.bottomBarHeight + bottomInset,
       decoration: BoxDecoration(
         color: AppColors.background,
         border: Border(
           top: BorderSide(
             color: AppColors.dividers,
-            width: 1.0,
+            width: AppDimensions.bottomBarTopBorderWidth,
           ),
         ),
       ),
-      child: SafeArea(
-        top: false,
-        bottom: true,
-        child: Row(
-          children: List.generate(tabTitles.length, (index) {
-            final bool isActive = currentIndex == index;
-            return Expanded(
-              child: InkWell(
-                onTap: () => onTap(index),
-                splashColor: Colors.transparent,
-                highlightColor: Colors.transparent,
-                child: Center(
-                  child: Text(
-                    tabTitles[index],
-                    style: TextStyle(
-                      fontFamily: AppTheme.fontFamily,
-                      fontSize: 13.0,
-                      fontWeight: isActive ? FontWeight.w700 : FontWeight.w400,
-                      color: isActive ? AppColors.darkGreen : AppColors.secondaryText,
-                    ),
+      padding: EdgeInsets.only(bottom: bottomInset),
+      child: Row(
+        children: List.generate(tabTitles.length, (index) {
+          final bool isActive = currentIndex == index;
+          return Expanded(
+            child: InkWell(
+              onTap: () => onTap(index),
+              splashColor: Colors.transparent,
+              highlightColor: Colors.transparent,
+              child: Center(
+                child: Text(
+                  tabTitles[index],
+                  style: TextStyle(
+                    fontFamily: AppTheme.fontFamily,
+                    fontSize: 13.0,
+                    fontWeight: isActive ? FontWeight.w700 : FontWeight.w400,
+                    color: isActive ? AppColors.darkGreen : AppColors.secondaryText,
                   ),
                 ),
               ),
-            );
-          }),
-        ),
+            ),
+          );
+        }),
       ),
     );
   }

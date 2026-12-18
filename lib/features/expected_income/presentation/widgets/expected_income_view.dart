@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/constants/app_dimensions.dart';
 import '../../../../core/routing/app_router.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/number_formatter.dart';
@@ -223,13 +224,18 @@ class ExpectedIncomeView extends ConsumerWidget {
                 ? LayoutBuilder(
                     builder: (context, constraints) => SingleChildScrollView(
                       physics: const AlwaysScrollableScrollPhysics(),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 20.0,
-                        vertical: 12.0,
+                      padding: const EdgeInsets.fromLTRB(
+                        20.0,
+                        12.0,
+                        20.0,
+                        AppDimensions.tabContentBottomPadding,
                       ),
                       child: ConstrainedBox(
                         constraints: BoxConstraints(
-                          minHeight: constraints.maxHeight - 24.0,
+                          minHeight: (constraints.maxHeight -
+                                  12.0 -
+                                  AppDimensions.tabContentBottomPadding)
+                              .clamp(0.0, double.infinity),
                         ),
                         child: Column(
                           mainAxisAlignment: MainAxisAlignment.center,
@@ -268,7 +274,12 @@ class ExpectedIncomeView extends ConsumerWidget {
                   )
                 : ListView(
                     physics: const AlwaysScrollableScrollPhysics(),
-                    padding: const EdgeInsets.fromLTRB(20.0, 4.0, 20.0, 110.0),
+                    padding: const EdgeInsets.fromLTRB(
+                      20.0,
+                      4.0,
+                      20.0,
+                      AppDimensions.tabContentBottomPadding,
+                    ),
                     children: [
                       if (summaryAsync.hasValue)
                         ExpectedIncomeYearSummaryCard(

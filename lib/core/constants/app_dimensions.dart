@@ -5,6 +5,9 @@ abstract final class AppDimensions {
   static const double cardRadius = 16.0;
   static const double bottomBarHeight = 60.0;
   static const double bottomBarTopBorderWidth = 1.0;
+  static const double fabBottomGap = 14.0;
+  static const double tabContentBottomPadding = 110.0;
+  static const double homeScrollBottomPadding = 150.0;
 
   static const List<BoxShadow> cardShadow = [
     BoxShadow(
